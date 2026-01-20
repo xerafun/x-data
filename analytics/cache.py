@@ -6,7 +6,6 @@ Redis 缓存模块
 支持防雪崩(Locking)和陈旧数据即使返回(Stale-While-Revalidate)
 """
 
-import os
 import json
 import hashlib
 import redis
@@ -15,9 +14,10 @@ import time
 import threading
 from functools import wraps
 from typing import Optional, Any, Callable
+from .config import settings
 
 # 缓存版本号：当缓存数据结构变化时递增，自动使旧缓存失效
-CACHE_VERSION = "v1"
+CACHE_VERSION = "v2"
 
 
 class RedisCache:
@@ -31,9 +31,9 @@ class RedisCache:
         初始化 Redis 连接
 
         Args:
-            redis_url: Redis 连接 URL，默认从环境变量读取
+            redis_url: Redis 连接 URL，默认从配置读取
         """
-        self.redis_url = redis_url or os.getenv("REDIS_URL", "redis://localhost:6379/0")
+        self.redis_url = redis_url or settings.REDIS_URL
         self._redis: Optional[redis.Redis] = None
         self._connected = False
 
@@ -53,7 +53,9 @@ class RedisCache:
         if self._redis is None:
             try:
                 # 使用连接池管理连接
-                if self.redis_url is None: # This check is technically redundant due to __init__ default, but added as per instruction's intent
+                if (
+                    self.redis_url is None
+                ):  # This check is technically redundant due to __init__ default, but added as per instruction's intent
                     raise ValueError("Redis URL is not configured.")
                 pool = ConnectionPool.from_url(
                     self.redis_url,
@@ -72,9 +74,11 @@ class RedisCache:
         if self._redis is None:
             # Try to connect if lazy initialization
             if self.redis_url:
-                self._redis = redis.Redis.from_url(self.redis_url, decode_responses=True)
+                self._redis = redis.Redis.from_url(
+                    self.redis_url, decode_responses=True
+                )
             else:
-                return redis.Redis() # Fallback or error
+                return redis.Redis()  # Fallback or error
 
         return self._redis
 
@@ -151,7 +155,7 @@ class RedisCache:
             keys_count = len(
                 list(
                     self.redis.scan_iter(
-                        match=f"xanalytics:{CACHE_VERSION}:*", count=1000
+                        match=f"{settings.CACHE_PREFIX}:{CACHE_VERSION}:*", count=1000
                     )
                 )
             )
@@ -206,7 +210,7 @@ def make_cache_key(prefix: str, *args, **kwargs) -> str:
     )
     # 使用 SHA256 替代 MD5，取前 12 位以减少碰撞风险
     params_hash = hashlib.sha256(params_str.encode()).hexdigest()[:12]
-    return f"xanalytics:{CACHE_VERSION}:{prefix}:{params_hash}"
+    return f"{settings.CACHE_PREFIX}:{CACHE_VERSION}:{prefix}:{params_hash}"
 
 
 def cached(key_prefix: str, ttl: int = 60, stale_ttl: Optional[int] = None):
