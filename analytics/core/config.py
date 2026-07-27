@@ -36,6 +36,10 @@ class Settings:
 
     CACHE_PREFIX = "xanalytics"
 
+    # Cloudflare Worker 中继代理配置 (your-worker.example.com)
+    CF_WORKER_PROXY_URL: Optional[str] = os.getenv("CF_WORKER_PROXY_URL", "https://your-worker.example.com")
+    CF_WORKER_SECRET_KEY: Optional[str] = os.getenv("CF_WORKER_SECRET_KEY", "REDACTED_WORKER_SECRET")
+
     # 交易时间配置
     TRADING_HOURS: Dict[str, Dict[str, Any]] = {
         "market_asia": {
