@@ -45,5 +45,5 @@ ENV PYTHONPATH=/app
 # 暴露端口
 EXPOSE 8080
 
-# 生产容器直接运行 Uvicorn，不启动开发热重载进程
-CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8080"]
+# 生产容器直接运行 Uvicorn，不启动开发热重载进程，并配置并发与保活护栏
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8080", "--limit-concurrency", "120", "--timeout-keep-alive", "15"]
