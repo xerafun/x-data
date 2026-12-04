@@ -1,5 +1,11 @@
 import os
+import sys
 import socket
+import traceback
+import faulthandler
+
+# 启用故障转储（崩溃或接收信号时输出线程栈）
+faulthandler.enable()
 
 # 生产环境禁用 tqdm 进度条，避免与日志交叉混排
 os.environ.setdefault("TQDM_DISABLE", "1")
@@ -209,6 +215,12 @@ app.include_router(holdings.router, prefix="/holdings", tags=["机构持仓"])
 # -----------------------------------------------------------------------------
 # 系统管理 API
 # -----------------------------------------------------------------------------
+@app.get("/api/live", tags=["系统"], summary="轻量存活探针")
+async def liveness_check():
+    """纯异步事件循环存活探针，不占用同步线程池也不阻塞查询外部依赖"""
+    return {"status": "ok", "service": "X-Data"}
+
+
 @app.get("/api/health", tags=["系统"], summary="服务健康检查")
 def health_check():
     # 隐藏 Redis URL 中的密码
@@ -285,6 +297,25 @@ def clear_cache_pattern(pattern: str):
 def get_scheduler_status():
     """获取后台调度器运行状态和任务列表"""
     return scheduler.get_status()
+
+
+@app.get("/api/debug/threads", tags=["系统"], summary="导出活跃线程堆栈")
+async def debug_threads():
+    """导出当前进程所有活跃线程堆栈，用于排查阻塞或连接堆积（需 ADMIN_TOKEN 鉴权）"""
+    thread_names = {t.ident: t.name for t in threading.enumerate()}
+    frames = sys._current_frames()
+    threads = []
+    for tid, frame in frames.items():
+        threads.append({
+            "thread_id": tid,
+            "name": thread_names.get(tid, f"Thread-{tid}"),
+            "stack": traceback.format_stack(frame),
+        })
+    return {
+        "status": "ok",
+        "thread_count": len(threads),
+        "threads": threads,
+    }
 
 
 

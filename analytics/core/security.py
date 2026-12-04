@@ -15,10 +15,13 @@ from .rate_limiter import public_limiter, admin_limiter
 ADMIN_API_PATHS = [
     "/api/cache/",
     "/api/scheduler/",
+    "/api/debug/",
     "/data/api/cache/",
     "/data/api/scheduler/",
+    "/data/api/debug/",
     "/analytics/api/cache/",
     "/analytics/api/scheduler/",
+    "/analytics/api/debug/",
 ]
 
 # 公开 API 路径前缀（需要限流但不需要认证）
@@ -63,10 +66,13 @@ STATIC_PATHS = [
     "/data/js/",
     "/data/css/",
     "/data/api/health",
+    "/data/api/live",
     "/analytics/js/",
     "/analytics/css/",
     "/api/health",
+    "/api/live",
     "/analytics/api/health",
+    "/analytics/api/live",
 ]
 
 
