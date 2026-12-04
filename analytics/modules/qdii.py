@@ -1627,7 +1627,7 @@ def calculate_qdii_dynamic_ttl(target_dt: Optional[datetime] = None) -> Tuple[in
         return 7200, "weekend (2h dynamic cache)"
 
 
-@cached("qdii:passive_funds_v58", ttl=1800, stale_ttl=86400 * 3, sync_on_cold=True)
+@cached("qdii:passive_funds_v59", ttl=1800, stale_ttl=86400 * 3, sync_on_cold=True)
 def get_qdii_passive_funds() -> Dict[str, Any]:
     """获取国内纳斯达克100 & 标普500 场外被动 QDII A类基金数据列表
 
@@ -1797,17 +1797,20 @@ def get_qdii_passive_funds() -> Dict[str, Any]:
                             pass
     except Exception as err:
         print(f"⚠️ 天天基金获取申购状态与限额报错: {err}")
+
+    # 补充缺失基金 (如部分 LOF/场内基金不在 fund_purchase_em 中，需从 fund_open_fund_daily_em 补齐申购状态)
+    if len(status_map) < len(target_codes):
         try:
             df_daily = ak.fund_open_fund_daily_em()
             if df_daily is not None and not df_daily.empty:
                 for _, row in df_daily.iterrows():
                     code = str(row.get("基金代码", "")).zfill(6)
-                    if code in target_codes:
+                    if code in target_codes and code not in status_map:
                         status = row.get("申购状态")
                         if status:
                             status_map[code] = status
-        except Exception:
-            pass
+        except Exception as err:
+            print(f"⚠️ 天天基金补充申购状态报错: {err}")
 
     # 5. 获取原生指数收益对标基准
     benchmarks = fetch_us_index_returns()
