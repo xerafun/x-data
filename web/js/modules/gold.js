@@ -3,6 +3,7 @@ class GoldController {
         this.chinaReservesData = null;
         this.spdrGoldETFData = null;
         this.goldDxyData = null;
+        this.currentDxyAnchor = 'dxy';
         this.currentDxyPeriod = '60d';
         this.currentDxyMode = 'norm';
         this.goldDxyChartInstance = null;
@@ -600,6 +601,18 @@ class GoldController {
                 });
             }
 
+            const anchorToggle = document.getElementById('gold-anchor-toggle');
+            if (anchorToggle) {
+                anchorToggle.querySelectorAll('span').forEach(btn => {
+                    btn.onclick = () => {
+                        anchorToggle.querySelectorAll('span').forEach(s => s.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.currentDxyAnchor = btn.dataset.anchor || 'dxy';
+                        this.updateGoldDxyView();
+                    };
+                });
+            }
+
             const modeToggle = document.getElementById('gold-dxy-mode-toggle');
             if (modeToggle) {
                 modeToggle.querySelectorAll('span').forEach(btn => {
@@ -615,15 +628,15 @@ class GoldController {
             const infoBtn = document.getElementById('info-gold-dxy');
             if (infoBtn) {
                 infoBtn.onclick = () => {
-                    utils.showInfoModal('美元指数 (DXY) 与黄金联动说明', `
+                    utils.showInfoModal('美元指数 & 10Y 美债与黄金联动说明', `
 <div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;">黄金以美元计价，同时具备“抗通胀商品”与“非美储备货币”双重属性，与美元指数（DXY）存在核心定价联动：</p>
+    <p style="font-size: 14px; margin-bottom: 8px;">提供黄金定价的两大核心宏观基准一键切换：</p>
     <ul style="margin: 0 0 8px 20px; padding: 0;">
-        <li style="margin-bottom: 4px;"><b>经典负相关（跷跷板）</b>：通常美元走强压制金价，美元走弱助推金价，日收益率相关系数 <code>r</code> 为负值（如 <code>-0.40 ~ -0.70</code>）。</li>
-        <li style="margin-bottom: 4px;"><b>脱锚同涨共振</b>：当避险需求或央行去美元化买盘极强时，可能出现“美元强、黄金更强”的脱锚现象，此时相关系数 <code>r</code> 会抬升转正。可切换右上角<b>「价格对照(美元倒置)」</b>更直观观察两者是否背离。</li>
-        <li style="margin-bottom: 4px;"><b>金/美元比值 (Gold/DXY)</b>：剔除美元自身汇率波动后的黄金真实强弱刻度，比值走高代表黄金相对美元购买力持续走强。</li>
+        <li style="margin-bottom: 4px;"><b>美元指数 (DXY) · 汇率与短中期波段锚</b>：擅长观察 20日/60日波段。通常美元走强压制金价（负相关），若强美元下黄金依然上涨则属“脱锚共振”。</li>
+        <li style="margin-bottom: 4px;"><b>10Y 美债收益率 (US10Y) · 机会成本与主权信用长周期锚</b>：擅长观察 1年/3年大周期。传统上美债利率越高，无息黄金吸引力越低；但若 10Y 美债破 4.5%~5% 仍压不住金价，说明市场正在定价主权债务与信用风险。</li>
+        <li style="margin-bottom: 4px;"><b>价格对照(倒置)</b>：将美元指数或 10Y 收益率的右轴倒置绘制，传统负相关关系会表现为两条线同向贴合；一旦两条线大幅背离张开，即为明显的“脱锚”信号。</li>
     </ul>
-    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">数据来源：COMEX 黄金连续与美元指数 (DXY) 日线收盘数据对齐计算。</p>
+    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">数据来源：COMEX 黄金连续、美元指数 (DXY) 及美国 10 年期国债收益率日线对齐计算。</p>
 </div>`);
                 };
                 infoBtn.style.display = 'flex';
@@ -634,10 +647,19 @@ class GoldController {
 
     updateGoldDxyView() {
         if (!this.goldDxyData) return;
-        const { latest = {}, periods = {}, history = [] } = this.goldDxyData;
+        const { latest = {}, periods = {}, periods_us10y = {}, history = [] } = this.goldDxyData;
         const periodKey = this.currentDxyPeriod || '60d';
-        const periodInfo = periods[periodKey] || periods['60d'] || Object.values(periods)[0] || {};
+        const isUs10y = this.currentDxyAnchor === 'us10y';
+
+        const activeMap = isUs10y ? periods_us10y : periods;
+        const periodInfo = activeMap[periodKey] || activeMap['60d'] || Object.values(activeMap)[0] || {};
         const regime = periodInfo.regime || {};
+
+        // 0. 动态标题
+        const titleEl = document.getElementById('gold-dxy-section-title');
+        if (titleEl) {
+            titleEl.textContent = isUs10y ? '10Y 美债与黄金联动' : '美元指数与黄金联动';
+        }
 
         // 1. 更新顶部四象限脉冲状态胶囊
         const badgeEl = document.getElementById('gold-dxy-regime-badge');
@@ -653,8 +675,10 @@ class GoldController {
         const legendEl = document.getElementById('gold-dxy-legend');
         const goldRet = Number(periodInfo.gold_ret ?? 0);
         const dxyRet = Number(periodInfo.dxy_ret ?? 0);
+        const changeBp = Number(periodInfo.us10y_change_bp ?? 0);
+
         if (legendEl) {
-            const fmtChip = (name, color, ret) => {
+            const fmtPctChip = (name, color, ret) => {
                 const sign = ret > 0 ? '+' : '';
                 const cls = ret > 0 ? 'text-up' : ret < 0 ? 'text-down' : '';
                 return `
@@ -665,9 +689,22 @@ class GoldController {
                     </div>
                 `;
             };
-            legendEl.innerHTML =
-                fmtChip('COMEX 黄金', '#EAB308', goldRet) +
-                fmtChip('美元指数 (DXY)', '#8B5CF6', dxyRet);
+            const fmtBpChip = (name, color, bp) => {
+                const sign = bp > 0 ? '+' : '';
+                const cls = bp > 0 ? 'text-up' : bp < 0 ? 'text-down' : '';
+                return `
+                    <div class="macro-asset-chip">
+                        <span class="chip-dot" style="background-color: ${color};"></span>
+                        <span>${name}</span>
+                        <span class="chip-val ${cls}">${sign}${bp}bp</span>
+                    </div>
+                `;
+            };
+            legendEl.innerHTML = fmtPctChip('COMEX 黄金', '#EAB308', goldRet) + (
+                isUs10y
+                    ? fmtBpChip('10Y 美债收益率', '#2563eb', changeBp)
+                    : fmtPctChip('美元指数 (DXY)', '#8B5CF6', dxyRet)
+            );
         }
 
         // 3. 按周期切片历史序列并渲染 ECharts
@@ -679,30 +716,55 @@ class GoldController {
         // 4. 渲染中间联动研判桥接管道 (.capital-flow-pipeline)
         const pipelineEl = document.getElementById('gold-dxy-pipeline');
         if (pipelineEl) {
-            const dxySign = dxyRet > 0 ? '+' : '';
             const goldSign = goldRet > 0 ? '+' : '';
-            const dxyCls = dxyRet > 0 ? 'text-up' : dxyRet < 0 ? 'text-down' : '';
             const goldCls = goldRet > 0 ? 'text-up' : goldRet < 0 ? 'text-down' : '';
-            const dxyTagText = dxyRet > 0 ? '美元走强 (资金回流现金)' : '美元走弱 (汇率顺风释放)';
             const goldTagText = goldRet > 0 ? '黄金走强 (多头承接)' : '黄金承压 (阶段回调)';
 
-            pipelineEl.innerHTML = `
-                <div class="flow-side">
-                    <div class="flow-header">
-                        <span class="flow-tag ${dxyRet > 0 ? 'inflow' : 'outflow'}">${dxyTagText}</span>
-                    </div>
-                    <div class="flow-asset-list">
-                        <div class="flow-asset-pill" style="border-color: rgba(139, 92, 246, 0.35);">
-                            <span class="pill-dot" style="background-color: #8B5CF6;"></span>
-                            <span class="pill-name">美元指数 DXY</span>
-                            <span class="pill-ret ${dxyCls}">${dxySign}${dxyRet.toFixed(2)}%</span>
+            let leftSideHtml = '';
+            if (isUs10y) {
+                const bpSign = changeBp > 0 ? '+' : '';
+                const bpCls = changeBp > 0 ? 'text-up' : changeBp < 0 ? 'text-down' : '';
+                const rateTagText = changeBp > 0 ? '长端利率走高 (高息压制)' : '长端利率回落 (贴现率下降)';
+                leftSideHtml = `
+                    <div class="flow-side">
+                        <div class="flow-header">
+                            <span class="flow-tag ${changeBp > 0 ? 'inflow' : 'outflow'}">${rateTagText}</span>
+                        </div>
+                        <div class="flow-asset-list">
+                            <div class="flow-asset-pill" style="border-color: rgba(37, 99, 235, 0.35);">
+                                <span class="pill-dot" style="background-color: #2563eb;"></span>
+                                <span class="pill-name">10Y 美债收益率</span>
+                                <span class="pill-ret ${bpCls}">${bpSign}${changeBp}bp</span>
+                            </div>
                         </div>
                     </div>
-                </div>
+                `;
+            } else {
+                const dxySign = dxyRet > 0 ? '+' : '';
+                const dxyCls = dxyRet > 0 ? 'text-up' : dxyRet < 0 ? 'text-down' : '';
+                const dxyTagText = dxyRet > 0 ? '美元走强 (资金回流现金)' : '美元走弱 (汇率顺风释放)';
+                leftSideHtml = `
+                    <div class="flow-side">
+                        <div class="flow-header">
+                            <span class="flow-tag ${dxyRet > 0 ? 'inflow' : 'outflow'}">${dxyTagText}</span>
+                        </div>
+                        <div class="flow-asset-list">
+                            <div class="flow-asset-pill" style="border-color: rgba(139, 92, 246, 0.35);">
+                                <span class="pill-dot" style="background-color: #8B5CF6;"></span>
+                                <span class="pill-name">美元指数 DXY</span>
+                                <span class="pill-ret ${dxyCls}">${dxySign}${dxyRet.toFixed(2)}%</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            pipelineEl.innerHTML = `
+                ${leftSideHtml}
 
                 <div class="flow-dynamic-bridge">
                     <div class="bridge-action">
-                        <span class="action-badge">${regime.title || '金元联动'}</span>
+                        <span class="action-badge">${regime.title || '宏观联动'}</span>
                         <div class="bridge-arrows">
                             <span>●</span>
                             <span style="letter-spacing: 2px;">┈┈►</span>
@@ -727,41 +789,68 @@ class GoldController {
         }
 
         // 5. 渲染底座 4 项微型核心指标 (.liquidity-metrics-row)
-        const dxyValEl = document.getElementById('gold-dxy-val');
-        const dxySubEl = document.getElementById('gold-dxy-status');
-        if (dxyValEl) dxyValEl.textContent = latest.dxy_close != null ? Number(latest.dxy_close).toFixed(2) : '--';
-        if (dxySubEl) dxySubEl.textContent = `${latest.dxy_level || '水位监测'} · 截至 ${latest.date || '--'}`;
+        const m1Label = document.getElementById('gold-metric-1-label');
+        const m1Val = document.getElementById('gold-dxy-val');
+        const m1Sub = document.getElementById('gold-dxy-status');
 
-        const comexValEl = document.getElementById('gold-comex-val');
-        const comexSubEl = document.getElementById('gold-comex-status');
-        if (comexValEl) comexValEl.textContent = latest.gold_close != null ? `$${Number(latest.gold_close).toFixed(1)}` : '--';
-        if (comexSubEl) {
+        const m2Val = document.getElementById('gold-comex-val');
+        const m2Sub = document.getElementById('gold-comex-status');
+
+        const m3Label = document.getElementById('gold-metric-3-label');
+        const m3Val = document.getElementById('gold-dxy-corr-val');
+        const m3Sub = document.getElementById('gold-dxy-corr-status');
+
+        const m4Label = document.getElementById('gold-metric-4-label');
+        const m4Val = document.getElementById('gold-dxy-ratio-val');
+        const m4Sub = document.getElementById('gold-dxy-ratio-status');
+
+        if (m2Val) m2Val.textContent = latest.gold_close != null ? `$${Number(latest.gold_close).toFixed(1)}` : '--';
+        if (m2Sub) {
             const gSign = goldRet > 0 ? '+' : '';
-            comexSubEl.textContent = `区间 ${gSign}${goldRet.toFixed(2)}%`;
+            m2Sub.textContent = `区间 ${gSign}${goldRet.toFixed(2)}%`;
         }
 
-        const corrValEl = document.getElementById('gold-dxy-corr-val');
-        const corrSubEl = document.getElementById('gold-dxy-corr-status');
         const corr = periodInfo.correlation;
-        if (corrValEl) {
-            corrValEl.textContent = corr != null ? `${corr > 0 ? '+' : ''}${corr.toFixed(2)}` : '--';
-            corrValEl.style.color = corr != null ? (corr >= 0.25 ? 'var(--color-up, #ef4444)' : corr <= -0.35 ? 'var(--color-down, #10b981)' : '') : '';
+        if (m3Label) m3Label.textContent = isUs10y ? '金债相关系数 (r)' : '金元相关系数 (r)';
+        if (m3Val) {
+            m3Val.textContent = corr != null ? `${corr > 0 ? '+' : ''}${corr.toFixed(2)}` : '--';
+            m3Val.style.color = corr != null ? (corr >= 0.25 ? 'var(--color-up, #ef4444)' : corr <= -0.35 ? 'var(--color-down, #10b981)' : '') : '';
         }
-        if (corrSubEl) corrSubEl.textContent = periodInfo.corr_label || '日收益率相关';
+        if (m3Sub) m3Sub.textContent = periodInfo.corr_label || '日相关性';
 
-        const ratioValEl = document.getElementById('gold-dxy-ratio-val');
-        const ratioSubEl = document.getElementById('gold-dxy-ratio-status');
-        const ratioRet = Number(periodInfo.ratio_ret ?? 0);
-        if (ratioValEl) ratioValEl.textContent = latest.gold_dxy_ratio != null ? Number(latest.gold_dxy_ratio).toFixed(2) : '--';
-        if (ratioSubEl) {
-            const rSign = ratioRet > 0 ? '+' : '';
-            ratioSubEl.textContent = `区间强度 ${rSign}${ratioRet.toFixed(2)}%`;
+        if (isUs10y) {
+            if (m1Label) m1Label.textContent = '10Y 美债收益率';
+            if (m1Val) m1Val.textContent = latest.us10y_close != null ? `${Number(latest.us10y_close).toFixed(2)}%` : '--';
+            if (m1Sub) m1Sub.textContent = `${latest.us10y_level || '水位监测'} · 截至 ${latest.us10y_date || latest.date || '--'}`;
+
+            if (m4Label) m4Label.textContent = '美元指数 (DXY)';
+            if (m4Val) m4Val.textContent = latest.dxy_close != null ? Number(latest.dxy_close).toFixed(2) : '--';
+            if (m4Sub) m4Sub.textContent = `${latest.dxy_level || '汇率参考'} · 比值 ${latest.gold_dxy_ratio ?? '--'}`;
+        } else {
+            if (m1Label) m1Label.textContent = '美元指数 (DXY)';
+            if (m1Val) m1Val.textContent = latest.dxy_close != null ? Number(latest.dxy_close).toFixed(2) : '--';
+            if (m1Sub) m1Sub.textContent = `${latest.dxy_level || '水位监测'} · 截至 ${latest.date || '--'}`;
+
+            if (m4Label) m4Label.textContent = '金/美元比值 (Gold/DXY)';
+            const ratioRet = Number(periodInfo.ratio_ret ?? 0);
+            if (m4Val) m4Val.textContent = latest.gold_dxy_ratio != null ? Number(latest.gold_dxy_ratio).toFixed(2) : '--';
+            if (m4Sub) {
+                const rSign = ratioRet > 0 ? '+' : '';
+                m4Sub.textContent = `区间强度 ${rSign}${ratioRet.toFixed(2)}%`;
+            }
         }
     }
 
     renderGoldDxyChart(sliced) {
         const container = document.getElementById('gold-dxy-chart');
         if (!container || typeof echarts === 'undefined' || !sliced || !sliced.length) return;
+
+        const isUs10y = this.currentDxyAnchor === 'us10y';
+        const rows = isUs10y ? sliced.filter(r => r[3] != null) : sliced;
+        if (!rows.length) {
+            container.innerHTML = `<div class="loading">当前周期 10Y 美债收益率样本不足</div>`;
+            return;
+        }
 
         let chart = echarts.getInstanceByDom(container);
         if (!chart) {
@@ -780,16 +869,18 @@ class GoldController {
         const splitLineColor = isDark ? 'rgba(255,255,255,0.06)' : '#f1f5f9';
         const axisLineColor = isDark ? 'rgba(255,255,255,0.15)' : '#e5e7eb';
 
-        const dates = sliced.map(row => row[0]);
-        const goldRaw = sliced.map(row => row[1]);
-        const dxyRaw = sliced.map(row => row[2]);
+        const dates = rows.map(row => row[0]);
+        const goldRaw = rows.map(row => row[1]);
+        const anchorRaw = rows.map(row => isUs10y ? row[3] : row[2]);
 
         const isNorm = this.currentDxyMode !== 'dual';
         const baseGold = goldRaw[0] || 1;
-        const baseDxy = dxyRaw[0] || 1;
+        const baseAnchor = anchorRaw[0] || 1;
 
         const goldNorm = goldRaw.map(v => Number((((v - baseGold) / baseGold) * 100).toFixed(2)));
-        const dxyNorm = dxyRaw.map(v => Number((((v - baseDxy) / baseDxy) * 100).toFixed(2)));
+        const anchorNorm = anchorRaw.map(v => Number((((v - baseAnchor) / baseAnchor) * 100).toFixed(2)));
+        const anchorColor = isUs10y ? '#2563eb' : '#8B5CF6';
+        const anchorName = isUs10y ? '10Y 美债收益率' : '美元指数 DXY';
 
         const option = {
             backgroundColor: 'transparent',
@@ -824,21 +915,29 @@ class GoldController {
                     const idx = params[0].dataIndex;
                     const dateStr = dates[idx] || '';
                     const gPrice = goldRaw[idx];
-                    const dPrice = dxyRaw[idx];
+                    const aVal = anchorRaw[idx];
                     const gPct = goldNorm[idx];
-                    const dPct = dxyNorm[idx];
+                    const aPct = anchorNorm[idx];
                     const gSign = gPct > 0 ? '+' : '';
-                    const dSign = dPct > 0 ? '+' : '';
+                    let anchorStr = '';
+                    if (isUs10y) {
+                        const bpDiff = Math.round((aVal - baseAnchor) * 100);
+                        const bpSign = bpDiff > 0 ? '+' : '';
+                        anchorStr = `${Number(aVal).toFixed(2)}% (${bpSign}${bpDiff}bp)`;
+                    } else {
+                        const aSign = aPct > 0 ? '+' : '';
+                        anchorStr = `${aVal} (${aSign}${aPct}%)`;
+                    }
                     return `
                         <div style="font-weight: 600; font-size: 12px; margin-bottom: 6px; border-bottom: 1px solid ${isDark ? '#333' : '#eee'}; padding-bottom: 3px;">${dateStr}</div>
-                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 195px;">
+                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 205px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
                                 <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#EAB308;margin-right:6px;"></span>COMEX 黄金</span>
                                 <span style="font-family: monospace; font-weight: 700;">$${gPrice} (${gSign}${gPct}%)</span>
                             </div>
                             <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-                                <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#8B5CF6;margin-right:6px;"></span>美元指数 DXY</span>
-                                <span style="font-family: monospace; font-weight: 700;">${dPrice} (${dSign}${dPct}%)</span>
+                                <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${anchorColor};margin-right:6px;"></span>${anchorName}</span>
+                                <span style="font-family: monospace; font-weight: 700;">${anchorStr}</span>
                             </div>
                         </div>
                     `;
@@ -872,13 +971,17 @@ class GoldController {
                 },
                 {
                     type: 'value',
-                    name: '美元指数 (倒置)',
+                    name: isUs10y ? '10Y 美债 (倒置%)' : '美元指数 (倒置)',
                     nameLocation: 'start',
                     position: 'right',
                     inverse: true,
                     scale: true,
-                    nameTextStyle: { color: '#8B5CF6', fontSize: 11 },
-                    axisLabel: { color: '#8B5CF6', fontSize: 11 },
+                    nameTextStyle: { color: anchorColor, fontSize: 11 },
+                    axisLabel: {
+                        color: anchorColor,
+                        fontSize: 11,
+                        formatter: isUs10y ? '{value}%' : '{value}'
+                    },
                     splitLine: { show: false }
                 }
             ],
@@ -900,13 +1003,13 @@ class GoldController {
                     }
                 },
                 {
-                    name: '美元指数 (DXY)',
+                    name: anchorName,
                     type: 'line',
-                    data: dxyNorm,
+                    data: anchorNorm,
                     showSymbol: false,
                     smooth: 0.25,
-                    lineStyle: { width: 2.2, color: '#8B5CF6' },
-                    itemStyle: { color: '#8B5CF6' }
+                    lineStyle: { width: 2.2, color: anchorColor },
+                    itemStyle: { color: anchorColor }
                 }
             ] : [
                 {
@@ -920,14 +1023,14 @@ class GoldController {
                     itemStyle: { color: '#EAB308' }
                 },
                 {
-                    name: '美元指数 (倒置)',
+                    name: `${anchorName} (倒置)`,
                     type: 'line',
                     yAxisIndex: 1,
-                    data: dxyRaw,
+                    data: anchorRaw,
                     showSymbol: false,
                     smooth: 0.25,
-                    lineStyle: { width: 2.2, color: '#8B5CF6', type: 'dashed' },
-                    itemStyle: { color: '#8B5CF6' }
+                    lineStyle: { width: 2.2, color: anchorColor, type: 'dashed' },
+                    itemStyle: { color: anchorColor }
                 }
             ]
         };
