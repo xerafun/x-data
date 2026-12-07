@@ -2,10 +2,12 @@ class GoldController {
     constructor() {
         this.chinaReservesData = null;
         this.spdrGoldETFData = null;
-        this.sovereignCreditData = null;
-        this.decouplingMode = 'tips';
-        this.decouplingChartInstance = null;
-        this.seesawChartInstance = null;
+        this.goldDxyData = null;
+        this.currentDxyPeriod = '60d';
+        this.currentDxyMode = 'norm';
+        this.goldDxyChartInstance = null;
+        this._dxyResizeBound = false;
+        this._dxyEventsBound = false;
     }
 
     async loadData() {
@@ -18,7 +20,7 @@ class GoldController {
             api.getGoldOverboughtOversold().then(data => utils.renderOverboughtOversold('gold-obo-signal', data)),
             api.getChinaGoldReserves().then(data => this.renderChinaReserves(data)),
             api.getSPDRGoldETF().then(data => this.renderSPDRGoldETF(data)),
-            api.getSovereignCredit().then(data => this.renderSovereignCredit(data))
+            api.getGoldDxyRelation().then(data => this.renderGoldDxySection(data))
         ];
 
         await Promise.allSettled(promises);
@@ -567,366 +569,368 @@ class GoldController {
     }
 
     // =========================================================================
-    // 主权债务与信用锚 (双锚定价、TIC 储备翘翘板、全球长债雷达)
+    // 美元指数与黄金联动 (复刻 Global 全球资金风向与大类资产样式)
     // =========================================================================
 
-    renderSovereignCredit(res) {
+    renderGoldDxySection(res) {
         const data = (res && res.data) ? res.data : res;
-        if (!data || data.error) {
-            const kpiEl = document.getElementById('gold-credit-kpis');
-            if (kpiEl) {
-                kpiEl.innerHTML = `<div class="card" style="grid-column: 1 / -1;"><div class="loading">主权储备数据加载中，请稍后刷新...</div></div>`;
+        if (!data || data.error || !Array.isArray(data.history) || data.history.length < 10) {
+            const chartEl = document.getElementById('gold-dxy-chart');
+            if (chartEl) {
+                chartEl.innerHTML = `<div class="loading">美元指数与黄金数据暂未就绪，请稍后刷新</div>`;
             }
             return;
         }
-        this.sovereignCreditData = data;
-        this.renderCreditKPIs(data.kpis || {});
-        this.renderReservesSeesawChart(data.reserves_seesaw || {});
-        this.bindSovereignCreditEvents();
+        this.goldDxyData = data;
+        this.bindGoldDxyEvents();
+        this.updateGoldDxyView();
     }
 
-    renderCreditKPIs(kpis) {
-        const container = document.getElementById('gold-credit-kpis');
-        if (!container) return;
-
-        const tic = kpis.tic_buyers || {};
-        const cnBond = kpis.cn_bond || {};
-
-        const cnB = tic.china_b != null ? `$${tic.china_b}B` : '--';
-        const cnYoy = tic.china_yoy_b != null ? `${tic.china_yoy_b >= 0 ? '+' : ''}${tic.china_yoy_b}B` : '--';
-        const cyB = tic.cayman_b != null ? `$${tic.cayman_b}B` : '--';
-        const cyYoy = tic.cayman_yoy_b != null ? `${tic.cayman_yoy_b >= 0 ? '+' : ''}${tic.cayman_yoy_b}B` : '--';
-        const jpB = tic.japan_b != null ? `$${tic.japan_b}B` : '--';
-        const jpYoy = tic.japan_yoy_b != null ? `${tic.japan_yoy_b >= 0 ? '+' : ''}${tic.japan_yoy_b}B` : '--';
-
-        const cnY10 = cnBond.y10 != null ? `${cnBond.y10}%` : '--';
-        const cnY30 = cnBond.y30 != null ? `${cnBond.y30}%` : '--';
-
-        container.innerHTML = `
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">美债买家结构切换 (TIC)</div>
-                    <span class="metal-percentile-pill">官方减持 · 杠杆接盘</span>
-                </div>
-                <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0; gap: 12px;">
-                    <div>
-                        <div style="font-size: 11px; color: var(--text-secondary);">中国持仓</div>
-                        <div class="font-mono" style="font-size: 22px; font-weight: 800; color: var(--color-down, #10b981);">${cnB} <span style="font-size: 11px; font-weight: 600;">(${cnYoy})</span></div>
-                    </div>
-                    <div style="text-align: right;">
-                        <div style="font-size: 11px; color: var(--text-secondary);">开曼对冲基金</div>
-                        <div class="font-mono" style="font-size: 22px; font-weight: 800; color: #8b5cf6;">${cyB} <span style="font-size: 11px; font-weight: 600;">(${cyYoy})</span></div>
-                    </div>
-                </div>
-                <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
-                    日本持仓 <b>${jpB}</b> (${jpYoy}) · 截至 ${tic.date || '--'}
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">中国长端国债收益率对照</div>
-                    <span class="metal-percentile-pill">逆周期低利率</span>
-                </div>
-                <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0; gap: 12px;">
-                    <div>
-                        <div style="font-size: 11px; color: var(--text-secondary);">10 年期国债</div>
-                        <div class="font-mono" style="font-size: 24px; font-weight: 800; color: var(--color-down, #10b981);">${cnY10}</div>
-                    </div>
-                    <div style="text-align: right;">
-                        <div style="font-size: 11px; color: var(--text-secondary);">30 年期国债</div>
-                        <div class="font-mono" style="font-size: 24px; font-weight: 800; color: var(--text-primary);">${cnY30}</div>
-                    </div>
-                </div>
-                <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
-                    国内宽货币与储蓄承接 · 截至 ${cnBond.date || '--'}
-                </div>
-            </div>
-        `;
-    }
-
-    renderDecouplingChart(series, showTermPremium = false) {
-        const el = document.getElementById('gold-decoupling-chart');
-        if (!el || !window.echarts) return;
-        const dates = series.dates || [];
-        if (!dates.length) {
-            el.innerHTML = `<div class="loading">暂无历史序列数据</div>`;
-            return;
-        }
-
-        if (this.decouplingChartInstance) {
-            this.decouplingChartInstance.dispose();
-        }
-        const chart = echarts.init(el);
-        this.decouplingChartInstance = chart;
-
-        const cs = getComputedStyle(document.documentElement);
-        const textSecondary = cs.getPropertyValue('--text-secondary').trim() || '#64748b';
-        const borderColor = cs.getPropertyValue('--border-color').trim() || '#e2e8f0';
-
-        // 查找 2022-01 起点用于标注主权信用重定价区间
-        const start2022 = dates.find(d => d >= '2022-01-01') || dates[0];
-        const latestDate = dates[dates.length - 1];
-
-        const yAxes = [
-            {
-                type: 'value',
-                name: '伦敦金 ($/oz)',
-                position: 'left',
-                scale: true,
-                nameTextStyle: { color: '#ca8a04', fontSize: 11 },
-                axisLabel: { color: textSecondary, fontSize: 11 },
-                splitLine: { lineStyle: { color: borderColor, type: 'dashed', opacity: 0.5 } }
-            },
-            {
-                type: 'value',
-                name: '10Y TIPS (倒置%)',
-                position: 'right',
-                inverse: true,
-                scale: true,
-                nameTextStyle: { color: '#2563eb', fontSize: 11 },
-                axisLabel: { color: textSecondary, fontSize: 11, formatter: '{value}%' },
-                splitLine: { show: false }
+    bindGoldDxyEvents() {
+        if (!this._dxyEventsBound) {
+            const pills = document.getElementById('gold-dxy-period-pills');
+            if (pills) {
+                pills.querySelectorAll('.period-pill').forEach(btn => {
+                    btn.onclick = () => {
+                        pills.querySelectorAll('.period-pill').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.currentDxyPeriod = btn.dataset.period || '60d';
+                        this.updateGoldDxyView();
+                    };
+                });
             }
-        ];
 
-        const chartSeries = [
-            {
-                name: '伦敦金 (XAU)',
-                type: 'line',
-                yAxisIndex: 0,
-                data: series.gold || [],
-                showSymbol: false,
-                smooth: true,
-                lineStyle: { width: 2.4, color: '#EAB308' },
-                itemStyle: { color: '#EAB308' },
-                markArea: {
-                    silent: true,
-                    itemStyle: { color: 'rgba(234, 179, 8, 0.08)' },
-                    label: {
-                        show: true,
-                        position: 'insideTop',
-                        formatter: '2022+ 主权信用重定价区间（脱锚同涨）',
-                        color: '#b45309',
-                        fontSize: 11,
-                        fontWeight: 600
-                    },
-                    data: [[{ xAxis: start2022 }, { xAxis: latestDate }]]
-                }
-            },
-            {
-                name: '10Y TIPS 实际利率 (倒置)',
-                type: 'line',
-                yAxisIndex: 1,
-                data: series.tips_10y || [],
-                showSymbol: false,
-                smooth: true,
-                lineStyle: { width: 2, color: '#2563eb' },
-                itemStyle: { color: '#2563eb' }
+            const modeToggle = document.getElementById('gold-dxy-mode-toggle');
+            if (modeToggle) {
+                modeToggle.querySelectorAll('span').forEach(btn => {
+                    btn.onclick = () => {
+                        modeToggle.querySelectorAll('span').forEach(s => s.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.currentDxyMode = btn.dataset.mode || 'norm';
+                        this.updateGoldDxyView();
+                    };
+                });
             }
-        ];
 
-        if (showTermPremium && series.term_premium) {
-            yAxes.push({
-                type: 'value',
-                name: '期限溢价 (%)',
-                position: 'right',
-                offset: 54,
-                scale: true,
-                nameTextStyle: { color: '#ef4444', fontSize: 11 },
-                axisLabel: { color: '#ef4444', fontSize: 10, formatter: '{value}%' },
-                splitLine: { show: false }
-            });
-            chartSeries.push({
-                name: 'ACM 10Y 期限溢价',
-                type: 'line',
-                yAxisIndex: 2,
-                data: series.term_premium,
-                showSymbol: false,
-                smooth: true,
-                lineStyle: { width: 1.8, type: 'dashed', color: '#ef4444' },
-                itemStyle: { color: '#ef4444' }
-            });
+            const infoBtn = document.getElementById('info-gold-dxy');
+            if (infoBtn) {
+                infoBtn.onclick = () => {
+                    utils.showInfoModal('美元指数 (DXY) 与黄金联动说明', `
+<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
+    <p style="font-size: 14px; margin-bottom: 8px;">黄金以美元计价，同时具备“抗通胀商品”与“非美储备货币”双重属性，与美元指数（DXY）存在核心定价联动：</p>
+    <ul style="margin: 0 0 8px 20px; padding: 0;">
+        <li style="margin-bottom: 4px;"><b>经典负相关（跷跷板）</b>：通常美元走强压制金价，美元走弱助推金价，日收益率相关系数 <code>r</code> 为负值（如 <code>-0.40 ~ -0.70</code>）。</li>
+        <li style="margin-bottom: 4px;"><b>脱锚同涨共振</b>：当避险需求或央行去美元化买盘极强时，可能出现“美元强、黄金更强”的脱锚现象，此时相关系数 <code>r</code> 会抬升转正。可切换右上角<b>「双轴原价(美元倒置)」</b>更直观观察两者是否背离。</li>
+        <li style="margin-bottom: 4px;"><b>金/美元比值 (Gold/DXY)</b>：剔除美元自身汇率波动后的黄金真实强弱刻度，比值走高代表黄金相对美元购买力持续走强。</li>
+    </ul>
+    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">数据来源：COMEX 黄金连续与美元指数 (DXY) 日线收盘数据对齐计算。</p>
+</div>`);
+                };
+                infoBtn.style.display = 'flex';
+            }
+            this._dxyEventsBound = true;
         }
-
-        chart.setOption({
-            tooltip: { trigger: 'axis' },
-            legend: { top: 0, textStyle: { color: textSecondary, fontSize: 11 } },
-            grid: { left: 52, right: showTermPremium ? 105 : 54, top: 34, bottom: 26 },
-            xAxis: {
-                type: 'category',
-                data: dates,
-                axisLabel: { color: textSecondary, fontSize: 10, formatter: v => v.slice(0, 7) }
-            },
-            yAxis: yAxes,
-            series: chartSeries
-        });
-        window.addEventListener('resize', () => chart.resize());
     }
 
-    renderReservesSeesawChart(seesaw) {
-        const el = document.getElementById('gold-reserves-seesaw-chart');
-        if (!el || !window.echarts) return;
-        const dates = seesaw.dates || [];
-        if (!dates.length) {
-            el.innerHTML = `<div class="loading">暂无 TIC 储备对比数据</div>`;
-            return;
+    updateGoldDxyView() {
+        if (!this.goldDxyData) return;
+        const { latest = {}, periods = {}, history = [] } = this.goldDxyData;
+        const periodKey = this.currentDxyPeriod || '60d';
+        const periodInfo = periods[periodKey] || periods['60d'] || Object.values(periods)[0] || {};
+        const regime = periodInfo.regime || {};
+
+        // 1. 更新顶部四象限脉冲状态胶囊
+        const badgeEl = document.getElementById('gold-dxy-regime-badge');
+        const badgeText = document.getElementById('gold-dxy-regime-text');
+        if (badgeEl) {
+            badgeEl.className = `liquidity-badge ${regime.badge_class || 'regime-info'}`;
+        }
+        if (badgeText) {
+            badgeText.textContent = regime.badge || '联动监测中';
         }
 
-        if (this.seesawChartInstance) {
-            this.seesawChartInstance.dispose();
-        }
-        const chart = echarts.init(el);
-        this.seesawChartInstance = chart;
-
-        const cs = getComputedStyle(document.documentElement);
-        const textSecondary = cs.getPropertyValue('--text-secondary').trim() || '#64748b';
-        const borderColor = cs.getPropertyValue('--border-color').trim() || '#e2e8f0';
-
-        chart.setOption({
-            tooltip: { trigger: 'axis' },
-            legend: { top: 0, textStyle: { color: textSecondary, fontSize: 11 } },
-            grid: { left: 48, right: 50, top: 34, bottom: 24 },
-            xAxis: {
-                type: 'category',
-                data: dates,
-                axisLabel: { color: textSecondary, fontSize: 10 }
-            },
-            yAxis: [
-                {
-                    type: 'value',
-                    name: '美债 ($B)',
-                    position: 'left',
-                    scale: true,
-                    nameTextStyle: { color: textSecondary, fontSize: 10 },
-                    axisLabel: { color: textSecondary, fontSize: 10 },
-                    splitLine: { lineStyle: { color: borderColor, type: 'dashed', opacity: 0.5 } }
-                },
-                {
-                    type: 'value',
-                    name: '黄金 (吨)',
-                    position: 'right',
-                    scale: true,
-                    nameTextStyle: { color: '#ca8a04', fontSize: 10 },
-                    axisLabel: { color: '#ca8a04', fontSize: 10 },
-                    splitLine: { show: false }
-                }
-            ],
-            series: [
-                {
-                    name: '中国美债持仓 ($B)',
-                    type: 'line',
-                    yAxisIndex: 0,
-                    data: seesaw.china_ust_b || [],
-                    smooth: true,
-                    lineStyle: { width: 2.2, color: '#ef4444' },
-                    itemStyle: { color: '#ef4444' }
-                },
-                {
-                    name: '开曼对冲基金 ($B)',
-                    type: 'line',
-                    yAxisIndex: 0,
-                    data: seesaw.cayman_ust_b || [],
-                    smooth: true,
-                    lineStyle: { width: 1.8, type: 'dashed', color: '#8b5cf6' },
-                    itemStyle: { color: '#8b5cf6' }
-                },
-                {
-                    name: '中国央行黄金 (吨)',
-                    type: 'line',
-                    yAxisIndex: 1,
-                    data: seesaw.china_gold_tonnes || [],
-                    smooth: true,
-                    connectNulls: true,
-                    lineStyle: { width: 2.4, color: '#EAB308' },
-                    itemStyle: { color: '#EAB308' }
-                }
-            ]
-        });
-        window.addEventListener('resize', () => chart.resize());
-    }
-
-    renderBondRadar(radar) {
-        const container = document.getElementById('gold-bond-radar');
-        if (!container) return;
-        if (!radar || !radar.length) {
-            container.innerHTML = `<div class="loading">暂无长债雷达数据</div>`;
-            return;
-        }
-
-        const rowsHtml = radar.map(item => {
-            const isCN = item.code === 'CN';
-            const y10Color = isCN ? 'var(--color-down, #10b981)' : ((item.yield_10y >= 4.8) ? 'var(--color-up, #ef4444)' : 'var(--text-primary)');
-            const y30Str = item.yield_30y != null ? `${item.yield_30y}%` : '--';
-            return `
-                <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid var(--border-color); gap: 8px;">
-                    <div style="min-width: 0;">
-                        <div style="font-weight: 700; font-size: 13px; color: var(--text-primary);">${item.country} <span style="font-size: 11px; font-weight: 500; color: var(--text-secondary);">· ${item.role}</span></div>
-                        <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">${item.status} · ${item.date || '--'}</div>
+        // 2. 更新图例表现条 (.macro-chart-chips)
+        const legendEl = document.getElementById('gold-dxy-legend');
+        const goldRet = Number(periodInfo.gold_ret ?? 0);
+        const dxyRet = Number(periodInfo.dxy_ret ?? 0);
+        if (legendEl) {
+            const fmtChip = (name, color, ret) => {
+                const sign = ret > 0 ? '+' : '';
+                const cls = ret > 0 ? 'text-up' : ret < 0 ? 'text-down' : '';
+                return `
+                    <div class="macro-asset-chip">
+                        <span class="chip-dot" style="background-color: ${color};"></span>
+                        <span>${name}</span>
+                        <span class="chip-val ${cls}">${sign}${ret.toFixed(2)}%</span>
                     </div>
-                    <div style="text-align: right; white-space: nowrap;">
-                        <div class="font-mono" style="font-size: 15px; font-weight: 800; color: ${y10Color};">10Y ${item.yield_10y}%</div>
-                        <div class="font-mono" style="font-size: 11px; color: var(--text-secondary);">30Y ${y30Str}</div>
+                `;
+            };
+            legendEl.innerHTML =
+                fmtChip('COMEX 黄金', '#EAB308', goldRet) +
+                fmtChip('美元指数 (DXY)', '#8B5CF6', dxyRet);
+        }
+
+        // 3. 按周期切片历史序列并渲染 ECharts
+        const lenMap = { '20d': 21, '60d': 61, '1y': 253, '3y': 757 };
+        const nPts = Math.min(lenMap[periodKey] || 61, history.length);
+        const sliced = history.slice(history.length - nPts);
+        this.renderGoldDxyChart(sliced);
+
+        // 4. 渲染中间联动研判桥接管道 (.capital-flow-pipeline)
+        const pipelineEl = document.getElementById('gold-dxy-pipeline');
+        if (pipelineEl) {
+            const dxySign = dxyRet > 0 ? '+' : '';
+            const goldSign = goldRet > 0 ? '+' : '';
+            const dxyCls = dxyRet > 0 ? 'text-up' : dxyRet < 0 ? 'text-down' : '';
+            const goldCls = goldRet > 0 ? 'text-up' : goldRet < 0 ? 'text-down' : '';
+            const dxyTagText = dxyRet > 0 ? '美元走强 (资金回流现金)' : '美元走弱 (汇率顺风释放)';
+            const goldTagText = goldRet > 0 ? '黄金走强 (多头承接)' : '黄金承压 (阶段回调)';
+
+            pipelineEl.innerHTML = `
+                <div class="flow-side">
+                    <div class="flow-header">
+                        <span class="flow-tag ${dxyRet > 0 ? 'inflow' : 'outflow'}">${dxyTagText}</span>
+                    </div>
+                    <div class="flow-asset-list">
+                        <div class="flow-asset-pill" style="border-color: rgba(139, 92, 246, 0.35);">
+                            <span class="pill-dot" style="background-color: #8B5CF6;"></span>
+                            <span class="pill-name">美元指数 DXY</span>
+                            <span class="pill-ret ${dxyCls}">${dxySign}${dxyRet.toFixed(2)}%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flow-dynamic-bridge">
+                    <div class="bridge-action">
+                        <span class="action-badge">${regime.title || '金元联动'}</span>
+                        <div class="bridge-arrows">
+                            <span>●</span>
+                            <span style="letter-spacing: 2px;">┈┈►</span>
+                        </div>
+                        <span class="bridge-desc">${regime.desc || ''}</span>
+                    </div>
+                </div>
+
+                <div class="flow-side">
+                    <div class="flow-header">
+                        <span class="flow-tag ${goldRet > 0 ? 'inflow' : 'outflow'}">${goldTagText}</span>
+                    </div>
+                    <div class="flow-asset-list">
+                        <div class="flow-asset-pill" style="border-color: rgba(234, 179, 8, 0.4);">
+                            <span class="pill-dot" style="background-color: #EAB308;"></span>
+                            <span class="pill-name">COMEX 黄金</span>
+                            <span class="pill-ret ${goldCls}">${goldSign}${goldRet.toFixed(2)}%</span>
+                        </div>
                     </div>
                 </div>
             `;
-        }).join('');
+        }
 
-        container.innerHTML = `<div style="display: flex; flex-direction: column;">${rowsHtml}</div>`;
+        // 5. 渲染底座 4 项微型核心指标 (.liquidity-metrics-row)
+        const dxyValEl = document.getElementById('gold-dxy-val');
+        const dxySubEl = document.getElementById('gold-dxy-status');
+        if (dxyValEl) dxyValEl.textContent = latest.dxy_close != null ? Number(latest.dxy_close).toFixed(2) : '--';
+        if (dxySubEl) dxySubEl.textContent = `${latest.dxy_level || '水位监测'} · 截至 ${latest.date || '--'}`;
+
+        const comexValEl = document.getElementById('gold-comex-val');
+        const comexSubEl = document.getElementById('gold-comex-status');
+        if (comexValEl) comexValEl.textContent = latest.gold_close != null ? `$${Number(latest.gold_close).toFixed(1)}` : '--';
+        if (comexSubEl) {
+            const gSign = goldRet > 0 ? '+' : '';
+            comexSubEl.textContent = `区间 ${gSign}${goldRet.toFixed(2)}%`;
+        }
+
+        const corrValEl = document.getElementById('gold-dxy-corr-val');
+        const corrSubEl = document.getElementById('gold-dxy-corr-status');
+        const corr = periodInfo.correlation;
+        if (corrValEl) {
+            corrValEl.textContent = corr != null ? `${corr > 0 ? '+' : ''}${corr.toFixed(2)}` : '--';
+            corrValEl.style.color = corr != null ? (corr >= 0.25 ? 'var(--color-up, #ef4444)' : corr <= -0.35 ? 'var(--color-down, #10b981)' : '') : '';
+        }
+        if (corrSubEl) corrSubEl.textContent = periodInfo.corr_label || '日收益率相关';
+
+        const ratioValEl = document.getElementById('gold-dxy-ratio-val');
+        const ratioSubEl = document.getElementById('gold-dxy-ratio-status');
+        const ratioRet = Number(periodInfo.ratio_ret ?? 0);
+        if (ratioValEl) ratioValEl.textContent = latest.gold_dxy_ratio != null ? Number(latest.gold_dxy_ratio).toFixed(2) : '--';
+        if (ratioSubEl) {
+            const rSign = ratioRet > 0 ? '+' : '';
+            ratioSubEl.textContent = `区间强度 ${rSign}${ratioRet.toFixed(2)}%`;
+        }
     }
 
-    bindSovereignCreditEvents() {
-        const toggle = document.getElementById('gold-tp-toggle');
-        if (toggle) {
-            toggle.querySelectorAll('span').forEach(btn => {
-                btn.onclick = () => {
-                    toggle.querySelectorAll('span').forEach(s => s.classList.remove('active'));
-                    btn.classList.add('active');
-                    this.decouplingMode = btn.dataset.mode || 'tips';
-                    if (this.sovereignCreditData) {
-                        this.renderDecouplingChart(this.sovereignCreditData.decoupling_series || {}, this.decouplingMode === 'tp');
+    renderGoldDxyChart(sliced) {
+        const container = document.getElementById('gold-dxy-chart');
+        if (!container || typeof echarts === 'undefined' || !sliced || !sliced.length) return;
+
+        let chart = echarts.getInstanceByDom(container);
+        if (!chart) {
+            chart = echarts.init(container);
+            this.goldDxyChartInstance = chart;
+            if (!this._dxyResizeBound) {
+                window.addEventListener('resize', () => {
+                    if (this.goldDxyChartInstance) this.goldDxyChartInstance.resize();
+                });
+                this._dxyResizeBound = true;
+            }
+        }
+
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const axisTextColor = isDark ? '#a1a1aa' : '#6b7280';
+        const splitLineColor = isDark ? 'rgba(255,255,255,0.06)' : '#f1f5f9';
+        const axisLineColor = isDark ? 'rgba(255,255,255,0.15)' : '#e5e7eb';
+
+        const dates = sliced.map(row => row[0]);
+        const goldRaw = sliced.map(row => row[1]);
+        const dxyRaw = sliced.map(row => row[2]);
+
+        const isNorm = this.currentDxyMode !== 'dual';
+        const baseGold = goldRaw[0] || 1;
+        const baseDxy = dxyRaw[0] || 1;
+
+        const goldNorm = goldRaw.map(v => Number((((v - baseGold) / baseGold) * 100).toFixed(2)));
+        const dxyNorm = dxyRaw.map(v => Number((((v - baseDxy) / baseDxy) * 100).toFixed(2)));
+
+        const option = {
+            backgroundColor: 'transparent',
+            animationDuration: 300,
+            grid: {
+                left: '3%',
+                right: '4%',
+                top: isNorm ? '12%' : '15%',
+                bottom: '8%',
+                containLabel: true
+            },
+            tooltip: {
+                trigger: 'axis',
+                confine: true,
+                axisPointer: {
+                    type: 'cross',
+                    lineStyle: {
+                        color: isDark ? 'rgba(255,255,255,0.2)' : '#cbd5e1',
+                        type: 'dashed'
                     }
-                };
-            });
-        }
+                },
+                backgroundColor: isDark ? 'rgba(24, 24, 27, 0.95)' : 'rgba(255, 255, 255, 0.98)',
+                borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#e5e7eb',
+                borderWidth: 1,
+                padding: [8, 12],
+                textStyle: {
+                    color: isDark ? '#f4f4f5' : '#1f2937',
+                    fontSize: 12
+                },
+                formatter: (params) => {
+                    if (!params || !params.length) return '';
+                    const idx = params[0].dataIndex;
+                    const dateStr = dates[idx] || '';
+                    const gPrice = goldRaw[idx];
+                    const dPrice = dxyRaw[idx];
+                    const gPct = goldNorm[idx];
+                    const dPct = dxyNorm[idx];
+                    const gSign = gPct > 0 ? '+' : '';
+                    const dSign = dPct > 0 ? '+' : '';
+                    return `
+                        <div style="font-weight: 600; font-size: 12px; margin-bottom: 6px; border-bottom: 1px solid ${isDark ? '#333' : '#eee'}; padding-bottom: 3px;">${dateStr}</div>
+                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 195px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                                <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#EAB308;margin-right:6px;"></span>COMEX 黄金</span>
+                                <span style="font-family: monospace; font-weight: 700;">$${gPrice} (${gSign}${gPct}%)</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                                <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#8B5CF6;margin-right:6px;"></span>美元指数 DXY</span>
+                                <span style="font-family: monospace; font-weight: 700;">${dPrice} (${dSign}${dPct}%)</span>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            xAxis: {
+                type: 'category',
+                data: dates,
+                axisLine: { lineStyle: { color: axisLineColor } },
+                axisLabel: {
+                    color: axisTextColor,
+                    fontSize: 11,
+                    formatter: v => v ? (this.currentDxyPeriod === '3y' ? v.substring(0, 7) : v.substring(5)) : ''
+                },
+                axisTick: { show: false }
+            },
+            yAxis: isNorm ? {
+                type: 'value',
+                axisLine: { show: false },
+                splitLine: { lineStyle: { color: splitLineColor } },
+                axisLabel: { color: axisTextColor, fontSize: 11, formatter: '{value}%' }
+            } : [
+                {
+                    type: 'value',
+                    name: 'COMEX 黄金 ($)',
+                    position: 'left',
+                    scale: true,
+                    nameTextStyle: { color: '#ca8a04', fontSize: 11 },
+                    axisLabel: { color: axisTextColor, fontSize: 11 },
+                    splitLine: { lineStyle: { color: splitLineColor } }
+                },
+                {
+                    type: 'value',
+                    name: '美元指数 (倒置)',
+                    position: 'right',
+                    inverse: true,
+                    scale: true,
+                    nameTextStyle: { color: '#8B5CF6', fontSize: 11 },
+                    axisLabel: { color: '#8B5CF6', fontSize: 11 },
+                    splitLine: { show: false }
+                }
+            ],
+            series: isNorm ? [
+                {
+                    name: 'COMEX 黄金',
+                    type: 'line',
+                    data: goldNorm,
+                    showSymbol: false,
+                    smooth: 0.25,
+                    lineStyle: { width: 2.5, color: '#EAB308' },
+                    itemStyle: { color: '#EAB308' },
+                    markLine: {
+                        silent: true,
+                        symbol: 'none',
+                        label: { show: true, position: 'end', formatter: ' 0.00%', color: '#9ca3af', fontSize: 10 },
+                        lineStyle: { color: '#9ca3af', type: 'dashed', width: 1.2 },
+                        data: [{ yAxis: 0 }]
+                    }
+                },
+                {
+                    name: '美元指数 (DXY)',
+                    type: 'line',
+                    data: dxyNorm,
+                    showSymbol: false,
+                    smooth: 0.25,
+                    lineStyle: { width: 2.2, color: '#8B5CF6' },
+                    itemStyle: { color: '#8B5CF6' }
+                }
+            ] : [
+                {
+                    name: 'COMEX 黄金',
+                    type: 'line',
+                    yAxisIndex: 0,
+                    data: goldRaw,
+                    showSymbol: false,
+                    smooth: 0.25,
+                    lineStyle: { width: 2.5, color: '#EAB308' },
+                    itemStyle: { color: '#EAB308' }
+                },
+                {
+                    name: '美元指数 (倒置)',
+                    type: 'line',
+                    yAxisIndex: 1,
+                    data: dxyRaw,
+                    showSymbol: false,
+                    smooth: 0.25,
+                    lineStyle: { width: 2.2, color: '#8B5CF6', type: 'dashed' },
+                    itemStyle: { color: '#8B5CF6' }
+                }
+            ]
+        };
 
-        const decouplingBtn = document.getElementById('info-gold-decoupling');
-        if (decouplingBtn) {
-            decouplingBtn.onclick = () => {
-                utils.showInfoModal('黄金“双锚定价”逻辑说明', `
-<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;"><b>1. 传统实际利率锚（2022 前）：</b>图中蓝色 10Y TIPS 实际利率采用<b>倒置坐标</b>。过去只要实际利率走高（蓝线向下），黄金持有机会成本上升，金价同步下跌。</p>
-    <p style="font-size: 14px; margin-bottom: 8px;"><b>2. 主权信用重定价（2022+）：</b>当发达国家债务利息占财政收入突破 20% 警戒线、叠加缩表与高赤字时，长债本身开始包含更高的<b>主权信用与期限溢价</b>（可切换叠加红色虚线 <code>THREEFYTP10</code>）。此时即便实际利率维持高位，黄金仍因“去美元化与主权信用对冲”而走出独立上涨行情。</p>
-</div>`);
-            };
-            decouplingBtn.style.display = 'flex';
-        }
-
-        const seesawBtn = document.getElementById('info-reserves-seesaw');
-        if (seesawBtn) {
-            seesawBtn.onclick = () => {
-                utils.showInfoModal('央行购金 vs 美债持仓“翘翘板”说明', `
-<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;">数据整合自<b>美国财政部 TIC Table 5</b>（月度主要外国美债持有者）与<b>国家外汇管理局</b>黄金储备数据：</p>
-    <ul style="margin: 0 0 8px 20px; padding: 0;">
-        <li style="margin-bottom: 4px;"><b>储备逆转</b>：中国官方持续减持美债、同步增持黄金储备，形成典型的“卖美债 → 买黄金”剪刀差。</li>
-        <li style="margin-bottom: 4px;"><b>买家结构恶化</b>：以开曼群岛为代表的对冲基金杠杆买盘占比上升，放大美债长端波动率，进一步强化黄金的避险配置价值。</li>
-    </ul>
-</div>`);
-            };
-            seesawBtn.style.display = 'flex';
-        }
-
-        const radarBtn = document.getElementById('info-bond-radar');
-        if (radarBtn) {
-            radarBtn.onclick = () => {
-                utils.showInfoModal('全球长债共振雷达说明', `
-<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;">对照美、英、法、日四大发达经济体与中国长端国债收益率（数据源自 FRED 与中债收益率曲线）：</p>
-    <p style="font-size: 13px; color: var(--text-secondary);">发达经济体受财政赤字与去央行化影响，长债收益率集体处于高位；中国因逆周期宽松与国内储蓄承接，长端利率保持低位，形成鲜明对照。</p>
-</div>`);
-            };
-            radarBtn.style.display = 'flex';
-        }
+        chart.setOption(option, true);
     }
 }
