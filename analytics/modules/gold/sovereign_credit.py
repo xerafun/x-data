@@ -181,121 +181,21 @@ class SovereignCreditAnalysis:
     """主权债务压力、信用锚与黄金背离监控"""
 
     @staticmethod
-    @cached("metals:sovereign_credit_v2", ttl=3600 * 4, stale_ttl=86400 * 2, sync_on_cold=True)
+    @cached("metals:sovereign_credit_v3", ttl=3600 * 4, stale_ttl=86400 * 2, sync_on_cold=True)
     def get_sovereign_credit_overview() -> Dict[str, Any]:
         tasks = {}
         with ThreadPoolExecutor(max_workers=4) as executor:
-            for sid in (
-                "DFII10",
-                "THREEFYTP10",
-                "A091RC1Q027SBEA",
-                "W006RC1Q027SBEA",
-                "DGS10",
-                "DGS30",
-                "IRLTLT01JPM156N",
-                "IRLTLT01FRM156N",
-                "IRLTLT01GBM156N",
-            ):
-                tasks[sid] = executor.submit(_fetch_fred_history, sid)
-            tasks["GOLD"] = executor.submit(_fetch_gold_history)
             tasks["TIC"] = executor.submit(_fetch_tic_major_holders)
             tasks["CN_GOLD"] = executor.submit(_fetch_china_gold_monthly_tonnes)
             tasks["CN_BOND"] = executor.submit(_fetch_cn_bond_yields)
 
             results = {k: fut.result() for k, fut in tasks.items()}
 
-        dfii10 = results["DFII10"]
-        tp10 = results["THREEFYTP10"]
-        interest_hist = results["A091RC1Q027SBEA"]
-        revenue_hist = results["W006RC1Q027SBEA"]
-        dgs10 = results["DGS10"]
-        dgs30 = results["DGS30"]
-        jp10 = results["IRLTLT01JPM156N"]
-        fr10 = results["IRLTLT01FRM156N"]
-        uk10 = results["IRLTLT01GBM156N"]
-        gold_hist = results["GOLD"]
         tic_data = results["TIC"]
         cn_gold_map = results["CN_GOLD"]
         cn_bond = results["CN_BOND"]
 
-        # 1. KPI: 美国利息支出 / 财政税收比
-        interest_kpi: Dict[str, Any] = {"ratio_pct": None, "warning_threshold": 20.0}
-        if interest_hist and revenue_hist:
-            rev_map = dict(revenue_hist)
-            matched = [(d, val, rev_map[d]) for d, val in interest_hist if d in rev_map and rev_map[d] > 0]
-            if matched:
-                latest_d, int_b, rev_b = matched[-1]
-                ratio = round(int_b / rev_b * 100, 1)
-                prev_ratio = round(matched[-5][1] / matched[-5][2] * 100, 1) if len(matched) >= 5 else None
-                interest_kpi = {
-                    "ratio_pct": ratio,
-                    "yoy_delta_pct": round(ratio - prev_ratio, 1) if prev_ratio is not None else None,
-                    "interest_b": round(int_b, 1),
-                    "revenue_b": round(rev_b, 1),
-                    "date": latest_d,
-                    "warning_threshold": 20.0,
-                    "status": "高危预警" if ratio >= 25 else ("突破警戒" if ratio >= 20 else "可控区间"),
-                }
-
-        # 2. KPI: ACM 10Y 期限溢价 (THREEFYTP10)
-        tp_kpi: Dict[str, Any] = {"value": None}
-        if tp10:
-            latest_tp_d, latest_tp_v = tp10[-1]
-            # 约 20 个交易日前对比
-            prev_tp_v = tp10[-21][1] if len(tp10) > 21 else tp10[0][1]
-            delta_bp = round((latest_tp_v - prev_tp_v) * 100, 1)
-            tp_kpi = {
-                "value": round(latest_tp_v, 2),
-                "change_1m_bp": delta_bp,
-                "date": latest_tp_d,
-                "status": "信用重定价" if latest_tp_v > 0.5 else ("温和偏高" if latest_tp_v > 0 else "负溢价宽松"),
-            }
-
-        # 3. KPI: 美债 10Y / 30Y 收益率与长短利差
-        ust_kpi: Dict[str, Any] = {"y10": None, "y30": None, "spread_bp": None}
-        if dgs10 and dgs30:
-            d10, v10 = dgs10[-1]
-            d30, v30 = dgs30[-1]
-            ust_kpi = {
-                "y10": round(v10, 2),
-                "y30": round(v30, 2),
-                "spread_bp": round((v30 - v10) * 100, 0),
-                "date": max(d10, d30),
-                "status": "长端承压 (>5%)" if v10 >= 5.0 or v30 >= 5.0 else "正常波动",
-            }
-
-        # 4. 核心图表 1: 金价 vs 10Y TIPS 实际利率 & ACM 期限溢价（2020年至今按周抽样，保持前端丝滑）
-        decoupling_series: Dict[str, Any] = {"dates": [], "gold": [], "tips_10y": [], "term_premium": []}
-        if gold_hist and dfii10:
-            df_gold = pd.DataFrame(gold_hist, columns=["date", "gold"])
-            df_tips = pd.DataFrame(dfii10, columns=["date", "tips"])
-            df_m = pd.merge(df_gold, df_tips, on="date", how="inner")
-            if tp10:
-                df_tp = pd.DataFrame(tp10, columns=["date", "tp"])
-                df_m = pd.merge(df_m, df_tp, on="date", how="left")
-                df_m["tp"] = df_m["tp"].ffill()
-            else:
-                df_m["tp"] = None
-
-            df_m = df_m[df_m["date"] >= "2020-01-01"].sort_values("date").reset_index(drop=True)
-            # 周频抽样（每 5 个交易日取 1 点 + 严格保留最新交易日）
-            if len(df_m) > 280:
-                sampled = df_m.iloc[::5].copy()
-                if sampled.iloc[-1]["date"] != df_m.iloc[-1]["date"]:
-                    sampled = pd.concat([sampled, df_m.iloc[[-1]]], ignore_index=True)
-            else:
-                sampled = df_m
-
-            decoupling_series = {
-                "dates": sampled["date"].tolist(),
-                "gold": [round(float(x), 1) for x in sampled["gold"].tolist()],
-                "tips_10y": [round(float(x), 2) for x in sampled["tips"].tolist()],
-                "term_premium": [
-                    round(float(x), 2) if pd.notna(x) else None for x in sampled["tp"].tolist()
-                ],
-            }
-
-        # 5. 核心图表 2: 中国央行黄金储备 vs 持有美债规模（翘翘板）+ 开曼杠杆买方变化
+        # 1. 核心图表: 中国央行黄金储备 vs 持有美债规模（翘翘板）+ 开曼杠杆买方变化
         reserves_seesaw: Dict[str, Any] = {
             "dates": [],
             "china_ust_b": [],
@@ -348,68 +248,11 @@ class SovereignCreditAnalysis:
                 },
             }
 
-        # 6. 全球长债共振雷达 (美 / 英 / 法 / 日 vs 中国)
-        bond_radar: List[Dict[str, Any]] = []
-        if dgs10:
-            bond_radar.append({
-                "country": "美国",
-                "code": "US",
-                "yield_10y": round(dgs10[-1][1], 2),
-                "yield_30y": round(dgs30[-1][1], 2) if dgs30 else None,
-                "date": dgs10[-1][0],
-                "role": "全球定价锚",
-                "status": "长端破 5%" if dgs10[-1][1] >= 5.0 else "高位震荡",
-            })
-        if uk10:
-            bond_radar.append({
-                "country": "英国",
-                "code": "UK",
-                "yield_10y": round(uk10[-1][1], 2),
-                "yield_30y": None,
-                "date": uk10[-1][0],
-                "role": "高赤字/去英镑化",
-                "status": "发达市场最高" if uk10[-1][1] >= 5.0 else "高位承压",
-            })
-        if fr10:
-            bond_radar.append({
-                "country": "法国",
-                "code": "FR",
-                "yield_10y": round(fr10[-1][1], 2),
-                "yield_30y": None,
-                "date": fr10[-1][0],
-                "role": "财政僵局焦点",
-                "status": "信用溢价走阔" if fr10[-1][1] >= 4.0 else "温和上行",
-            })
-        if jp10:
-            bond_radar.append({
-                "country": "日本",
-                "code": "JP",
-                "yield_10y": round(jp10[-1][1], 2),
-                "yield_30y": None,
-                "date": jp10[-1][0],
-                "role": "日央行缩表外溢",
-                "status": "创多年新高" if jp10[-1][1] >= 2.0 else "利率正常化",
-            })
-        if cn_bond and cn_bond.get("y10") is not None:
-            bond_radar.append({
-                "country": "中国",
-                "code": "CN",
-                "yield_10y": round(float(cn_bond["y10"]), 2),
-                "yield_30y": round(float(cn_bond["y30"]), 2) if cn_bond.get("y30") is not None else None,
-                "date": cn_bond.get("date"),
-                "role": "逆周期宽松对照",
-                "status": "低利率稳健",
-            })
-
         return {
             "status": "ok",
             "kpis": {
-                "interest_to_revenue": interest_kpi,
-                "term_premium_10y": tp_kpi,
-                "ust_10y_30y": ust_kpi,
                 "tic_buyers": reserves_seesaw.get("kpis", {}),
+                "cn_bond": cn_bond,
             },
-            "decoupling_series": decoupling_series,
             "reserves_seesaw": reserves_seesaw,
-            "bond_radar": bond_radar,
         }

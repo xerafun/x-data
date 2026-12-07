@@ -575,15 +575,13 @@ class GoldController {
         if (!data || data.error) {
             const kpiEl = document.getElementById('gold-credit-kpis');
             if (kpiEl) {
-                kpiEl.innerHTML = `<div class="card" style="grid-column: 1 / -1;"><div class="loading">主权信用数据加载中，请稍后刷新...</div></div>`;
+                kpiEl.innerHTML = `<div class="card" style="grid-column: 1 / -1;"><div class="loading">主权储备数据加载中，请稍后刷新...</div></div>`;
             }
             return;
         }
         this.sovereignCreditData = data;
         this.renderCreditKPIs(data.kpis || {});
-        this.renderDecouplingChart(data.decoupling_series || {}, this.decouplingMode === 'tp');
         this.renderReservesSeesawChart(data.reserves_seesaw || {});
-        this.renderBondRadar(data.bond_radar || []);
         this.bindSovereignCreditEvents();
     }
 
@@ -591,54 +589,20 @@ class GoldController {
         const container = document.getElementById('gold-credit-kpis');
         if (!container) return;
 
-        const ir = kpis.interest_to_revenue || {};
-        const tp = kpis.term_premium_10y || {};
-        const ust = kpis.ust_10y_30y || {};
         const tic = kpis.tic_buyers || {};
-
-        const irRatio = ir.ratio_pct != null ? `${ir.ratio_pct}%` : '--';
-        const irWarn = ir.ratio_pct != null && ir.ratio_pct >= 20;
-        const irColor = irWarn ? 'var(--color-up, #ef4444)' : 'var(--text-primary)';
-        const irYoy = ir.yoy_delta_pct != null ? `${ir.yoy_delta_pct >= 0 ? '+' : ''}${ir.yoy_delta_pct}pp` : '--';
-
-        const tpVal = tp.value != null ? `${tp.value >= 0 ? '+' : ''}${tp.value}%` : '--';
-        const tpBp = tp.change_1m_bp != null ? `${tp.change_1m_bp >= 0 ? '+' : ''}${tp.change_1m_bp}bp` : '--';
-        const ustStr = (ust.y10 != null && ust.y30 != null) ? `${ust.y10}% / ${ust.y30}%` : '--';
+        const cnBond = kpis.cn_bond || {};
 
         const cnB = tic.china_b != null ? `$${tic.china_b}B` : '--';
         const cnYoy = tic.china_yoy_b != null ? `${tic.china_yoy_b >= 0 ? '+' : ''}${tic.china_yoy_b}B` : '--';
         const cyB = tic.cayman_b != null ? `$${tic.cayman_b}B` : '--';
         const cyYoy = tic.cayman_yoy_b != null ? `${tic.cayman_yoy_b >= 0 ? '+' : ''}${tic.cayman_yoy_b}B` : '--';
+        const jpB = tic.japan_b != null ? `$${tic.japan_b}B` : '--';
+        const jpYoy = tic.japan_yoy_b != null ? `${tic.japan_yoy_b >= 0 ? '+' : ''}${tic.japan_yoy_b}B` : '--';
+
+        const cnY10 = cnBond.y10 != null ? `${cnBond.y10}%` : '--';
+        const cnY30 = cnBond.y30 != null ? `${cnBond.y30}%` : '--';
 
         container.innerHTML = `
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">美国债务利息 / 财政收入</div>
-                    <span class="badge ${irWarn ? 'badge-danger' : ''}" style="font-size: 11px;">${ir.status || '监测中'}</span>
-                </div>
-                <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0;">
-                    <span class="font-mono" style="font-size: 28px; font-weight: 800; color: ${irColor};">${irRatio}</span>
-                    <span style="font-size: 12px; color: var(--text-secondary);">警戒线 20.0% · 同比 ${irYoy}</span>
-                </div>
-                <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
-                    年化利息 <b>$${ir.interest_b ?? '--'}B</b> / 税收 <b>$${ir.revenue_b ?? '--'}B</b> · 截至 ${ir.date || '--'}
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">ACM 10Y 期限溢价 & 美债长端</div>
-                    <span class="badge" style="font-size: 11px;">${tp.status || '监测中'}</span>
-                </div>
-                <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0;">
-                    <span class="font-mono" style="font-size: 28px; font-weight: 800; color: ${(tp.value || 0) > 0.5 ? 'var(--color-up, #ef4444)' : 'var(--text-primary)'};">${tpVal}</span>
-                    <span style="font-size: 12px; color: var(--text-secondary);">近1月 ${tpBp}</span>
-                </div>
-                <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
-                    美债 10Y / 30Y：<b>${ustStr}</b> · 截至 ${ust.date || tp.date || '--'}
-                </div>
-            </div>
-
             <div class="card">
                 <div class="card-header">
                     <div class="card-title">美债买家结构切换 (TIC)</div>
@@ -647,15 +611,35 @@ class GoldController {
                 <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0; gap: 12px;">
                     <div>
                         <div style="font-size: 11px; color: var(--text-secondary);">中国持仓</div>
-                        <div class="font-mono" style="font-size: 20px; font-weight: 800; color: var(--color-down, #10b981);">${cnB} <span style="font-size: 11px; font-weight: 600;">(${cnYoy})</span></div>
+                        <div class="font-mono" style="font-size: 22px; font-weight: 800; color: var(--color-down, #10b981);">${cnB} <span style="font-size: 11px; font-weight: 600;">(${cnYoy})</span></div>
                     </div>
                     <div style="text-align: right;">
                         <div style="font-size: 11px; color: var(--text-secondary);">开曼对冲基金</div>
-                        <div class="font-mono" style="font-size: 20px; font-weight: 800; color: #8b5cf6;">${cyB} <span style="font-size: 11px; font-weight: 600;">(${cyYoy})</span></div>
+                        <div class="font-mono" style="font-size: 22px; font-weight: 800; color: #8b5cf6;">${cyB} <span style="font-size: 11px; font-weight: 600;">(${cyYoy})</span></div>
                     </div>
                 </div>
                 <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
-                    外国官方占比 <b>${tic.official_share_pct != null ? tic.official_share_pct + '%' : '--'}</b> · 截至 ${tic.date || '--'}
+                    日本持仓 <b>${jpB}</b> (${jpYoy}) · 截至 ${tic.date || '--'}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">中国长端国债收益率对照</div>
+                    <span class="badge" style="font-size: 11px;">逆周期低利率</span>
+                </div>
+                <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0; gap: 12px;">
+                    <div>
+                        <div style="font-size: 11px; color: var(--text-secondary);">10 年期国债</div>
+                        <div class="font-mono" style="font-size: 24px; font-weight: 800; color: var(--color-down, #10b981);">${cnY10}</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 11px; color: var(--text-secondary);">30 年期国债</div>
+                        <div class="font-mono" style="font-size: 24px; font-weight: 800; color: var(--text-primary);">${cnY30}</div>
+                    </div>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
+                    国内宽货币与储蓄承接 · 截至 ${cnBond.date || '--'}
                 </div>
             </div>
         `;
