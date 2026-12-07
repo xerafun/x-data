@@ -3,15 +3,17 @@
 """
 美元指数 (DXY) / 10Y 美债收益率 (US10Y) 与黄金 (COMEX / XAU) 双基准联动分析模块
 核心逻辑：
-1. 三路并发获取东方财富 COMEX 黄金 (101.GC00Y)、美元指数 (100.UDI) 与 10Y 美债收益率 (ak.bond_zh_us_rate)
+1. 三路并发获取 COMEX 黄金、美元指数 (DXY) 与 10Y 美债收益率（海外优先 Yahoo Finance 4s 快切，国内自动兜底东方财富 / AKShare）
 2. 对齐共同交易日（最多 800 条，覆盖 3 年周期）
 3. 计算 20日 / 60日 / 1年 / 3年 四个维度的 DXY 与 US10Y 联动指标、相关系数 r 与四象限定性
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 import akshare as ak
 import pandas as pd
+import requests
 
 from ...core.cache import cached
 from ...core.logger import logger
@@ -19,11 +21,67 @@ from ...core.utils import akshare_call_with_retry
 from ..chart.indices_comparison import fetch_eastmoney_index_kline
 
 
-def _fetch_gold_df() -> Optional[pd.DataFrame]:
-    """优先拉取东方财富 COMEX 黄金 (101.GC00Y)，失败兜底 XAU"""
-    df = fetch_eastmoney_index_kline("101.GC00Y")
-    if df is not None and not df.empty:
-        return df
+def _clean_series(df: Optional[pd.DataFrame], value_col: str) -> pd.DataFrame:
+    """统一清洗为 [date, value_col] 正数升序序列"""
+    if df is None or df.empty:
+        return pd.DataFrame(columns=["date", value_col])
+    src_col = value_col if value_col in df.columns else "close"
+    if "date" not in df.columns or src_col not in df.columns:
+        return pd.DataFrame(columns=["date", value_col])
+    out = pd.DataFrame({
+        "date": df["date"].astype(str).str[:10],
+        value_col: pd.to_numeric(df[src_col], errors="coerce"),
+    })
+    out = out.dropna(subset=["date", value_col])
+    out = out[out[value_col] > 0].drop_duplicates(subset=["date"], keep="last")
+    return out.sort_values("date").reset_index(drop=True)
+
+
+def _fetch_yahoo_chart_df(symbol: str, value_col: str, timeout: int = 4) -> pd.DataFrame:
+    """抓取 Yahoo Finance 4 年日线收盘数据 [date, value_col]"""
+    try:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=4y&interval=1d"
+        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=timeout)
+        if resp.status_code != 200:
+            return pd.DataFrame(columns=["date", value_col])
+        payload = resp.json()
+        result_list = (payload.get("chart") or {}).get("result") or []
+        if not result_list:
+            return pd.DataFrame(columns=["date", value_col])
+        res = result_list[0]
+        timestamps = res.get("timestamp") or []
+        quote_list = (res.get("indicators") or {}).get("quote") or []
+        closes = (quote_list[0].get("close") if quote_list else None) or []
+        rows = []
+        for ts, val in zip(timestamps, closes):
+            if ts is None or val is None:
+                continue
+            try:
+                fval = float(val)
+                if fval > 0:
+                    d_str = datetime.fromtimestamp(int(ts), tz=timezone.utc).strftime("%Y-%m-%d")
+                    rows.append((d_str, fval))
+            except (ValueError, TypeError):
+                continue
+        if not rows:
+            return pd.DataFrame(columns=["date", value_col])
+        df = pd.DataFrame(rows, columns=["date", value_col])
+        return _clean_series(df, value_col)
+    except Exception as e:
+        logger.debug(f"[GoldDxy] Yahoo {symbol} 抓取跳过: {e}")
+        return pd.DataFrame(columns=["date", value_col])
+
+
+def _fetch_gold_df() -> pd.DataFrame:
+    """优先 Yahoo GC=F，失败兜底东方财富 101.GC00Y / AKShare XAU"""
+    df_yf = _fetch_yahoo_chart_df("GC=F", "gold", timeout=4)
+    if not df_yf.empty and len(df_yf) >= 200:
+        return df_yf
+
+    df_em = _clean_series(fetch_eastmoney_index_kline("101.GC00Y"), "gold")
+    if not df_em.empty:
+        return df_em
+
     try:
         fallback_df = akshare_call_with_retry(
             ak.futures_foreign_hist, symbol="XAU", max_retries=2, use_throttle=False
@@ -31,14 +89,25 @@ def _fetch_gold_df() -> Optional[pd.DataFrame]:
         if fallback_df is not None and not fallback_df.empty:
             if "date" not in fallback_df.columns and "trade_date" in fallback_df.columns:
                 fallback_df = fallback_df.rename(columns={"trade_date": "date"})
-            return fallback_df[["date", "close"]].copy()
+            return _clean_series(fallback_df, "gold")
     except Exception as e:
         logger.warning(f"[GoldDxy] XAU 兜底拉取失败: {e}")
-    return None
+    return pd.DataFrame(columns=["date", "gold"])
+
+
+def _fetch_dxy_df() -> pd.DataFrame:
+    """优先 Yahoo DX-Y.NYB，失败兜底东方财富 100.UDI"""
+    df_yf = _fetch_yahoo_chart_df("DX-Y.NYB", "dxy", timeout=4)
+    if not df_yf.empty and len(df_yf) >= 200:
+        return df_yf
+    return _clean_series(fetch_eastmoney_index_kline("100.UDI"), "dxy")
 
 
 def _fetch_us10y_df() -> pd.DataFrame:
-    """获取 10Y 美债收益率日线 (国内稳定源 ak.bond_zh_us_rate)"""
+    """优先 Yahoo ^TNX，失败兜底 AKShare ak.bond_zh_us_rate"""
+    df_yf = _fetch_yahoo_chart_df("^TNX", "us10y", timeout=4)
+    if not df_yf.empty and len(df_yf) >= 200:
+        return df_yf
     try:
         df = akshare_call_with_retry(
             ak.bond_zh_us_rate, start_date="20230101", max_retries=2, use_throttle=False
@@ -49,25 +118,10 @@ def _fetch_us10y_df() -> pd.DataFrame:
             "date": df["日期"].astype(str).str[:10],
             "us10y": pd.to_numeric(df["美国国债收益率10年"], errors="coerce"),
         })
-        out = out.dropna(subset=["date", "us10y"])
-        out = out[out["us10y"] > 0].drop_duplicates(subset=["date"], keep="last")
-        return out.sort_values("date").reset_index(drop=True)
+        return _clean_series(out, "us10y")
     except Exception as e:
         logger.warning(f"[GoldDxy] 10Y 美债收益率拉取失败: {e}")
         return pd.DataFrame(columns=["date", "us10y"])
-
-
-def _clean_series(df: Optional[pd.DataFrame], value_col: str) -> pd.DataFrame:
-    """统一清洗为 [date, value_col] 正数升序序列"""
-    if df is None or df.empty:
-        return pd.DataFrame(columns=["date", value_col])
-    out = pd.DataFrame({
-        "date": df["date"].astype(str).str[:10],
-        value_col: pd.to_numeric(df["close"], errors="coerce"),
-    })
-    out = out.dropna(subset=["date", value_col])
-    out = out[out[value_col] > 0].drop_duplicates(subset=["date"], keep="last")
-    return out.sort_values("date").reset_index(drop=True)
 
 
 def _corr_label(corr_val: Optional[float]) -> str:
@@ -245,18 +299,15 @@ class GoldDxyCorrelation:
     """美元指数 / 10Y 美债收益率与黄金双基准联动分析"""
 
     @staticmethod
-    @cached("metals:gold_dxy_v2", ttl=1800, stale_ttl=86400, sync_on_cold=True)
+    @cached("metals:gold_dxy_v3", ttl=1800, stale_ttl=86400, sync_on_cold=True)
     def get_gold_dxy_relation() -> Dict[str, Any]:
         with ThreadPoolExecutor(max_workers=3) as executor:
             fut_gold = executor.submit(_fetch_gold_df)
-            fut_dxy = executor.submit(fetch_eastmoney_index_kline, "100.UDI")
+            fut_dxy = executor.submit(_fetch_dxy_df)
             fut_us10y = executor.submit(_fetch_us10y_df)
-            raw_gold = fut_gold.result()
-            raw_dxy = fut_dxy.result()
+            df_gold = fut_gold.result()
+            df_dxy = fut_dxy.result()
             df_us10y = fut_us10y.result()
-
-        df_gold = _clean_series(raw_gold, "gold")
-        df_dxy = _clean_series(raw_dxy, "dxy")
 
         if df_gold.empty or df_dxy.empty:
             return {
