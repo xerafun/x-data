@@ -58,12 +58,12 @@ def get_spdr_etf_holdings() -> Dict[str, Any]:
     return GoldFundFlows.get_spdr_etf_holdings()
 
 
-@router.get("/sovereign-credit", summary="获取主权债务、信用锚与黄金联动数据")
+@router.get("/dxy-relation", summary="获取美元指数与黄金联动分析")
 @safe_endpoint
-def get_sovereign_credit() -> Dict[str, Any]:
-    """获取实际利率锚 vs 主权信用锚、美债财政压力、TIC 储备翘翘板及 G4 长债雷达"""
-    from ..modules.gold.sovereign_credit import SovereignCreditAnalysis
-    return SovereignCreditAnalysis.get_sovereign_credit_overview()
+def get_gold_dxy_relation() -> Dict[str, Any]:
+    """获取 COMEX 黄金与美元指数 (DXY) 多周期联动、相关性与比值分析"""
+    from ..modules.gold.dxy_correlation import GoldDxyCorrelation
+    return GoldDxyCorrelation.get_gold_dxy_relation()
 
 
 @router.get("/gold/signals/overbought-oversold", summary="获取黄金超买超卖信号")
