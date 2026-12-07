@@ -2,6 +2,10 @@ class GoldController {
     constructor() {
         this.chinaReservesData = null;
         this.spdrGoldETFData = null;
+        this.sovereignCreditData = null;
+        this.decouplingMode = 'tips';
+        this.decouplingChartInstance = null;
+        this.seesawChartInstance = null;
     }
 
     async loadData() {
@@ -13,7 +17,8 @@ class GoldController {
             api.getGoldFearGreed().then(data => this.renderGoldFearGreed(data)),
             api.getGoldOverboughtOversold().then(data => utils.renderOverboughtOversold('gold-obo-signal', data)),
             api.getChinaGoldReserves().then(data => this.renderChinaReserves(data)),
-            api.getSPDRGoldETF().then(data => this.renderSPDRGoldETF(data))
+            api.getSPDRGoldETF().then(data => this.renderSPDRGoldETF(data)),
+            api.getSovereignCredit().then(data => this.renderSovereignCredit(data))
         ];
 
         await Promise.allSettled(promises);
@@ -558,6 +563,386 @@ class GoldController {
         const subtitle = document.getElementById('spdr-chart-subtitle');
         if (subtitle) {
             subtitle.textContent = period === 'annual' ? '年度期末持仓总量 (吨)' : '月度期末持仓总量 (吨)';
+        }
+    }
+
+    // =========================================================================
+    // 主权债务与信用锚 (双锚定价、TIC 储备翘翘板、全球长债雷达)
+    // =========================================================================
+
+    renderSovereignCredit(res) {
+        const data = (res && res.data) ? res.data : res;
+        if (!data || data.error) {
+            const kpiEl = document.getElementById('gold-credit-kpis');
+            if (kpiEl) {
+                kpiEl.innerHTML = `<div class="card" style="grid-column: 1 / -1;"><div class="loading">主权信用数据加载中，请稍后刷新...</div></div>`;
+            }
+            return;
+        }
+        this.sovereignCreditData = data;
+        this.renderCreditKPIs(data.kpis || {});
+        this.renderDecouplingChart(data.decoupling_series || {}, this.decouplingMode === 'tp');
+        this.renderReservesSeesawChart(data.reserves_seesaw || {});
+        this.renderBondRadar(data.bond_radar || []);
+        this.bindSovereignCreditEvents();
+    }
+
+    renderCreditKPIs(kpis) {
+        const container = document.getElementById('gold-credit-kpis');
+        if (!container) return;
+
+        const ir = kpis.interest_to_revenue || {};
+        const tp = kpis.term_premium_10y || {};
+        const ust = kpis.ust_10y_30y || {};
+        const tic = kpis.tic_buyers || {};
+
+        const irRatio = ir.ratio_pct != null ? `${ir.ratio_pct}%` : '--';
+        const irWarn = ir.ratio_pct != null && ir.ratio_pct >= 20;
+        const irColor = irWarn ? 'var(--color-up, #ef4444)' : 'var(--text-primary)';
+        const irYoy = ir.yoy_delta_pct != null ? `${ir.yoy_delta_pct >= 0 ? '+' : ''}${ir.yoy_delta_pct}pp` : '--';
+
+        const tpVal = tp.value != null ? `${tp.value >= 0 ? '+' : ''}${tp.value}%` : '--';
+        const tpBp = tp.change_1m_bp != null ? `${tp.change_1m_bp >= 0 ? '+' : ''}${tp.change_1m_bp}bp` : '--';
+        const ustStr = (ust.y10 != null && ust.y30 != null) ? `${ust.y10}% / ${ust.y30}%` : '--';
+
+        const cnB = tic.china_b != null ? `$${tic.china_b}B` : '--';
+        const cnYoy = tic.china_yoy_b != null ? `${tic.china_yoy_b >= 0 ? '+' : ''}${tic.china_yoy_b}B` : '--';
+        const cyB = tic.cayman_b != null ? `$${tic.cayman_b}B` : '--';
+        const cyYoy = tic.cayman_yoy_b != null ? `${tic.cayman_yoy_b >= 0 ? '+' : ''}${tic.cayman_yoy_b}B` : '--';
+
+        container.innerHTML = `
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">美国债务利息 / 财政收入</div>
+                    <span class="badge ${irWarn ? 'badge-danger' : ''}" style="font-size: 11px;">${ir.status || '监测中'}</span>
+                </div>
+                <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0;">
+                    <span class="font-mono" style="font-size: 28px; font-weight: 800; color: ${irColor};">${irRatio}</span>
+                    <span style="font-size: 12px; color: var(--text-secondary);">警戒线 20.0% · 同比 ${irYoy}</span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
+                    年化利息 <b>$${ir.interest_b ?? '--'}B</b> / 税收 <b>$${ir.revenue_b ?? '--'}B</b> · 截至 ${ir.date || '--'}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">ACM 10Y 期限溢价 & 美债长端</div>
+                    <span class="badge" style="font-size: 11px;">${tp.status || '监测中'}</span>
+                </div>
+                <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0;">
+                    <span class="font-mono" style="font-size: 28px; font-weight: 800; color: ${(tp.value || 0) > 0.5 ? 'var(--color-up, #ef4444)' : 'var(--text-primary)'};">${tpVal}</span>
+                    <span style="font-size: 12px; color: var(--text-secondary);">近1月 ${tpBp}</span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
+                    美债 10Y / 30Y：<b>${ustStr}</b> · 截至 ${ust.date || tp.date || '--'}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">美债买家结构切换 (TIC)</div>
+                    <span class="badge" style="font-size: 11px;">官方减持 · 杠杆接盘</span>
+                </div>
+                <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0; gap: 12px;">
+                    <div>
+                        <div style="font-size: 11px; color: var(--text-secondary);">中国持仓</div>
+                        <div class="font-mono" style="font-size: 20px; font-weight: 800; color: var(--color-down, #10b981);">${cnB} <span style="font-size: 11px; font-weight: 600;">(${cnYoy})</span></div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 11px; color: var(--text-secondary);">开曼对冲基金</div>
+                        <div class="font-mono" style="font-size: 20px; font-weight: 800; color: #8b5cf6;">${cyB} <span style="font-size: 11px; font-weight: 600;">(${cyYoy})</span></div>
+                    </div>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 8px;">
+                    外国官方占比 <b>${tic.official_share_pct != null ? tic.official_share_pct + '%' : '--'}</b> · 截至 ${tic.date || '--'}
+                </div>
+            </div>
+        `;
+    }
+
+    renderDecouplingChart(series, showTermPremium = false) {
+        const el = document.getElementById('gold-decoupling-chart');
+        if (!el || !window.echarts) return;
+        const dates = series.dates || [];
+        if (!dates.length) {
+            el.innerHTML = `<div class="loading">暂无历史序列数据</div>`;
+            return;
+        }
+
+        if (this.decouplingChartInstance) {
+            this.decouplingChartInstance.dispose();
+        }
+        const chart = echarts.init(el);
+        this.decouplingChartInstance = chart;
+
+        const cs = getComputedStyle(document.documentElement);
+        const textSecondary = cs.getPropertyValue('--text-secondary').trim() || '#64748b';
+        const borderColor = cs.getPropertyValue('--border-color').trim() || '#e2e8f0';
+
+        // 查找 2022-01 起点用于标注主权信用重定价区间
+        const start2022 = dates.find(d => d >= '2022-01-01') || dates[0];
+        const latestDate = dates[dates.length - 1];
+
+        const yAxes = [
+            {
+                type: 'value',
+                name: '伦敦金 ($/oz)',
+                position: 'left',
+                scale: true,
+                nameTextStyle: { color: '#ca8a04', fontSize: 11 },
+                axisLabel: { color: textSecondary, fontSize: 11 },
+                splitLine: { lineStyle: { color: borderColor, type: 'dashed', opacity: 0.5 } }
+            },
+            {
+                type: 'value',
+                name: '10Y TIPS (倒置%)',
+                position: 'right',
+                inverse: true,
+                scale: true,
+                nameTextStyle: { color: '#2563eb', fontSize: 11 },
+                axisLabel: { color: textSecondary, fontSize: 11, formatter: '{value}%' },
+                splitLine: { show: false }
+            }
+        ];
+
+        const chartSeries = [
+            {
+                name: '伦敦金 (XAU)',
+                type: 'line',
+                yAxisIndex: 0,
+                data: series.gold || [],
+                showSymbol: false,
+                smooth: true,
+                lineStyle: { width: 2.4, color: '#EAB308' },
+                itemStyle: { color: '#EAB308' },
+                markArea: {
+                    silent: true,
+                    itemStyle: { color: 'rgba(234, 179, 8, 0.08)' },
+                    label: {
+                        show: true,
+                        position: 'insideTop',
+                        formatter: '2022+ 主权信用重定价区间（脱锚同涨）',
+                        color: '#b45309',
+                        fontSize: 11,
+                        fontWeight: 600
+                    },
+                    data: [[{ xAxis: start2022 }, { xAxis: latestDate }]]
+                }
+            },
+            {
+                name: '10Y TIPS 实际利率 (倒置)',
+                type: 'line',
+                yAxisIndex: 1,
+                data: series.tips_10y || [],
+                showSymbol: false,
+                smooth: true,
+                lineStyle: { width: 2, color: '#2563eb' },
+                itemStyle: { color: '#2563eb' }
+            }
+        ];
+
+        if (showTermPremium && series.term_premium) {
+            yAxes.push({
+                type: 'value',
+                name: '期限溢价 (%)',
+                position: 'right',
+                offset: 54,
+                scale: true,
+                nameTextStyle: { color: '#ef4444', fontSize: 11 },
+                axisLabel: { color: '#ef4444', fontSize: 10, formatter: '{value}%' },
+                splitLine: { show: false }
+            });
+            chartSeries.push({
+                name: 'ACM 10Y 期限溢价',
+                type: 'line',
+                yAxisIndex: 2,
+                data: series.term_premium,
+                showSymbol: false,
+                smooth: true,
+                lineStyle: { width: 1.8, type: 'dashed', color: '#ef4444' },
+                itemStyle: { color: '#ef4444' }
+            });
+        }
+
+        chart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { top: 0, textStyle: { color: textSecondary, fontSize: 11 } },
+            grid: { left: 52, right: showTermPremium ? 105 : 54, top: 34, bottom: 26 },
+            xAxis: {
+                type: 'category',
+                data: dates,
+                axisLabel: { color: textSecondary, fontSize: 10, formatter: v => v.slice(0, 7) }
+            },
+            yAxis: yAxes,
+            series: chartSeries
+        });
+        window.addEventListener('resize', () => chart.resize());
+    }
+
+    renderReservesSeesawChart(seesaw) {
+        const el = document.getElementById('gold-reserves-seesaw-chart');
+        if (!el || !window.echarts) return;
+        const dates = seesaw.dates || [];
+        if (!dates.length) {
+            el.innerHTML = `<div class="loading">暂无 TIC 储备对比数据</div>`;
+            return;
+        }
+
+        if (this.seesawChartInstance) {
+            this.seesawChartInstance.dispose();
+        }
+        const chart = echarts.init(el);
+        this.seesawChartInstance = chart;
+
+        const cs = getComputedStyle(document.documentElement);
+        const textSecondary = cs.getPropertyValue('--text-secondary').trim() || '#64748b';
+        const borderColor = cs.getPropertyValue('--border-color').trim() || '#e2e8f0';
+
+        chart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { top: 0, textStyle: { color: textSecondary, fontSize: 11 } },
+            grid: { left: 48, right: 50, top: 34, bottom: 24 },
+            xAxis: {
+                type: 'category',
+                data: dates,
+                axisLabel: { color: textSecondary, fontSize: 10 }
+            },
+            yAxis: [
+                {
+                    type: 'value',
+                    name: '美债 ($B)',
+                    position: 'left',
+                    scale: true,
+                    nameTextStyle: { color: textSecondary, fontSize: 10 },
+                    axisLabel: { color: textSecondary, fontSize: 10 },
+                    splitLine: { lineStyle: { color: borderColor, type: 'dashed', opacity: 0.5 } }
+                },
+                {
+                    type: 'value',
+                    name: '黄金 (吨)',
+                    position: 'right',
+                    scale: true,
+                    nameTextStyle: { color: '#ca8a04', fontSize: 10 },
+                    axisLabel: { color: '#ca8a04', fontSize: 10 },
+                    splitLine: { show: false }
+                }
+            ],
+            series: [
+                {
+                    name: '中国美债持仓 ($B)',
+                    type: 'line',
+                    yAxisIndex: 0,
+                    data: seesaw.china_ust_b || [],
+                    smooth: true,
+                    lineStyle: { width: 2.2, color: '#ef4444' },
+                    itemStyle: { color: '#ef4444' }
+                },
+                {
+                    name: '开曼对冲基金 ($B)',
+                    type: 'line',
+                    yAxisIndex: 0,
+                    data: seesaw.cayman_ust_b || [],
+                    smooth: true,
+                    lineStyle: { width: 1.8, type: 'dashed', color: '#8b5cf6' },
+                    itemStyle: { color: '#8b5cf6' }
+                },
+                {
+                    name: '中国央行黄金 (吨)',
+                    type: 'line',
+                    yAxisIndex: 1,
+                    data: seesaw.china_gold_tonnes || [],
+                    smooth: true,
+                    connectNulls: true,
+                    lineStyle: { width: 2.4, color: '#EAB308' },
+                    itemStyle: { color: '#EAB308' }
+                }
+            ]
+        });
+        window.addEventListener('resize', () => chart.resize());
+    }
+
+    renderBondRadar(radar) {
+        const container = document.getElementById('gold-bond-radar');
+        if (!container) return;
+        if (!radar || !radar.length) {
+            container.innerHTML = `<div class="loading">暂无长债雷达数据</div>`;
+            return;
+        }
+
+        const rowsHtml = radar.map(item => {
+            const isCN = item.code === 'CN';
+            const y10Color = isCN ? 'var(--color-down, #10b981)' : ((item.yield_10y >= 4.8) ? 'var(--color-up, #ef4444)' : 'var(--text-primary)');
+            const y30Str = item.yield_30y != null ? `${item.yield_30y}%` : '--';
+            return `
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid var(--border-color); gap: 8px;">
+                    <div style="min-width: 0;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-primary);">${item.country} <span style="font-size: 11px; font-weight: 500; color: var(--text-secondary);">· ${item.role}</span></div>
+                        <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">${item.status} · ${item.date || '--'}</div>
+                    </div>
+                    <div style="text-align: right; white-space: nowrap;">
+                        <div class="font-mono" style="font-size: 15px; font-weight: 800; color: ${y10Color};">10Y ${item.yield_10y}%</div>
+                        <div class="font-mono" style="font-size: 11px; color: var(--text-secondary);">30Y ${y30Str}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = `<div style="display: flex; flex-direction: column;">${rowsHtml}</div>`;
+    }
+
+    bindSovereignCreditEvents() {
+        const toggle = document.getElementById('gold-tp-toggle');
+        if (toggle) {
+            toggle.querySelectorAll('span').forEach(btn => {
+                btn.onclick = () => {
+                    toggle.querySelectorAll('span').forEach(s => s.classList.remove('active'));
+                    btn.classList.add('active');
+                    this.decouplingMode = btn.dataset.mode || 'tips';
+                    if (this.sovereignCreditData) {
+                        this.renderDecouplingChart(this.sovereignCreditData.decoupling_series || {}, this.decouplingMode === 'tp');
+                    }
+                };
+            });
+        }
+
+        const decouplingBtn = document.getElementById('info-gold-decoupling');
+        if (decouplingBtn) {
+            decouplingBtn.onclick = () => {
+                utils.showInfoModal('黄金“双锚定价”逻辑说明', `
+<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
+    <p style="font-size: 14px; margin-bottom: 8px;"><b>1. 传统实际利率锚（2022 前）：</b>图中蓝色 10Y TIPS 实际利率采用<b>倒置坐标</b>。过去只要实际利率走高（蓝线向下），黄金持有机会成本上升，金价同步下跌。</p>
+    <p style="font-size: 14px; margin-bottom: 8px;"><b>2. 主权信用重定价（2022+）：</b>当发达国家债务利息占财政收入突破 20% 警戒线、叠加缩表与高赤字时，长债本身开始包含更高的<b>主权信用与期限溢价</b>（可切换叠加红色虚线 <code>THREEFYTP10</code>）。此时即便实际利率维持高位，黄金仍因“去美元化与主权信用对冲”而走出独立上涨行情。</p>
+</div>`);
+            };
+            decouplingBtn.style.display = 'flex';
+        }
+
+        const seesawBtn = document.getElementById('info-reserves-seesaw');
+        if (seesawBtn) {
+            seesawBtn.onclick = () => {
+                utils.showInfoModal('央行购金 vs 美债持仓“翘翘板”说明', `
+<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
+    <p style="font-size: 14px; margin-bottom: 8px;">数据整合自<b>美国财政部 TIC Table 5</b>（月度主要外国美债持有者）与<b>国家外汇管理局</b>黄金储备数据：</p>
+    <ul style="margin: 0 0 8px 20px; padding: 0;">
+        <li style="margin-bottom: 4px;"><b>储备逆转</b>：中国官方持续减持美债、同步增持黄金储备，形成典型的“卖美债 → 买黄金”剪刀差。</li>
+        <li style="margin-bottom: 4px;"><b>买家结构恶化</b>：以开曼群岛为代表的对冲基金杠杆买盘占比上升，放大美债长端波动率，进一步强化黄金的避险配置价值。</li>
+    </ul>
+</div>`);
+            };
+            seesawBtn.style.display = 'flex';
+        }
+
+        const radarBtn = document.getElementById('info-bond-radar');
+        if (radarBtn) {
+            radarBtn.onclick = () => {
+                utils.showInfoModal('全球长债共振雷达说明', `
+<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
+    <p style="font-size: 14px; margin-bottom: 8px;">对照美、英、法、日四大发达经济体与中国长端国债收益率（数据源自 FRED 与中债收益率曲线）：</p>
+    <p style="font-size: 13px; color: var(--text-secondary);">发达经济体受财政赤字与去央行化影响，长债收益率集体处于高位；中国因逆周期宽松与国内储蓄承接，长端利率保持低位，形成鲜明对照。</p>
+</div>`);
+            };
+            radarBtn.style.display = 'flex';
         }
     }
 }
