@@ -426,6 +426,59 @@
                 </div>
             </div>
 
+            <!-- Sub-section: 主权债务与信用锚 -->
+            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
+                <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
+                主权债务与信用锚
+                <span style="font-size: 11px; font-weight: 500; color: var(--text-secondary);">实际利率锚 vs 主权信用重定价</span>
+            </div>
+
+            <div class="grid" id="gold-credit-kpis">
+                <div class="card"><div class="loading">Loading...</div></div>
+                <div class="card"><div class="loading">Loading...</div></div>
+                <div class="card"><div class="loading">Loading...</div></div>
+            </div>
+
+            <div class="grid" style="margin-top: 16px;">
+                <div class="card" style="grid-column: 1 / -1;">
+                    <div class="card-header" style="flex-wrap: wrap; gap: 8px;">
+                        <div class="card-title">金价 vs 10Y TIPS 实际利率“脱锚背离”监控</div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="period-toggle" id="gold-tp-toggle">
+                                <span class="active" data-mode="tips">仅对比 TIPS</span>
+                                <span data-mode="tp">叠加期限溢价</span>
+                            </div>
+                            <button class="info-btn" id="info-gold-decoupling" title="双锚定价逻辑说明"><i data-lucide="help-circle" width="16"></i></button>
+                        </div>
+                    </div>
+                    <div id="gold-decoupling-chart" style="width: 100%; height: 270px;">
+                        <div class="loading">Loading...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid" style="margin-top: 16px;">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">央行购金 vs 美债持仓“翘翘板”</div>
+                        <button class="info-btn" id="info-reserves-seesaw" title="TIC 美债与央行购金说明"><i data-lucide="help-circle" width="16"></i></button>
+                    </div>
+                    <div id="gold-reserves-seesaw-chart" style="width: 100%; height: 250px;">
+                        <div class="loading">Loading...</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">全球长债共振雷达 (G4 vs 中国)</div>
+                        <button class="info-btn" id="info-bond-radar" title="全球长端利率联动说明"><i data-lucide="help-circle" width="16"></i></button>
+                    </div>
+                    <div id="gold-bond-radar" class="list-container">
+                        <div class="loading">Loading...</div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Sub-section: 资金与基本面 -->
             <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>

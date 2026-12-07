@@ -326,6 +326,10 @@ class API {
         return this.request(`/gold/gold/signals/overbought-oversold?period=${period}`);
     }
 
+    async getSovereignCredit() {
+        return this.request('/gold/sovereign-credit');
+    }
+
     async getSilverOverboughtOversold(period = 'daily') {
         return this.request(`/gold/silver/signals/overbought-oversold?period=${period}`);
     }
