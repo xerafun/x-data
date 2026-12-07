@@ -245,6 +245,8 @@ ALLOWED_PROXY_DOMAINS = {
     "szse.cn",
     "csindex.com.cn",
     "cninfo.com.cn",
+    "fred.stlouisfed.org",
+    "ticdata.treasury.gov",
 }
 
 
