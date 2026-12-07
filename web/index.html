@@ -430,7 +430,7 @@
             <div class="market-section" style="margin-top: 28px; margin-bottom: 24px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <h3 class="subsection-title" style="margin: 0; display: flex; align-items: center; gap: 6px;">
+                        <h3 class="subsection-title" id="gold-dxy-section-title" style="margin: 0; display: flex; align-items: center; gap: 6px;">
                             美元指数与黄金联动
                         </h3>
                         <div id="gold-dxy-regime-badge" class="liquidity-badge regime-info">
@@ -455,10 +455,14 @@
                         <div class="macro-chart-chips" id="gold-dxy-legend">
                             <div class="loading" style="font-size: 12px;">Loading...</div>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <div class="period-toggle" id="gold-anchor-toggle">
+                                <span class="active" data-anchor="dxy">美元指数</span>
+                                <span data-anchor="us10y">10Y 美债</span>
+                            </div>
                             <div class="period-toggle" id="gold-dxy-mode-toggle">
                                 <span class="active" data-mode="norm">涨跌幅 %</span>
-                                <span data-mode="dual">价格对照(美元倒置)</span>
+                                <span data-mode="dual">价格对照(倒置)</span>
                             </div>
                         </div>
                     </div>
@@ -474,22 +478,22 @@
                     <!-- 4. 底座微型核心指标行 -->
                     <div class="liquidity-metrics-row liquidity-metrics-row-4" id="gold-dxy-metrics-row">
                         <div class="micro-metric-item">
-                            <span class="micro-metric-label">美元指数 (DXY)</span>
+                            <span class="micro-metric-label" id="gold-metric-1-label">美元指数 (DXY)</span>
                             <span class="micro-metric-val" id="gold-dxy-val">--</span>
                             <span class="micro-metric-sub" id="gold-dxy-status">现金相对强弱</span>
                         </div>
                         <div class="micro-metric-item">
-                            <span class="micro-metric-label">COMEX 黄金</span>
+                            <span class="micro-metric-label" id="gold-metric-2-label">COMEX 黄金</span>
                             <span class="micro-metric-val" id="gold-comex-val">--</span>
                             <span class="micro-metric-sub" id="gold-comex-status">国际黄金期货</span>
                         </div>
                         <div class="micro-metric-item">
-                            <span class="micro-metric-label">金元相关系数 (r)</span>
+                            <span class="micro-metric-label" id="gold-metric-3-label">金元相关系数 (r)</span>
                             <span class="micro-metric-val" id="gold-dxy-corr-val">--</span>
                             <span class="micro-metric-sub" id="gold-dxy-corr-status">日收益率相关性</span>
                         </div>
                         <div class="micro-metric-item">
-                            <span class="micro-metric-label">金/美元比值 (Gold/DXY)</span>
+                            <span class="micro-metric-label" id="gold-metric-4-label">金/美元比值 (Gold/DXY)</span>
                             <span class="micro-metric-val" id="gold-dxy-ratio-val">--</span>
                             <span class="micro-metric-sub" id="gold-dxy-ratio-status">剔除汇率真实强度</span>
                         </div>
