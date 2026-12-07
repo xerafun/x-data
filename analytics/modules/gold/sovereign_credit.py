@@ -17,25 +17,35 @@ import requests
 
 from ...core.cache import cached
 from ...core.logger import logger
-from ...core.utils import akshare_call_with_retry
+from ...core.utils import akshare_call_with_retry, fetch_url_via_proxy
 
 
-FRED_SERIES_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
+FRED_SERIES_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd=2019-01-01"
 TIC_TABLE5_URL = "https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table5.txt"
 
 
-def _fetch_fred_history(series_id: str, timeout: int = 8) -> List[Tuple[str, float]]:
-    """抓取 FRED 指定序列的完整时间序列 [(YYYY-MM-DD, float_val), ...]"""
+def _fetch_text_resilient(url: str, timeout: int = 8) -> Optional[str]:
+    """优先直连抓取；若直连超时/被墙/限流，自动回退 Cloudflare Worker 代理中继"""
     try:
-        resp = requests.get(
-            FRED_SERIES_URL.format(series_id=series_id),
-            timeout=timeout,
-            headers={"User-Agent": "Mozilla/5.0"},
-        )
-        if resp.status_code != 200 or not resp.text:
+        resp = requests.get(url, timeout=timeout, headers={"User-Agent": "Mozilla/5.0"})
+        if resp.status_code == 200 and resp.text:
+            return resp.text
+    except Exception:
+        pass
+    proxy_resp = fetch_url_via_proxy(url, timeout=12)
+    if proxy_resp is not None and proxy_resp.status_code == 200 and proxy_resp.text:
+        return proxy_resp.text
+    return None
+
+
+def _fetch_fred_history(series_id: str, timeout: int = 8) -> List[Tuple[str, float]]:
+    """抓取 FRED 指定序列的时间序列 [(YYYY-MM-DD, float_val), ...]"""
+    try:
+        text = _fetch_text_resilient(FRED_SERIES_URL.format(series_id=series_id), timeout=timeout)
+        if not text:
             return []
         rows: List[Tuple[str, float]] = []
-        for line in resp.text.strip().splitlines()[1:]:
+        for line in text.strip().splitlines()[1:]:
             parts = line.split(",")
             if len(parts) < 2:
                 continue
@@ -79,14 +89,10 @@ def _fetch_gold_history(timeout: int = 10) -> List[Tuple[str, float]]:
 def _fetch_tic_major_holders(timeout: int = 8) -> Dict[str, Any]:
     """解析美国财政部 TIC Table 5 (主要外国美债持有者，单位：十亿美元)"""
     try:
-        resp = requests.get(
-            TIC_TABLE5_URL,
-            timeout=timeout,
-            headers={"User-Agent": "Mozilla/5.0"},
-        )
-        if resp.status_code != 200 or not resp.text:
+        text = _fetch_text_resilient(TIC_TABLE5_URL, timeout=timeout)
+        if not text:
             return {}
-        lines = [l.rstrip("\r\n") for l in resp.text.splitlines() if l.strip()]
+        lines = [l.rstrip("\r\n") for l in text.splitlines() if l.strip()]
         header_idx = None
         dates: List[str] = []
         for idx, line in enumerate(lines):
@@ -159,10 +165,12 @@ def _fetch_cn_bond_yields() -> Dict[str, Any]:
         data = CNBonds.get_treasury_yields()
         payload = data.get("data", data) if isinstance(data, dict) else {}
         curve = payload.get("yield_curve", {})
+        key_rates = payload.get("key_rates", {})
+        update_time = str(payload.get("update_time") or payload.get("date") or "")
         return {
-            "y10": curve.get("10年"),
-            "y30": curve.get("30年"),
-            "date": payload.get("date"),
+            "y10": curve.get("10y") if curve.get("10y") is not None else key_rates.get("10y"),
+            "y30": curve.get("30y"),
+            "date": update_time[:10] if update_time else None,
         }
     except Exception as e:
         logger.warning(f"[SovereignCredit] 中国国债收益率读取失败: {e}")
@@ -173,10 +181,10 @@ class SovereignCreditAnalysis:
     """主权债务压力、信用锚与黄金背离监控"""
 
     @staticmethod
-    @cached("metals:sovereign_credit_v1", ttl=3600 * 4, stale_ttl=86400 * 2, sync_on_cold=True)
+    @cached("metals:sovereign_credit_v2", ttl=3600 * 4, stale_ttl=86400 * 2, sync_on_cold=True)
     def get_sovereign_credit_overview() -> Dict[str, Any]:
         tasks = {}
-        with ThreadPoolExecutor(max_workers=8) as executor:
+        with ThreadPoolExecutor(max_workers=4) as executor:
             for sid in (
                 "DFII10",
                 "THREEFYTP10",
