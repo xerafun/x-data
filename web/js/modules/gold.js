@@ -606,7 +606,7 @@ class GoldController {
             <div class="card">
                 <div class="card-header">
                     <div class="card-title">美债买家结构切换 (TIC)</div>
-                    <span class="badge" style="font-size: 11px;">官方减持 · 杠杆接盘</span>
+                    <span class="metal-percentile-pill">官方减持 · 杠杆接盘</span>
                 </div>
                 <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0; gap: 12px;">
                     <div>
@@ -626,7 +626,7 @@ class GoldController {
             <div class="card">
                 <div class="card-header">
                     <div class="card-title">中国长端国债收益率对照</div>
-                    <span class="badge" style="font-size: 11px;">逆周期低利率</span>
+                    <span class="metal-percentile-pill">逆周期低利率</span>
                 </div>
                 <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0; gap: 12px;">
                     <div>
