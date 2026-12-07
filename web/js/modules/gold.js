@@ -620,7 +620,7 @@ class GoldController {
     <p style="font-size: 14px; margin-bottom: 8px;">黄金以美元计价，同时具备“抗通胀商品”与“非美储备货币”双重属性，与美元指数（DXY）存在核心定价联动：</p>
     <ul style="margin: 0 0 8px 20px; padding: 0;">
         <li style="margin-bottom: 4px;"><b>经典负相关（跷跷板）</b>：通常美元走强压制金价，美元走弱助推金价，日收益率相关系数 <code>r</code> 为负值（如 <code>-0.40 ~ -0.70</code>）。</li>
-        <li style="margin-bottom: 4px;"><b>脱锚同涨共振</b>：当避险需求或央行去美元化买盘极强时，可能出现“美元强、黄金更强”的脱锚现象，此时相关系数 <code>r</code> 会抬升转正。可切换右上角<b>「双轴原价(美元倒置)」</b>更直观观察两者是否背离。</li>
+        <li style="margin-bottom: 4px;"><b>脱锚同涨共振</b>：当避险需求或央行去美元化买盘极强时，可能出现“美元强、黄金更强”的脱锚现象，此时相关系数 <code>r</code> 会抬升转正。可切换右上角<b>「价格对照(美元倒置)」</b>更直观观察两者是否背离。</li>
         <li style="margin-bottom: 4px;"><b>金/美元比值 (Gold/DXY)</b>：剔除美元自身汇率波动后的黄金真实强弱刻度，比值走高代表黄金相对美元购买力持续走强。</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">数据来源：COMEX 黄金连续与美元指数 (DXY) 日线收盘数据对齐计算。</p>
@@ -873,6 +873,7 @@ class GoldController {
                 {
                     type: 'value',
                     name: '美元指数 (倒置)',
+                    nameLocation: 'start',
                     position: 'right',
                     inverse: true,
                     scale: true,

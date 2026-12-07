@@ -5333,6 +5333,10 @@ body.modal-open {
     gap: 10px;
 }
 
+.liquidity-metrics-row-4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+
 .micro-metric-item {
     background: var(--bg-body);
     border: 1px solid var(--border-light);
@@ -5378,6 +5382,9 @@ body.modal-open {
     .liquidity-metrics-row {
         grid-template-columns: 1fr;
         gap: 8px;
+    }
+    .liquidity-metrics-row-4 {
+        grid-template-columns: repeat(2, 1fr);
     }
 }
 
