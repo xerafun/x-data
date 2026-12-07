@@ -4,7 +4,7 @@ class GoldController {
         this.spdrGoldETFData = null;
         this.goldDxyData = null;
         this.currentDxyAnchor = 'dxy';
-        this.currentDxyPeriod = '60d';
+        this.currentDxyPeriod = '1y';
         this.currentDxyMode = 'norm';
         this.goldDxyChartInstance = null;
         this._dxyResizeBound = false;
@@ -648,11 +648,11 @@ class GoldController {
     updateGoldDxyView() {
         if (!this.goldDxyData) return;
         const { latest = {}, periods = {}, periods_us10y = {}, history = [] } = this.goldDxyData;
-        const periodKey = this.currentDxyPeriod || '60d';
+        const periodKey = this.currentDxyPeriod || '1y';
         const isUs10y = this.currentDxyAnchor === 'us10y';
 
         const activeMap = isUs10y ? periods_us10y : periods;
-        const periodInfo = activeMap[periodKey] || activeMap['60d'] || Object.values(activeMap)[0] || {};
+        const periodInfo = activeMap[periodKey] || activeMap['1y'] || Object.values(activeMap)[0] || {};
         const regime = periodInfo.regime || {};
 
         // 0. 动态标题
