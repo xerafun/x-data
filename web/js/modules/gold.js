@@ -882,14 +882,15 @@ class GoldController {
         const anchorColor = isUs10y ? '#2563eb' : '#8B5CF6';
         const anchorName = isUs10y ? '10Y 美债收益率' : '美元指数 DXY';
 
+        const isNarrow = window.innerWidth <= 640;
         const option = {
             backgroundColor: 'transparent',
             animationDuration: 300,
             grid: {
-                left: '3%',
-                right: '4%',
-                top: isNorm ? '12%' : '15%',
-                bottom: '8%',
+                left: isNarrow ? 6 : '3%',
+                right: isNarrow ? 8 : '4%',
+                top: isNorm ? (isNarrow ? 20 : '12%') : (isNarrow ? 28 : '15%'),
+                bottom: 8,
                 containLabel: true
             },
             tooltip: {
