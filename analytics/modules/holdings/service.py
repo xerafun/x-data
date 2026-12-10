@@ -33,8 +33,8 @@ class HoldingsService:
     @staticmethod
     @cached(
         "holdings:overview_v10",
-        ttl=settings.CACHE_TTL.get("market_us", 3600),
-        stale_ttl=settings.CACHE_TTL.get("market_us", 3600) * settings.STALE_TTL_RATIO,
+        ttl=86400,
+        stale_ttl=86400 * 7,
         sync_on_cold=True
     )
     def get_overview() -> Dict[str, Any]:

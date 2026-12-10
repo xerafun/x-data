@@ -537,6 +537,22 @@ def setup_default_jobs():
         interval_minutes=30
     )
 
+    # 13F 顶级舵手看板保鲜 (每 6 小时)
+    from ..modules.holdings.service import HoldingsService
+    scheduler.add_simple_job(
+        job_id="warmup:holdings:overview",
+        func=lambda: warmup_cache(HoldingsService.get_overview),
+        interval_minutes=360
+    )
+
+    # 黄金与美元/美债联动保鲜 (每 25 分钟)
+    from ..modules.gold.dxy_correlation import GoldDxyCorrelation
+    scheduler.add_simple_job(
+        job_id="warmup:metals:gold_dxy",
+        func=lambda: warmup_cache(GoldDxyCorrelation.get_gold_dxy_relation),
+        interval_minutes=25
+    )
+
     # 指数估值温度计定时保鲜 (每 60 分钟)
     def warmup_index_valuations():
         from ..modules.index_valuation import get_index_valuation, INDEX_MAPPING
@@ -596,6 +612,13 @@ def setup_default_jobs():
         job_id="warmup:qdii:daytime",
         func=warmup_qdii_job,
         cron_expr="30 10,14,16 * * 1-5",
+    )
+
+    # 4. 盘前/夜间/周末保鲜保底 (每 2 小时保鲜一次，避免隔夜或周末首次打开触发冷启动)
+    scheduler.add_cron_job(
+        job_id="warmup:qdii:keepalive",
+        func=warmup_qdii_job,
+        cron_expr="15 */2 * * *",
     )
 
     # =========================================================================
@@ -665,6 +688,14 @@ def initial_warmup():
         # AI
         from ..modules.ai import AIOverview
         warmup_cache(AIOverview.get_overview)
+
+        # Holdings (13F 顶级舵手看板，纯本地文件毫秒级)
+        from ..modules.holdings.service import HoldingsService
+        warmup_cache(HoldingsService.get_overview)
+
+        # Gold DXY / US10Y 联动
+        from ..modules.gold.dxy_correlation import GoldDxyCorrelation
+        warmup_cache(GoldDxyCorrelation.get_gold_dxy_relation)
 
         # QDII
         from ..modules.qdii import get_qdii_passive_funds

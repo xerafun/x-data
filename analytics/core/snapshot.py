@@ -77,12 +77,37 @@ async def load_snapshot_async(key: str) -> Optional[Dict[str, Any]]:
     return _load_local_file(key)
 
 
-def save_snapshot(key: str, payload: Dict[str, Any]) -> bool:
-    """同步保存快照（支持从后台线程、定时任务或同步函数中调用）"""
+async def _save_db_only_async(key: str, cleaned: Dict[str, Any]) -> bool:
+    """仅异步写入 PostgreSQL 快照（本地文件已同步落盘）"""
     from .db import DB_AVAILABLE
     if not DB_AVAILABLE:
-        # Keep the local disaster-recovery copy even when PostgreSQL is disabled.
-        _save_local_file(key, _clean_payload(payload))
+        return True
+    try:
+        from ..models.snapshot import DataSnapshot
+        await DataSnapshot.update_or_create(
+            key=key,
+            defaults={"payload": cleaned}
+        )
+        return True
+    except Exception as e:
+        logger.debug(f"[Snapshot] 数据库快照异步写入跳过 [{key}]: {e}")
+        return False
+
+
+def _on_snapshot_future_done(fut, key: str) -> None:
+    try:
+        fut.result()
+    except Exception as e:
+        logger.debug(f"[Snapshot] 数据库快照后台任务异常 [{key}]: {e}")
+
+
+def save_snapshot(key: str, payload: Dict[str, Any]) -> bool:
+    """同步保存快照（本地文件即时落盘，PostgreSQL 异步非阻塞提交，杜绝线程阻塞超时）"""
+    cleaned = _clean_payload(payload)
+    _save_local_file(key, cleaned)
+
+    from .db import DB_AVAILABLE
+    if not DB_AVAILABLE:
         return True
 
     from .scheduler import _main_loop
@@ -94,26 +119,27 @@ def save_snapshot(key: str, payload: Dict[str, Any]) -> bool:
                 running_loop = None
 
             if running_loop is _main_loop:
-                _main_loop.create_task(save_snapshot_async(key, payload))
+                _main_loop.create_task(_save_db_only_async(key, cleaned))
                 return True
 
-            future = asyncio.run_coroutine_threadsafe(save_snapshot_async(key, payload), _main_loop)
-            return future.result(timeout=10)
+            future = asyncio.run_coroutine_threadsafe(_save_db_only_async(key, cleaned), _main_loop)
+            future.add_done_callback(lambda f: _on_snapshot_future_done(f, key))
+            return True
         except Exception as e:
-            logger.warning(f"[Snapshot] 提交快照写入到主循环失败 [{key}]: {e}")
-            return False
-    else:
-        try:
-            return asyncio.run(save_snapshot_async(key, payload))
-        except Exception:
-            return False
+            logger.debug(f"[Snapshot] 提交快照写入到主循环跳过 [{key}]: {e}")
+            return True
+    return True
 
 
 def load_snapshot(key: str) -> Optional[Dict[str, Any]]:
-    """同步读取快照（支持从后台线程或同步函数中调用）"""
+    """同步读取快照（优先毫秒级读取本地快照，仅本地缺失时短超时回查 DB）"""
+    local_data = _load_local_file(key)
+    if local_data is not None:
+        return local_data
+
     from .db import DB_AVAILABLE
     if not DB_AVAILABLE:
-        return _load_local_file(key)
+        return None
 
     from .scheduler import _main_loop
     if _main_loop is not None and not _main_loop.is_closed():
@@ -124,14 +150,14 @@ def load_snapshot(key: str) -> Optional[Dict[str, Any]]:
                 running_loop = None
 
             if running_loop is _main_loop:
-                # 在主循环内部同步调用，直接走本地文件避免自锁
-                return _load_local_file(key)
+                return None
 
             future = asyncio.run_coroutine_threadsafe(load_snapshot_async(key), _main_loop)
-            res = future.result(timeout=5)
+            res = future.result(timeout=2)
             if res is not None:
+                _save_local_file(key, res)
                 return res
         except Exception as e:
-            logger.warning(f"[Snapshot] 从主循环读取快照失败 [{key}]: {e}")
+            logger.debug(f"[Snapshot] 从主循环读取快照跳过 [{key}]: {e}")
 
-    return _load_local_file(key)
+    return None

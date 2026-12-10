@@ -158,14 +158,13 @@ class HoldingsController {
         }
 
         try {
-            const [overviewRes, comparisonRes, qdiiRes] = await Promise.all([
-                api.getHoldingsOverview(),
-                api.getIndicesComparison().catch(err => {
-                    console.warn("获取全球指数对比数据失败:", err);
-                    return null;
-                }),
-                (api.getQDIIFunds ? api.getQDIIFunds().catch(err => null) : Promise.resolve(null))
-            ]);
+            // 并发发起请求，但首屏优先渲染 /holdings/overview（毫秒级），不阻塞等待走势指数数据
+            const comparisonPromise = api.getIndicesComparison().catch(err => {
+                console.warn("获取全球指数对比数据失败:", err);
+                return null;
+            });
+
+            const overviewRes = await api.getHoldingsOverview();
             const data = (overviewRes && overviewRes.data) ? overviewRes.data : overviewRes;
 
             if (data && data.status === 'warming_up') {
@@ -215,15 +214,26 @@ class HoldingsController {
                 });
             });
 
-            // 初始化顶级舵手组合走势对比数据源 (对标 tab=chart 全球主要指数走势对比)
-            const indices = (comparisonRes && comparisonRes.data && comparisonRes.data.indices)
-                ? comparisonRes.data.indices
-                : ((comparisonRes && comparisonRes.indices) ? comparisonRes.indices : []);
-            if (indices && indices.length > 0) {
-                this.initComparisonData(indices, qdiiRes);
-            }
-
+            // 先立刻渲染首屏排行榜与共识图
             this.renderTable();
+
+            // 异步增量就绪后补充绘制舵手收益率对比折线图
+            const applyComparison = (compRes) => {
+                const compPayload = (compRes && compRes.data) ? compRes.data : compRes;
+                if (compPayload && compPayload.status === 'warming_up') {
+                    setTimeout(() => {
+                        api.getIndicesComparison().then(applyComparison).catch(() => {});
+                    }, 3000);
+                    return;
+                }
+                const indices = (compPayload && compPayload.indices) ? compPayload.indices : [];
+                if (indices && indices.length > 0) {
+                    this.initComparisonData(indices);
+                    this.renderTable();
+                }
+            };
+            comparisonPromise.then(applyComparison);
+
             return true;
         } catch (error) {
             console.error('加载机构持仓失败:', error);
@@ -1030,7 +1040,7 @@ class HoldingsController {
     // 顶级舵手收益走势对比核心逻辑 (对标 tab=chart 全球主要指数走势对比)
     // =========================================================================
 
-    initComparisonData(indices, qdiiRes) {
+    initComparisonData(indices) {
         if (!indices || indices.length === 0) return;
 
         const sp500 = indices.find(i => i.code === "SP500") || indices.find(i => i.code === "NDX");
@@ -1053,25 +1063,6 @@ class HoldingsController {
             const p = xauMap.get(dates[i]);
             if (p != null) lastXauVal = p;
             xauCloses[i] = lastXauVal;
-        }
-
-        // 提取主动型 QDII 真实 TOP 10 基金数据
-        let qdii1y = 24.17;
-        let qdii3y = 124.60;
-        if (qdiiRes) {
-            const qFunds = (qdiiRes && qdiiRes.data && qdiiRes.data.funds) ? qdiiRes.data.funds : ((qdiiRes && qdiiRes.funds) ? qdiiRes.funds : []);
-            if (Array.isArray(qFunds) && qFunds.length > 0) {
-                const activeQ = qFunds.filter(f => f.index_code === 'ACTIVE' || f.type === 'active' || f.index_code === 'KR_CN');
-                activeQ.sort((a, b) => (b.return_1y || 0) - (a.return_1y || 0));
-                this.top10QDII = activeQ.slice(0, 10);
-                if (this.top10QDII.length > 0) {
-                    qdii1y = this.top10QDII.reduce((sum, f) => sum + (f.return_1y || 0), 0) / this.top10QDII.length;
-                    const valid3y = this.top10QDII.filter(f => f.return_3y != null);
-                    if (valid3y.length > 0) {
-                        qdii3y = valid3y.reduce((sum, f) => sum + f.return_3y, 0) / valid3y.length;
-                    }
-                }
-            }
         }
 
         const latestDate = dates[n - 1];
