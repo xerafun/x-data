@@ -395,7 +395,7 @@ def fetch_single_index(cfg: Dict[str, Any], cutoff_date: str) -> Optional[Dict[s
         return None
 
 
-@cached("chart:indices_comparison:v6", ttl=1800, stale_ttl=86400, sync_on_cold=True)
+@cached("chart:indices_comparison:v6", ttl=3600, stale_ttl=86400 * 7, sync_on_cold=True)
 def get_indices_comparison() -> Dict[str, Any]:
     """
     并发抓取全球 17 大核心指数与大类资产历史数据，并返回归一化比对所需数据源

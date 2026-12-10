@@ -1627,7 +1627,7 @@ def calculate_qdii_dynamic_ttl(target_dt: Optional[datetime] = None) -> Tuple[in
         return 7200, "weekend (2h dynamic cache)"
 
 
-@cached("qdii:passive_funds_v59", ttl=1800, stale_ttl=86400 * 3, sync_on_cold=True)
+@cached("qdii:passive_funds_v59", ttl=3600, stale_ttl=86400 * 7, sync_on_cold=True)
 def get_qdii_passive_funds() -> Dict[str, Any]:
     """获取国内纳斯达克100 & 标普500 场外被动 QDII A类基金数据列表
 
