@@ -6,7 +6,6 @@ class GoldController {
         this.currentDxyAnchor = 'us10y';
         this.currentDxyPeriod = '1y';
         this.currentDxyMode = 'norm';
-        this.showRealRateCurve = true;
         this.showCpiMarkers = true;
         this.goldDxyChartInstance = null;
         this._dxyResizeBound = false;
@@ -635,8 +634,8 @@ class GoldController {
     <p style="font-size: 14px; margin-bottom: 8px;">提供黄金定价的两大核心宏观基准一键切换：</p>
     <ul style="margin: 0 0 8px 20px; padding: 0;">
         <li style="margin-bottom: 4px;"><b>美元指数 (DXY) · 汇率与短中期波段锚</b>：擅长观察 20日/60日波段。通常美元走强压制金价（负相关），若强美元下黄金依然上涨则属“脱锚共振”。</li>
-        <li style="margin-bottom: 4px;"><b>10Y 美债收益率 (US10Y) & CPI 实际利率 · 长周期真锚</b>：切换到「10Y 美债」后自动内嵌<b>美国 CPI 同比</b>与日频<b>实际利率 (10Y - CPI)</b>。名义美债扣除通胀后才是持有无息黄金的真实机会成本；图表上的橙色节点标出了每次 CPI 公布时点。</li>
-        <li style="margin-bottom: 4px;"><b>图例芯片交互</b>：在「10Y 美债」视图下，可点击图例栏的「实际利率」或「美国 CPI」标签快速开关辅助曲线与公布日标注；开启「价格对照(倒置)」时，利率与实际利率右轴倒置绘制，贴合代表负相关、张开代表宏观脱锚。</li>
+        <li style="margin-bottom: 4px;"><b>10Y 美债收益率 (US10Y) & CPI 实际利率 · 长周期真锚</b>：切换到「10Y 美债」后在指标卡、中间研判及悬停提示中同步展示<b>美国 CPI 同比</b>与<b>实际利率 (10Y - CPI)</b>；主图保持双线清晰对比，并用橙色节点标出每次 CPI 公布时点。</li>
+        <li style="margin-bottom: 4px;"><b>图例芯片交互</b>：在「10Y 美债」视图下，可点击图例栏的「美国 CPI」标签快速开关公布日节点标注；开启「价格对照(倒置)」时，右轴倒置绘制，贴合代表负相关、张开代表宏观脱锚。</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">数据来源：COMEX 黄金连续、美元指数 (DXY)、美国 10 年期国债收益率及美国未季调 CPI 年率（按公布日向后对齐）。</p>
 </div>`);
@@ -710,9 +709,8 @@ class GoldController {
                     const rr = Number(latest.real_rate);
                     const rrSign = rr > 0 ? '+' : '';
                     const rrBpNote = rrChangeBp != null ? ` (${rrChangeBp > 0 ? '+' : ''}${rrChangeBp}bp)` : '';
-                    const offCls = this.showRealRateCurve ? '' : 'is-off';
                     extraChips += `
-                        <div class="macro-asset-chip is-toggle ${offCls}" id="gold-chip-real-rate" title="点击显示/隐藏实际利率 (10Y-CPI) 曲线">
+                        <div class="macro-asset-chip" title="实际利率 = 最新 10Y 美债收益率 - 美国 CPI 同比">
                             <span class="chip-dot" style="background-color: #10b981;"></span>
                             <span>实际利率</span>
                             <span class="chip-val">${rrSign}${rr.toFixed(2)}%${rrBpNote}</span>
@@ -734,13 +732,6 @@ class GoldController {
                     fmtBpChip('10Y 美债', '#2563eb', changeBp) +
                     extraChips;
 
-                const rrChip = document.getElementById('gold-chip-real-rate');
-                if (rrChip) {
-                    rrChip.onclick = () => {
-                        this.showRealRateCurve = !this.showRealRateCurve;
-                        this.updateGoldDxyView();
-                    };
-                }
                 const cpiChip = document.getElementById('gold-chip-cpi');
                 if (cpiChip) {
                     cpiChip.onclick = () => {
@@ -987,10 +978,6 @@ class GoldController {
         const anchorName = isUs10y ? '10Y 美债收益率' : '美元指数 DXY';
 
         const firstValidRr = realRateRaw.find(v => v != null);
-        const hasRealRate = isUs10y && this.showRealRateCurve && firstValidRr != null;
-        const realRateDiffBp = hasRealRate
-            ? realRateRaw.map(v => (v != null ? Math.round((v - firstValidRr) * 100) : null))
-            : [];
 
         const dateIndexMap = new Map(dates.map((d, idx) => [d, idx]));
         const allCpiEvents = Array.isArray(this.goldDxyData?.cpi_events) ? this.goldDxyData.cpi_events : [];
@@ -1043,22 +1030,12 @@ class GoldController {
         });
 
         const isNarrow = window.innerWidth <= 640;
-        const normYAxis = [
-            {
-                type: 'value',
-                axisLine: { show: false },
-                splitLine: { lineStyle: { color: splitLineColor } },
-                axisLabel: { color: axisTextColor, fontSize: 11, formatter: '{value}%' }
-            }
-        ];
-        if (hasRealRate) {
-            normYAxis.push({
-                type: 'value',
-                show: false,
-                scale: true,
-                splitLine: { show: false }
-            });
-        }
+        const normYAxis = {
+            type: 'value',
+            axisLine: { show: false },
+            splitLine: { lineStyle: { color: splitLineColor } },
+            axisLabel: { color: axisTextColor, fontSize: 11, formatter: '{value}%' }
+        };
 
         const dualYAxis = [
             {
@@ -1086,15 +1063,6 @@ class GoldController {
                 splitLine: { show: false }
             }
         ];
-        if (hasRealRate) {
-            dualYAxis.push({
-                type: 'value',
-                show: false,
-                inverse: true,
-                scale: true,
-                splitLine: { show: false }
-            });
-        }
 
         const goldSeries = {
             name: 'COMEX 黄金',
@@ -1137,19 +1105,6 @@ class GoldController {
         };
 
         const chartSeries = [goldSeries, anchorSeries];
-        if (hasRealRate) {
-            chartSeries.push({
-                name: isNorm ? '实际利率 (10Y-CPI)' : '实际利率 (倒置)',
-                type: 'line',
-                yAxisIndex: isNorm ? 1 : 2,
-                data: isNorm ? realRateDiffBp : realRateRaw,
-                showSymbol: false,
-                smooth: 0.2,
-                connectNulls: true,
-                lineStyle: { width: 1.8, color: '#10b981', type: isNorm ? 'solid' : 'dotted' },
-                itemStyle: { color: '#10b981' }
-            });
-        }
 
         const option = {
             backgroundColor: 'transparent',
