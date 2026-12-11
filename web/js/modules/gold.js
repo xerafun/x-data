@@ -3,7 +3,7 @@ class GoldController {
         this.chinaReservesData = null;
         this.spdrGoldETFData = null;
         this.goldDxyData = null;
-        this.currentDxyAnchor = 'dxy';
+        this.currentDxyAnchor = 'us10y';
         this.currentDxyPeriod = '1y';
         this.currentDxyMode = 'norm';
         this.showRealRateCurve = true;
