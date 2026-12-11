@@ -403,7 +403,7 @@ class GoldDxyCorrelation:
     """美元指数 / 10Y 美债收益率 & CPI 实际利率与黄金联动分析"""
 
     @staticmethod
-    @cached("metals:gold_dxy_v4", ttl=1800, stale_ttl=86400 * 7, sync_on_cold=True)
+    @cached("metals:gold_dxy_v4", ttl=3600, stale_ttl=86400 * 7, sync_on_cold=True)
     def get_gold_dxy_relation() -> Dict[str, Any]:
         with ThreadPoolExecutor(max_workers=4) as executor:
             fut_gold = executor.submit(_fetch_gold_df)

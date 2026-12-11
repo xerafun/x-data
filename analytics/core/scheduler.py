@@ -366,7 +366,7 @@ def setup_default_jobs():
     scheduler.add_simple_job(
         job_id="warmup:asia:deposit_rates",
         func=lambda: warmup_cache(DepositRates.get_cn_deposit_rates),
-        interval_minutes=720
+        interval_minutes=1440
     )
 
     # =========================================================================
@@ -557,12 +557,12 @@ def setup_default_jobs():
         interval_minutes=360
     )
 
-    # 黄金与美元/美债联动保鲜 (每 25 分钟)
+    # 黄金与美元/美债联动保鲜 (每 45 分钟)
     from ..modules.gold.dxy_correlation import GoldDxyCorrelation
     scheduler.add_simple_job(
         job_id="warmup:metals:gold_dxy",
         func=lambda: warmup_cache(GoldDxyCorrelation.get_gold_dxy_relation),
-        interval_minutes=25
+        interval_minutes=45
     )
 
     # 指数估值温度计定时保鲜 (每 60 分钟)
