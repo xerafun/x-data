@@ -362,6 +362,12 @@ def setup_default_jobs():
         func=lambda: warmup_cache(LPRAnalysis.get_lpr_rates),
         interval_minutes=240
     )
+    from ..modules.market_asia.deposit_rates import DepositRates
+    scheduler.add_simple_job(
+        job_id="warmup:asia:deposit_rates",
+        func=lambda: warmup_cache(DepositRates.get_cn_deposit_rates),
+        interval_minutes=720
+    )
 
     # =========================================================================
     # 欧美市场 (Western Market)
@@ -731,6 +737,8 @@ def initial_warmup():
 
         warmup_cache(CNBonds.get_bond_market_analysis)
         warmup_cache(LPRAnalysis.get_lpr_rates)
+        from ..modules.market_asia.deposit_rates import DepositRates
+        warmup_cache(DepositRates.get_cn_deposit_rates)
         warmup_cache(USTreasury.get_us_bond_yields)
         from ..modules.market_western.policy_rates import PolicyRates
         warmup_cache(PolicyRates.get_us_policy_rate)

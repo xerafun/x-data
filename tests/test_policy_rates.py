@@ -11,7 +11,13 @@ import pandas as pd
 import pytest
 
 from analytics.core.utils import get_beijing_time
-from analytics.modules.market_asia.deposit_rates import DEPOSIT_BENCHMARK_RATES, DepositRates
+from analytics.modules.market_asia.deposit_rates import (
+    FALLBACK_EFFECTIVE_DATE,
+    FALLBACK_LISTED_RATES,
+    DepositRates,
+    _extract_latest_boc_link,
+    _parse_boc_deposit_page,
+)
 from analytics.modules.market_western.policy_rates import (
     PolicyRates,
     _fetch_fred_target_bounds,
@@ -25,25 +31,80 @@ def _make_frame(values):
     return pd.DataFrame({"date": dates.strftime("%Y-%m-%d"), "value": values})
 
 
-def _raw():
-    func = PolicyRates.get_us_policy_rate
+def _raw(method=PolicyRates.get_us_policy_rate):
+    func = method
     while hasattr(func, "__wrapped__"):
         func = func.__wrapped__
     return func
 
 
-def test_cn_deposit_benchmark_rates():
-    """存款基准利率为 2015-10-24 起执行的公告利率"""
-    result = DepositRates.get_cn_deposit_rates()
+def test_extract_latest_boc_link():
+    """从中国银行目录页提取最新一期人民币存款利率表链接与日期"""
+    index_html = """
+    <a href="./202410/t20241018_25175416.html">人民币存款利率表2024-10-18</a>
+    <a href="./202505/t20250520_25356440.html">人民币存款利率表2025-05-20</a>
+    """
+    url, eff_date = _extract_latest_boc_link(index_html)
+    assert url == "https://www.boc.cn/fimarkets/lilv/fd31/202505/t20250520_25356440.html"
+    assert eff_date == "2025-05-20"
 
-    items = {item["tenor"]: item for item in result["items"]}
-    assert items["活期"]["rate"] == 0.35
-    assert items["1年"]["rate"] == 1.50
-    assert items["3年"]["rate"] == 2.75
-    assert all(item["effective_date"] == "2015-10-24" for item in result["items"])
+
+def test_parse_boc_deposit_page_ignores_zero_cun_subtable():
+    """仅解析活期与整存整取，不被零存整取的同名期限覆盖"""
+    page_html = """
+    <table>
+        <tr><td>一、城乡居民及单位存款</td><td>&nbsp;</td></tr>
+        <tr><td>（一）活期</td><td>0.05&nbsp;</td></tr>
+        <tr><td>（二）定期</td><td>&nbsp;</td></tr>
+        <tr><td>1.整存整取</td><td>&nbsp;</td></tr>
+        <tr><td>三个月</td><td>0.65&nbsp;</td></tr>
+        <tr><td>半年</td><td>0.85&nbsp;</td></tr>
+        <tr><td>一年</td><td>0.95&nbsp;</td></tr>
+        <tr><td>二年</td><td>1.05&nbsp;</td></tr>
+        <tr><td>三年</td><td>1.25&nbsp;</td></tr>
+        <tr><td>五年</td><td>1.30&nbsp;</td></tr>
+        <tr><td>2.零存整取、整存零取、存本取息</td><td>&nbsp;</td></tr>
+        <tr><td>一年</td><td>0.65&nbsp;</td></tr>
+        <tr><td>三年</td><td>0.85&nbsp;</td></tr>
+    </table>
+    """
+    items = _parse_boc_deposit_page(page_html, "2025-05-20")
+    by_tenor = {item["tenor"]: item for item in items}
+    assert by_tenor["活期"]["rate"] == 0.05
+    assert by_tenor["3个月"]["rate"] == 0.65
+    assert by_tenor["6个月"]["rate"] == 0.85
+    assert by_tenor["1年"]["rate"] == 0.95
+    assert by_tenor["2年"]["rate"] == 1.05
+    assert by_tenor["3年"]["rate"] == 1.25
+    assert all(item["effective_date"] == "2025-05-20" for item in items)
+
+
+@patch("analytics.modules.market_asia.deposit_rates._fetch_boc_deposit_rates")
+def test_cn_deposit_listed_rates_live_and_fallback(mock_fetch):
+    """中国银行官网可达时返回实时挂牌利率，不可达时兜底并缩短 TTL"""
+    mock_fetch.return_value = {
+        "items": [dict(item) for item in FALLBACK_LISTED_RATES],
+        "effective_date": "2025-05-20",
+        "source": "中国银行官网",
+        "is_fallback": False,
+    }
+    live_res = _raw(DepositRates.get_cn_deposit_rates)()
+    assert live_res["source"] == "中国银行官网"
+    assert live_res["is_fallback"] is False
+    assert live_res["effective_date"] == "2025-05-20"
+    assert "_cache_ttl" not in live_res
+
+    mock_fetch.return_value = None
+    fallback_res = _raw(DepositRates.get_cn_deposit_rates)()
+    assert fallback_res["is_fallback"] is True
+    assert fallback_res["_cache_ttl"] == 300
+    assert fallback_res["effective_date"] == FALLBACK_EFFECTIVE_DATE
+    items = {item["tenor"]: item for item in fallback_res["items"]}
+    assert items["1年"]["rate"] == 0.95
+    assert items["3年"]["rate"] == 1.25
     # 返回副本，调用方修改不会污染模块级配置
-    result["items"][0]["rate"] = 99
-    assert DEPOSIT_BENCHMARK_RATES[0]["rate"] == 0.35
+    fallback_res["items"][0]["rate"] = 99
+    assert FALLBACK_LISTED_RATES[0]["rate"] == 0.05
 
 
 @pytest.mark.parametrize(
