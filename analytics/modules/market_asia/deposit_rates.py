@@ -103,21 +103,21 @@ def _fetch_boc_deposit_rates() -> Optional[Dict[str, Any]]:
         from curl_cffi import requests as curl_requests
 
         index_resp = curl_requests.get(BOC_DEPOSIT_INDEX_URL, impersonate="chrome120", timeout=8)
-        if index_resp.status_code != 200 or not index_resp.text:
+        if index_resp.status_code != 200 or not index_resp.content:
             return None
-        index_resp.encoding = "utf-8"
+        index_html = index_resp.content.decode("utf-8", errors="ignore")
 
-        latest = _extract_latest_boc_link(index_resp.text)
+        latest = _extract_latest_boc_link(index_html)
         if not latest:
             return None
         page_url, effective_date = latest
 
         page_resp = curl_requests.get(page_url, impersonate="chrome120", timeout=8)
-        if page_resp.status_code != 200 or not page_resp.text:
+        if page_resp.status_code != 200 or not page_resp.content:
             return None
-        page_resp.encoding = "utf-8"
+        page_html = page_resp.content.decode("utf-8", errors="ignore")
 
-        items = _parse_boc_deposit_page(page_resp.text, effective_date)
+        items = _parse_boc_deposit_page(page_html, effective_date)
         if not items:
             return None
 
@@ -137,7 +137,7 @@ class DepositRates:
 
     @staticmethod
     @cached(
-        "market_cn:deposit_rates_v2",
+        "market_cn:deposit_rates_v3",
         ttl=86400,
         stale_ttl=86400 * 7,
         sync_on_cold=True,
