@@ -339,6 +339,14 @@ class API {
         return this.request('/market-asia/lpr');
     }
 
+    async getCNDepositRates() {
+        return this.request('/market-asia/deposit-rates');
+    }
+
+    async getUSPolicyRate() {
+        return this.request('/market-western/policy-rate');
+    }
+
 
     // AI 产业链 API
     async getAIOverview() {

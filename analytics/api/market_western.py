@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from typing import Dict, Any
 from ..core.decorators import safe_endpoint
 from ..modules.market_western import USFearGreedIndex, USMarketHeat, USTreasury, USMarketLeaders, GlobalLiquidity
+from ..modules.market_western.policy_rates import PolicyRates
 
 router = APIRouter(tags=["欧美市场"])
 
@@ -47,6 +48,13 @@ def get_bond_yields() -> Any:
     获取主要期限美债收益率及倒挂情况
     """
     return USTreasury.get_us_bond_yields()
+
+
+@router.get("/policy-rate", summary="获取美联储联邦基金目标利率区间")
+@safe_endpoint
+def get_us_policy_rate() -> Dict[str, Any]:
+    """获取美联储最新利率决议及联邦基金目标区间"""
+    return PolicyRates.get_us_policy_rate()
 
 
 @router.get("/leaders", summary="获取美国市场领涨板块")
