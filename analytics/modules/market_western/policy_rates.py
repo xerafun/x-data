@@ -1,13 +1,21 @@
 """
 美国政策利率（联邦基金目标区间）
 
-主源：FRED 官方序列 DFEDTARU / DFEDTARL（联邦基金目标区间上/下限，日频）。
-备源：金十数据美联储利率决议报告（经 AKShare），"今值"为区间上限。
+数据来源：
+1. 美联储官方 FOMC 声明（货币政策 RSS 的最新一条）：决议公布当天即可取到目标区间。
+2. FRED 官方序列 DFEDTARU / DFEDTARL（日频）：通常晚 1~2 个交易日才反映新决议，用于历史序列与交叉核对。
+两者按生效日期取较新的一份，避免 FRED 滞后期间显示加息前的旧区间。
+3. 备源：金十数据美联储利率决议报告（经 AKShare），"今值"为区间上限。
 """
 
+import html
+import re
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from email.utils import parsedate_to_datetime
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -17,6 +25,130 @@ from ...core.logger import logger
 from ...core.utils import akshare_call_with_retry, get_beijing_time, safe_float
 
 STALE_DAYS = 45
+FOMC_RSS_URL = "https://www.federalreserve.gov/feeds/press_monetary.xml"
+
+RATE_TOKEN = r"(\d+(?:-\d+/\d+)?|\d+/\d+)"
+FRACTION_MAP = {"1/2": 0.5, "1/4": 0.25, "3/4": 0.75, "1/8": 0.125}
+
+
+def _parse_rate_token(token: str) -> Optional[float]:
+    """把 FOMC 声明中的英文分数利率解析为百分比数值，如 4-1/4 -> 4.25"""
+    try:
+        if "-" in token:
+            whole, fraction = token.split("-", 1)
+            return float(whole) + FRACTION_MAP[fraction]
+        if "/" in token:
+            return FRACTION_MAP[token]
+        return float(token)
+    except (KeyError, ValueError):
+        return None
+
+
+def _parse_fomc_statement(text: str) -> Optional[Dict[str, Any]]:
+    """从 FOMC 声明正文中解析目标区间、调整方向与幅度"""
+    plain = html.unescape(re.sub(r"<[^>]+>", " ", text))
+    plain = re.sub(r"\s+", " ", plain)
+    match = re.search(
+        r"decided to (raise|lower) the target range for the federal funds rate"
+        r" by (1/2|1/4|3/4) percentage point to "
+        rf"{RATE_TOKEN} to {RATE_TOKEN} percent"
+        r"|decided to maintain the target range for the federal funds rate"
+        rf" at {RATE_TOKEN} to {RATE_TOKEN} percent",
+        plain,
+        re.IGNORECASE,
+    )
+    if not match:
+        return None
+
+    groups = match.groups()
+    if groups[0]:
+        action, size, lower_token, upper_token = groups[:4]
+    else:
+        action, size, lower_token, upper_token = "maintain", None, groups[4], groups[5]
+    lower = _parse_rate_token(lower_token)
+    upper = _parse_rate_token(upper_token)
+    if lower is None or upper is None or upper < lower:
+        return None
+
+    if action == "raise":
+        change_bp = round(FRACTION_MAP[size] * 100)
+    elif action == "lower":
+        change_bp = -round(FRACTION_MAP[size] * 100)
+    else:
+        change_bp = 0
+
+    return {
+        "target_lower": round(lower, 2),
+        "target_upper": round(upper, 2),
+        "change_bp": change_bp,
+    }
+
+
+def _fetch_fomc_statement() -> Optional[Dict[str, Any]]:
+    """读取美联储官方 RSS 中最新一条 FOMC 声明并解析目标区间"""
+    try:
+        from curl_cffi import requests as curl_requests
+
+        resp = curl_requests.get(FOMC_RSS_URL, impersonate="chrome120", timeout=8)
+        if resp.status_code != 200 or not resp.text:
+            return None
+
+        root = ET.fromstring(resp.text)
+        link: Optional[str] = None
+        published: Optional[datetime] = None
+        for item in root.iter():
+            if item.tag != "item":
+                continue
+            fields = {child.tag: (child.text or "").strip() for child in item}
+            if fields.get("title") != "Federal Reserve issues FOMC statement":
+                continue
+            link = fields.get("link")
+            published_raw = fields.get("pubDate")
+            if published_raw:
+                try:
+                    published = parsedate_to_datetime(published_raw)
+                except (TypeError, ValueError):
+                    published = None
+            break
+        if not link:
+            return None
+
+        page = curl_requests.get(link, impersonate="chrome120", timeout=8)
+        if page.status_code != 200 or not page.text:
+            return None
+        parsed = _parse_fomc_statement(page.text)
+        if not parsed:
+            return None
+
+        effective_date = (
+            published.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+            if published
+            else link.rsplit("monetary", 1)[-1][:8]
+        )
+        if len(effective_date) == 8 and effective_date.isdigit():
+            effective_date = f"{effective_date[:4]}-{effective_date[4:6]}-{effective_date[6:]}"
+
+        return {
+            **parsed,
+            "effective_date": effective_date,
+            "latest_observation_date": effective_date,
+            "source": "美联储 FOMC 声明",
+            "history": [],
+        }
+    except Exception as e:
+        logger.debug(f"[PolicyRates] FOMC 声明拉取跳过: {e}")
+        return None
+
+
+def _pick_fresher_result(
+    fomc: Optional[Dict[str, Any]], fred: Optional[Dict[str, Any]]
+) -> Optional[Dict[str, Any]]:
+    """按生效日期在 FOMC 声明与 FRED 序列之间取较新的一份，同日优先保留含历史序列的 FRED"""
+    if fomc and fred:
+        if str(fred["effective_date"]) >= str(fomc["effective_date"]):
+            return fred
+        return fomc
+    return fomc or fred
 
 
 def _fetch_fred_series(series_id: str) -> Optional[pd.DataFrame]:
@@ -144,7 +276,7 @@ class PolicyRates:
 
     @staticmethod
     @cached(
-        "market_us:policy_rates_v1",
+        "market_us:policy_rates_v2",
         ttl=settings.CACHE_TTL["market_overview"],
         stale_ttl=86400 * 7,
         sync_on_cold=True,
@@ -152,7 +284,27 @@ class PolicyRates:
     def get_us_policy_rate() -> Dict[str, Any]:
         """获取联邦基金目标区间，并校验数据新鲜度"""
         try:
-            result = _fetch_fred_target_bounds() or _fetch_jin10_decision()
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="policy-rate") as pool:
+                fomc_future = pool.submit(_fetch_fomc_statement)
+                fred_future = pool.submit(_fetch_fred_target_bounds)
+                fomc_result = fomc_future.result()
+                fred_result = fred_future.result()
+                result = _pick_fresher_result(fomc_result, fred_result)
+                if result is fomc_result and fred_result:
+                    result["history"] = [
+                        {
+                            "date": fomc_result["effective_date"],
+                            "upper": fomc_result["target_upper"],
+                            "lower": fomc_result["target_lower"],
+                        }
+                    ] + [
+                        item
+                        for item in fred_result.get("history", [])
+                        if str(item["date"]) < str(fomc_result["effective_date"])
+                    ]
+
+            if not result:
+                result = _fetch_jin10_decision()
             if not result:
                 raise ValueError("无法获取美联储目标利率数据")
 
