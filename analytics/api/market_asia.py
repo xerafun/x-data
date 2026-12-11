@@ -14,6 +14,7 @@ from ..modules.market_asia import (
     LPRAnalysis,
     CNIndices,
 )
+from ..modules.market_asia.deposit_rates import DepositRates
 
 router = APIRouter(tags=["亚洲市场"])
 
@@ -82,6 +83,13 @@ def get_bond_analysis() -> Dict[str, Any]:
 def get_lpr_rates() -> Dict[str, Any]:
     """获取贷款市场报价利率 (LPR)"""
     return LPRAnalysis.get_lpr_rates()
+
+
+@router.get("/deposit-rates", summary="获取中国存款基准利率")
+@safe_endpoint
+def get_cn_deposit_rates() -> Dict[str, Any]:
+    """获取央行存款基准利率（按公告维护的政策利率）"""
+    return DepositRates.get_cn_deposit_rates()
 
 
 @router.get("/indices", summary="获取主要指数")

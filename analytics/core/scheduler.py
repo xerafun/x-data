@@ -412,6 +412,12 @@ def setup_default_jobs():
         func=lambda: warmup_cache(USTreasury.get_us_bond_yields),
         interval_minutes=240
     )
+    from ..modules.market_western.policy_rates import PolicyRates
+    scheduler.add_simple_job(
+        job_id="warmup:western:policy_rate",
+        func=lambda: warmup_cache(PolicyRates.get_us_policy_rate),
+        interval_minutes=240
+    )
     scheduler.add_simple_job(
         job_id="warmup:global:liquidity",
         func=lambda: warmup_cache(GlobalLiquidity.get_liquidity_overview),
@@ -726,6 +732,8 @@ def initial_warmup():
         warmup_cache(CNBonds.get_bond_market_analysis)
         warmup_cache(LPRAnalysis.get_lpr_rates)
         warmup_cache(USTreasury.get_us_bond_yields)
+        from ..modules.market_western.policy_rates import PolicyRates
+        warmup_cache(PolicyRates.get_us_policy_rate)
         from ..modules.market_western import GlobalLiquidity
         warmup_cache(GlobalLiquidity.get_liquidity_overview)
 

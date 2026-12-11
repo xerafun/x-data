@@ -907,6 +907,97 @@ a.brand-by:active {
     white-space: nowrap;
 }
 
+/* 政策利率 / 存款基准利率对照 */
+.deposit-rate-block,
+.policy-rate-block {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+}
+
+.deposit-rate-head,
+.policy-rate-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 11px;
+    margin-bottom: 8px;
+}
+
+.deposit-rate-title,
+.policy-rate-title {
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.deposit-rate-date,
+.policy-rate-date {
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+}
+
+.deposit-rate-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.deposit-rate-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    background: var(--bg-card, var(--bg-primary));
+    border-radius: 4px;
+    padding: 6px 8px;
+}
+
+.deposit-rate-name {
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.deposit-rate-value {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.deposit-rate-note,
+.policy-rate-note {
+    margin-top: 8px;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.policy-rate-value {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.policy-rate-stale {
+    margin-top: 6px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: rgba(245, 158, 11, 0.12);
+    color: #b45309;
+    font-size: 10.5px;
+}
+
+[data-theme="dark"] .policy-rate-stale {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+}
+
 /* Utility Classes: 统一由全局配色变量驱动 (默认红涨绿跌) */
 .text-up,
 .text-up-us {

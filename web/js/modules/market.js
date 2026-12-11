@@ -13,9 +13,52 @@ class AsiaMarketController {
             this.loadCNOverboughtOversold(),
             this.loadCNIndices(),
             this.loadCNBonds(),
-            this.loadLPR()
+            this.loadLPR(),
+            this.loadCNDepositRates()
         ];
         await Promise.allSettled(promises);
+    }
+
+    async loadCNDepositRates() {
+        try {
+            const data = await api.getCNDepositRates();
+            this.renderCNDepositRates(data);
+        } catch (error) {
+            console.error('加载存款基准利率失败:', error);
+            this.renderCNDepositRates(null);
+        }
+    }
+
+    renderCNDepositRates(data) {
+        const container = document.getElementById('asia-deposit-rates');
+        if (!container) return;
+
+        const items = (data && !data.error && Array.isArray(data.items)) ? data.items : [];
+        if (items.length === 0) {
+            container.innerHTML = '';
+            return;
+        }
+
+        const fmt = (value) => Number(value).toFixed(2);
+        const oneYear = items.find(item => item.tenor === '1年') || items[items.length - 1];
+
+        const rowsHtml = items.map(item => `
+            <div class="deposit-rate-item">
+                <span class="deposit-rate-name">${item.tenor}</span>
+                <span class="deposit-rate-value">${fmt(item.rate)}%</span>
+            </div>
+        `).join('');
+
+        container.innerHTML = `
+            <div class="deposit-rate-block">
+                <div class="deposit-rate-head">
+                    <span class="deposit-rate-title">存款基准利率</span>
+                    <span class="deposit-rate-date">自 ${oneYear.effective_date} 起执行</span>
+                </div>
+                <div class="deposit-rate-grid">${rowsHtml}</div>
+                <div class="deposit-rate-note">${data.note || ''}</div>
+            </div>
+        `;
     }
 
     async loadCNIndices() {
@@ -301,9 +344,66 @@ class WesternMarketController {
             this.loadUSFearGreed(),
             this.loadUSOverboughtOversold(),
             this.loadUSLeaders(),
-            this.loadUSBondYields()
+            this.loadUSBondYields(),
+            this.loadUSPolicyRate()
         ];
         await Promise.allSettled(promises);
+    }
+
+    async loadUSPolicyRate() {
+        try {
+            const data = await api.getUSPolicyRate();
+            this.renderUSPolicyRate(data);
+        } catch (error) {
+            console.error('加载美联储利率决议失败:', error);
+            utils.renderError('western-policy-rate', '美联储利率加载失败');
+        }
+    }
+
+    renderUSPolicyRate(data) {
+        const container = document.getElementById('western-policy-rate');
+        if (!container) return;
+
+        if (data && data._warming_up) {
+            utils.renderWarmingUp('western-policy-rate');
+            this._policyRateRetryCount = (this._policyRateRetryCount || 0) + 1;
+            if (this._policyRateRetryCount <= 6 && !this._policyRateRetryTimer) {
+                this._policyRateRetryTimer = setTimeout(() => {
+                    this._policyRateRetryTimer = null;
+                    this.loadUSPolicyRate();
+                }, 5000);
+            }
+            return;
+        }
+        this._policyRateRetryCount = 0;
+
+        if (!data || data.error || data.target_upper == null) {
+            utils.renderError('western-policy-rate', (data && (data.error || data.message)) || '暂无美联储目标利率数据');
+            return;
+        }
+
+        const fmt = (value) => Number(value).toFixed(2);
+        const lower = data.target_lower != null ? fmt(data.target_lower) : '--';
+        const upper = fmt(data.target_upper);
+        const change = Number(data.change_bp);
+        const changeText = !isFinite(change) || change === 0
+            ? '本次决议维持不变'
+            : `本次决议${change > 0 ? '上调' : '下调'} ${Math.abs(change).toFixed(0)}bp`;
+        const staleNote = data.is_stale
+            ? '<div class="policy-rate-stale">数据可能已过期，请以美联储官方公告为准</div>'
+            : '';
+
+        container.innerHTML = `
+            <div class="policy-rate-block">
+                <div class="policy-rate-head">
+                    <span class="policy-rate-title">联邦基金目标区间</span>
+                    <span class="policy-rate-date">${data.effective_date || ''} 起 · 截至 ${data.latest_observation_date || data.effective_date || '--'}</span>
+                </div>
+                <div class="policy-rate-value">${lower}%–${upper}%</div>
+                <div class="policy-rate-note">${changeText} · 美联储设定的银行间隔夜拆借利率目标，非存款利率</div>
+                ${staleNote}
+            </div>
+        `;
     }
 
     async loadUSOverboughtOversold() {
