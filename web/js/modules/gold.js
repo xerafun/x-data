@@ -6,6 +6,8 @@ class GoldController {
         this.currentDxyAnchor = 'dxy';
         this.currentDxyPeriod = '1y';
         this.currentDxyMode = 'norm';
+        this.showRealRateCurve = true;
+        this.showCpiMarkers = true;
         this.goldDxyChartInstance = null;
         this._dxyResizeBound = false;
         this._dxyEventsBound = false;
@@ -628,15 +630,15 @@ class GoldController {
             const infoBtn = document.getElementById('info-gold-dxy');
             if (infoBtn) {
                 infoBtn.onclick = () => {
-                    utils.showInfoModal('美元指数 & 10Y 美债与黄金联动说明', `
+                    utils.showInfoModal('美元指数 & 10Y 美债 (含 CPI 实际利率) 与黄金联动说明', `
 <div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
     <p style="font-size: 14px; margin-bottom: 8px;">提供黄金定价的两大核心宏观基准一键切换：</p>
     <ul style="margin: 0 0 8px 20px; padding: 0;">
         <li style="margin-bottom: 4px;"><b>美元指数 (DXY) · 汇率与短中期波段锚</b>：擅长观察 20日/60日波段。通常美元走强压制金价（负相关），若强美元下黄金依然上涨则属“脱锚共振”。</li>
-        <li style="margin-bottom: 4px;"><b>10Y 美债收益率 (US10Y) · 机会成本与主权信用长周期锚</b>：擅长观察 1年/3年大周期。传统上美债利率越高，无息黄金吸引力越低；但若 10Y 美债破 4.5%~5% 仍压不住金价，说明市场正在定价主权债务与信用风险。</li>
-        <li style="margin-bottom: 4px;"><b>价格对照(倒置)</b>：将美元指数或 10Y 收益率的右轴倒置绘制，传统负相关关系会表现为两条线同向贴合；一旦两条线大幅背离张开，即为明显的“脱锚”信号。</li>
+        <li style="margin-bottom: 4px;"><b>10Y 美债收益率 (US10Y) & CPI 实际利率 · 长周期真锚</b>：切换到「10Y 美债」后自动内嵌<b>美国 CPI 同比</b>与日频<b>实际利率 (10Y - CPI)</b>。名义美债扣除通胀后才是持有无息黄金的真实机会成本；图表上的橙色节点标出了每次 CPI 公布时点。</li>
+        <li style="margin-bottom: 4px;"><b>图例芯片交互</b>：在「10Y 美债」视图下，可点击图例栏的「实际利率」或「美国 CPI」标签快速开关辅助曲线与公布日标注；开启「价格对照(倒置)」时，利率与实际利率右轴倒置绘制，贴合代表负相关、张开代表宏观脱锚。</li>
     </ul>
-    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">数据来源：COMEX 黄金连续、美元指数 (DXY) 及美国 10 年期国债收益率日线对齐计算。</p>
+    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">数据来源：COMEX 黄金连续、美元指数 (DXY)、美国 10 年期国债收益率及美国未季调 CPI 年率（按公布日向后对齐）。</p>
 </div>`);
                 };
                 infoBtn.style.display = 'flex';
@@ -676,6 +678,7 @@ class GoldController {
         const goldRet = Number(periodInfo.gold_ret ?? 0);
         const dxyRet = Number(periodInfo.dxy_ret ?? 0);
         const changeBp = Number(periodInfo.us10y_change_bp ?? 0);
+        const rrChangeBp = periodInfo.real_rate_change_bp != null ? Number(periodInfo.real_rate_change_bp) : null;
 
         if (legendEl) {
             const fmtPctChip = (name, color, ret) => {
@@ -700,11 +703,55 @@ class GoldController {
                     </div>
                 `;
             };
-            legendEl.innerHTML = fmtPctChip('COMEX 黄金', '#EAB308', goldRet) + (
-                isUs10y
-                    ? fmtBpChip('10Y 美债收益率', '#2563eb', changeBp)
-                    : fmtPctChip('美元指数 (DXY)', '#8B5CF6', dxyRet)
-            );
+
+            if (isUs10y) {
+                let extraChips = '';
+                if (latest.real_rate != null) {
+                    const rr = Number(latest.real_rate);
+                    const rrSign = rr > 0 ? '+' : '';
+                    const rrBpNote = rrChangeBp != null ? ` (${rrChangeBp > 0 ? '+' : ''}${rrChangeBp}bp)` : '';
+                    const offCls = this.showRealRateCurve ? '' : 'is-off';
+                    extraChips += `
+                        <div class="macro-asset-chip is-toggle ${offCls}" id="gold-chip-real-rate" title="点击显示/隐藏实际利率 (10Y-CPI) 曲线">
+                            <span class="chip-dot" style="background-color: #10b981;"></span>
+                            <span>实际利率</span>
+                            <span class="chip-val">${rrSign}${rr.toFixed(2)}%${rrBpNote}</span>
+                        </div>
+                    `;
+                }
+                if (latest.cpi_yoy != null) {
+                    const cpi = Number(latest.cpi_yoy);
+                    const offCls = this.showCpiMarkers ? '' : 'is-off';
+                    extraChips += `
+                        <div class="macro-asset-chip is-toggle ${offCls}" id="gold-chip-cpi" title="点击显示/隐藏 CPI 公布日节点标注">
+                            <span class="chip-dot" style="background-color: #f97316;"></span>
+                            <span>美国 CPI</span>
+                            <span class="chip-val">${cpi.toFixed(1)}%</span>
+                        </div>
+                    `;
+                }
+                legendEl.innerHTML = fmtPctChip('COMEX 黄金', '#EAB308', goldRet) +
+                    fmtBpChip('10Y 美债', '#2563eb', changeBp) +
+                    extraChips;
+
+                const rrChip = document.getElementById('gold-chip-real-rate');
+                if (rrChip) {
+                    rrChip.onclick = () => {
+                        this.showRealRateCurve = !this.showRealRateCurve;
+                        this.updateGoldDxyView();
+                    };
+                }
+                const cpiChip = document.getElementById('gold-chip-cpi');
+                if (cpiChip) {
+                    cpiChip.onclick = () => {
+                        this.showCpiMarkers = !this.showCpiMarkers;
+                        this.updateGoldDxyView();
+                    };
+                }
+            } else {
+                legendEl.innerHTML = fmtPctChip('COMEX 黄金', '#EAB308', goldRet) +
+                    fmtPctChip('美元指数 (DXY)', '#8B5CF6', dxyRet);
+            }
         }
 
         // 3. 按周期切片历史序列并渲染 ECharts
@@ -725,6 +772,30 @@ class GoldController {
                 const bpSign = changeBp > 0 ? '+' : '';
                 const bpCls = changeBp > 0 ? 'text-up' : changeBp < 0 ? 'text-down' : '';
                 const rateTagText = changeBp > 0 ? '长端利率走高 (高息压制)' : '长端利率回落 (贴现率下降)';
+
+                let macroPills = '';
+                if (latest.real_rate != null) {
+                    const rrVal = Number(latest.real_rate);
+                    const rrSign = rrVal > 0 ? '+' : '';
+                    const rrCls = rrVal >= 1.5 ? 'text-up' : rrVal < 0 ? 'text-down' : '';
+                    macroPills += `
+                        <div class="flow-asset-pill" style="border-color: rgba(16, 185, 129, 0.35);">
+                            <span class="pill-dot" style="background-color: #10b981;"></span>
+                            <span class="pill-name">实际利率(10Y-CPI)</span>
+                            <span class="pill-ret ${rrCls}">${rrSign}${rrVal.toFixed(2)}%</span>
+                        </div>
+                    `;
+                }
+                if (latest.cpi_yoy != null) {
+                    macroPills += `
+                        <div class="flow-asset-pill" style="border-color: rgba(249, 115, 22, 0.35);">
+                            <span class="pill-dot" style="background-color: #f97316;"></span>
+                            <span class="pill-name">美国 CPI 同比</span>
+                            <span class="pill-ret">${Number(latest.cpi_yoy).toFixed(1)}%</span>
+                        </div>
+                    `;
+                }
+
                 leftSideHtml = `
                     <div class="flow-side">
                         <div class="flow-header">
@@ -736,6 +807,7 @@ class GoldController {
                                 <span class="pill-name">10Y 美债收益率</span>
                                 <span class="pill-ret ${bpCls}">${bpSign}${changeBp}bp</span>
                             </div>
+                            ${macroPills}
                         </div>
                     </div>
                 `;
@@ -816,16 +888,43 @@ class GoldController {
             m3Val.textContent = corr != null ? `${corr > 0 ? '+' : ''}${corr.toFixed(2)}` : '--';
             m3Val.style.color = corr != null ? (corr >= 0.25 ? 'var(--color-up, #ef4444)' : corr <= -0.35 ? 'var(--color-down, #10b981)' : '') : '';
         }
-        if (m3Sub) m3Sub.textContent = periodInfo.corr_label || '日相关性';
+        if (m3Sub) {
+            if (isUs10y && periodInfo.real_rate_corr != null) {
+                const rc = Number(periodInfo.real_rate_corr);
+                m3Sub.textContent = `${periodInfo.corr_label || '日相关性'} · 实际利率r ${rc > 0 ? '+' : ''}${rc.toFixed(2)}`;
+            } else {
+                m3Sub.textContent = periodInfo.corr_label || '日相关性';
+            }
+        }
 
         if (isUs10y) {
             if (m1Label) m1Label.textContent = '10Y 美债收益率';
             if (m1Val) m1Val.textContent = latest.us10y_close != null ? `${Number(latest.us10y_close).toFixed(2)}%` : '--';
             if (m1Sub) m1Sub.textContent = `${latest.us10y_level || '水位监测'} · 截至 ${latest.us10y_date || latest.date || '--'}`;
 
-            if (m4Label) m4Label.textContent = '美元指数 (DXY)';
-            if (m4Val) m4Val.textContent = latest.dxy_close != null ? Number(latest.dxy_close).toFixed(2) : '--';
-            if (m4Sub) m4Sub.textContent = `${latest.dxy_level || '汇率参考'} · 比值 ${latest.gold_dxy_ratio ?? '--'}`;
+            if (latest.real_rate != null || latest.cpi_yoy != null) {
+                const rrVal = latest.real_rate != null ? Number(latest.real_rate) : null;
+                const cpiVal = latest.cpi_yoy != null ? Number(latest.cpi_yoy) : null;
+                if (m4Label) m4Label.textContent = '实际利率 (10Y-CPI)';
+                if (m4Val) {
+                    m4Val.textContent = rrVal != null ? `${rrVal > 0 ? '+' : ''}${rrVal.toFixed(2)}%` : '--';
+                    m4Val.style.color = rrVal != null
+                        ? (rrVal >= 1.5 ? 'var(--color-up, #ef4444)' : rrVal < 0 ? 'var(--color-down, #10b981)' : '')
+                        : '';
+                }
+                if (m4Sub) {
+                    const cpiMonth = latest.cpi_month ? ` (${latest.cpi_month})` : '';
+                    const cpiText = cpiVal != null ? `CPI ${cpiVal.toFixed(1)}%${cpiMonth}` : 'CPI 暂缺';
+                    m4Sub.textContent = `${cpiText} · ${latest.real_rate_level || '实时监测'}`;
+                }
+            } else {
+                if (m4Label) m4Label.textContent = '美元指数 (DXY)';
+                if (m4Val) {
+                    m4Val.textContent = latest.dxy_close != null ? Number(latest.dxy_close).toFixed(2) : '--';
+                    m4Val.style.color = '';
+                }
+                if (m4Sub) m4Sub.textContent = `${latest.dxy_level || '汇率参考'} · 比值 ${latest.gold_dxy_ratio ?? '--'}`;
+            }
         } else {
             if (m1Label) m1Label.textContent = '美元指数 (DXY)';
             if (m1Val) m1Val.textContent = latest.dxy_close != null ? Number(latest.dxy_close).toFixed(2) : '--';
@@ -833,7 +932,10 @@ class GoldController {
 
             if (m4Label) m4Label.textContent = '金/美元比值 (Gold/DXY)';
             const ratioRet = Number(periodInfo.ratio_ret ?? 0);
-            if (m4Val) m4Val.textContent = latest.gold_dxy_ratio != null ? Number(latest.gold_dxy_ratio).toFixed(2) : '--';
+            if (m4Val) {
+                m4Val.textContent = latest.gold_dxy_ratio != null ? Number(latest.gold_dxy_ratio).toFixed(2) : '--';
+                m4Val.style.color = '';
+            }
             if (m4Sub) {
                 const rSign = ratioRet > 0 ? '+' : '';
                 m4Sub.textContent = `区间强度 ${rSign}${ratioRet.toFixed(2)}%`;
@@ -872,6 +974,8 @@ class GoldController {
         const dates = rows.map(row => row[0]);
         const goldRaw = rows.map(row => row[1]);
         const anchorRaw = rows.map(row => isUs10y ? row[3] : row[2]);
+        const cpiRaw = rows.map(row => (row.length > 4 && row[4] != null ? Number(row[4]) : null));
+        const realRateRaw = rows.map(row => (row.length > 5 && row[5] != null ? Number(row[5]) : null));
 
         const isNorm = this.currentDxyMode !== 'dual';
         const baseGold = goldRaw[0] || 1;
@@ -882,7 +986,171 @@ class GoldController {
         const anchorColor = isUs10y ? '#2563eb' : '#8B5CF6';
         const anchorName = isUs10y ? '10Y 美债收益率' : '美元指数 DXY';
 
+        const firstValidRr = realRateRaw.find(v => v != null);
+        const hasRealRate = isUs10y && this.showRealRateCurve && firstValidRr != null;
+        const realRateDiffBp = hasRealRate
+            ? realRateRaw.map(v => (v != null ? Math.round((v - firstValidRr) * 100) : null))
+            : [];
+
+        const dateIndexMap = new Map(dates.map((d, idx) => [d, idx]));
+        const allCpiEvents = Array.isArray(this.goldDxyData?.cpi_events) ? this.goldDxyData.cpi_events : [];
+        const cpiEventMap = new Map();
+        allCpiEvents.forEach(ev => {
+            if (ev && ev.trade_date && dateIndexMap.has(ev.trade_date)) {
+                cpiEventMap.set(ev.trade_date, ev);
+            }
+        });
+        const activeCpiEvents = isUs10y && this.showCpiMarkers ? Array.from(cpiEventMap.values()) : [];
+
+        const goldMarkLineData = isNorm ? [{ yAxis: 0 }] : [];
+        if (activeCpiEvents.length > 0 && activeCpiEvents.length <= 14) {
+            activeCpiEvents.forEach(ev => {
+                goldMarkLineData.push({
+                    xAxis: ev.trade_date,
+                    lineStyle: { color: 'rgba(249, 115, 22, 0.28)', type: 'dashed', width: 1 },
+                    label: { show: false }
+                });
+            });
+        }
+
+        const goldMarkPoints = activeCpiEvents.map((ev, evIdx) => {
+            const dIdx = dateIndexMap.get(ev.trade_date);
+            const yVal = isNorm ? goldNorm[dIdx] : goldRaw[dIdx];
+            const showLabel = activeCpiEvents.length <= 13 || evIdx === activeCpiEvents.length - 1;
+            const cpiTxt = `${Number(ev.cpi_yoy).toFixed(1)}%`;
+            return {
+                name: `CPI ${cpiTxt}`,
+                coord: [ev.trade_date, yVal],
+                value: cpiTxt,
+                itemStyle: {
+                    color: '#f97316',
+                    borderColor: isDark ? '#18181b' : '#ffffff',
+                    borderWidth: 1.5
+                },
+                label: showLabel ? {
+                    show: true,
+                    position: 'top',
+                    distance: 5,
+                    formatter: activeCpiEvents.length <= 4 ? `CPI ${cpiTxt}` : cpiTxt,
+                    fontSize: 9.5,
+                    fontWeight: 600,
+                    color: '#ea580c',
+                    backgroundColor: isDark ? 'rgba(24,24,27,0.78)' : 'rgba(255,255,255,0.85)',
+                    padding: [1, 4],
+                    borderRadius: 3
+                } : { show: false }
+            };
+        });
+
         const isNarrow = window.innerWidth <= 640;
+        const normYAxis = [
+            {
+                type: 'value',
+                axisLine: { show: false },
+                splitLine: { lineStyle: { color: splitLineColor } },
+                axisLabel: { color: axisTextColor, fontSize: 11, formatter: '{value}%' }
+            }
+        ];
+        if (hasRealRate) {
+            normYAxis.push({
+                type: 'value',
+                show: false,
+                scale: true,
+                splitLine: { show: false }
+            });
+        }
+
+        const dualYAxis = [
+            {
+                type: 'value',
+                name: 'COMEX 黄金 ($)',
+                position: 'left',
+                scale: true,
+                nameTextStyle: { color: '#ca8a04', fontSize: 11 },
+                axisLabel: { color: axisTextColor, fontSize: 11 },
+                splitLine: { lineStyle: { color: splitLineColor } }
+            },
+            {
+                type: 'value',
+                name: isUs10y ? '10Y 美债 (倒置%)' : '美元指数 (倒置)',
+                nameLocation: 'start',
+                position: 'right',
+                inverse: true,
+                scale: true,
+                nameTextStyle: { color: anchorColor, fontSize: 11 },
+                axisLabel: {
+                    color: anchorColor,
+                    fontSize: 11,
+                    formatter: isUs10y ? '{value}%' : '{value}'
+                },
+                splitLine: { show: false }
+            }
+        ];
+        if (hasRealRate) {
+            dualYAxis.push({
+                type: 'value',
+                show: false,
+                inverse: true,
+                scale: true,
+                splitLine: { show: false }
+            });
+        }
+
+        const goldSeries = {
+            name: 'COMEX 黄金',
+            type: 'line',
+            yAxisIndex: 0,
+            data: isNorm ? goldNorm : goldRaw,
+            showSymbol: false,
+            smooth: 0.25,
+            lineStyle: { width: 2.5, color: '#EAB308' },
+            itemStyle: { color: '#EAB308' },
+            labelLayout: { hideOverlap: true },
+            ...(goldMarkLineData.length ? {
+                markLine: {
+                    silent: true,
+                    symbol: 'none',
+                    label: { show: true, position: 'end', formatter: ' 0.00%', color: '#9ca3af', fontSize: 10 },
+                    lineStyle: { color: '#9ca3af', type: 'dashed', width: 1.2 },
+                    data: goldMarkLineData
+                }
+            } : {}),
+            ...(goldMarkPoints.length ? {
+                markPoint: {
+                    symbol: 'circle',
+                    symbolSize: activeCpiEvents.length <= 4 ? 8 : 6,
+                    silent: true,
+                    data: goldMarkPoints
+                }
+            } : {})
+        };
+
+        const anchorSeries = {
+            name: isNorm ? anchorName : `${anchorName} (倒置)`,
+            type: 'line',
+            yAxisIndex: isNorm ? 0 : 1,
+            data: isNorm ? anchorNorm : anchorRaw,
+            showSymbol: false,
+            smooth: 0.25,
+            lineStyle: { width: 2.2, color: anchorColor, type: isNorm ? 'solid' : 'dashed' },
+            itemStyle: { color: anchorColor }
+        };
+
+        const chartSeries = [goldSeries, anchorSeries];
+        if (hasRealRate) {
+            chartSeries.push({
+                name: isNorm ? '实际利率 (10Y-CPI)' : '实际利率 (倒置)',
+                type: 'line',
+                yAxisIndex: isNorm ? 1 : 2,
+                data: isNorm ? realRateDiffBp : realRateRaw,
+                showSymbol: false,
+                smooth: 0.2,
+                connectNulls: true,
+                lineStyle: { width: 1.8, color: '#10b981', type: isNorm ? 'solid' : 'dotted' },
+                itemStyle: { color: '#10b981' }
+            });
+        }
+
         const option = {
             backgroundColor: 'transparent',
             animationDuration: 300,
@@ -929,9 +1197,39 @@ class GoldController {
                         const aSign = aPct > 0 ? '+' : '';
                         anchorStr = `${aVal} (${aSign}${aPct}%)`;
                     }
+
+                    let extraRows = '';
+                    if (isUs10y) {
+                        const rr = realRateRaw[idx];
+                        const cpi = cpiRaw[idx];
+                        const cpiEv = cpiEventMap.get(dateStr);
+                        if (rr != null) {
+                            const rrBp = firstValidRr != null ? Math.round((rr - firstValidRr) * 100) : null;
+                            const rrSign = rr > 0 ? '+' : '';
+                            const rrBpStr = rrBp != null ? ` (${rrBp > 0 ? '+' : ''}${rrBp}bp)` : '';
+                            extraRows += `
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                                    <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:6px;"></span>实际利率 (10Y-CPI)</span>
+                                    <span style="font-family: monospace; font-weight: 700;">${rrSign}${rr.toFixed(2)}%${rrBpStr}</span>
+                                </div>
+                            `;
+                        }
+                        if (cpi != null) {
+                            const evBadge = cpiEv
+                                ? `<span style="font-size:10px;padding:0 4px;border-radius:3px;background:rgba(249,115,22,0.15);color:#ea580c;margin-left:4px;">${cpiEv.obs_month}公布日</span>`
+                                : '';
+                            extraRows += `
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                                    <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f97316;margin-right:6px;"></span>美国 CPI 同比${evBadge}</span>
+                                    <span style="font-family: monospace; font-weight: 700;">${cpi.toFixed(1)}%</span>
+                                </div>
+                            `;
+                        }
+                    }
+
                     return `
                         <div style="font-weight: 600; font-size: 12px; margin-bottom: 6px; border-bottom: 1px solid ${isDark ? '#333' : '#eee'}; padding-bottom: 3px;">${dateStr}</div>
-                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 205px;">
+                        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 220px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
                                 <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#EAB308;margin-right:6px;"></span>COMEX 黄金</span>
                                 <span style="font-family: monospace; font-weight: 700;">$${gPrice} (${gSign}${gPct}%)</span>
@@ -940,6 +1238,7 @@ class GoldController {
                                 <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${anchorColor};margin-right:6px;"></span>${anchorName}</span>
                                 <span style="font-family: monospace; font-weight: 700;">${anchorStr}</span>
                             </div>
+                            ${extraRows}
                         </div>
                     `;
                 }
@@ -955,85 +1254,8 @@ class GoldController {
                 },
                 axisTick: { show: false }
             },
-            yAxis: isNorm ? {
-                type: 'value',
-                axisLine: { show: false },
-                splitLine: { lineStyle: { color: splitLineColor } },
-                axisLabel: { color: axisTextColor, fontSize: 11, formatter: '{value}%' }
-            } : [
-                {
-                    type: 'value',
-                    name: 'COMEX 黄金 ($)',
-                    position: 'left',
-                    scale: true,
-                    nameTextStyle: { color: '#ca8a04', fontSize: 11 },
-                    axisLabel: { color: axisTextColor, fontSize: 11 },
-                    splitLine: { lineStyle: { color: splitLineColor } }
-                },
-                {
-                    type: 'value',
-                    name: isUs10y ? '10Y 美债 (倒置%)' : '美元指数 (倒置)',
-                    nameLocation: 'start',
-                    position: 'right',
-                    inverse: true,
-                    scale: true,
-                    nameTextStyle: { color: anchorColor, fontSize: 11 },
-                    axisLabel: {
-                        color: anchorColor,
-                        fontSize: 11,
-                        formatter: isUs10y ? '{value}%' : '{value}'
-                    },
-                    splitLine: { show: false }
-                }
-            ],
-            series: isNorm ? [
-                {
-                    name: 'COMEX 黄金',
-                    type: 'line',
-                    data: goldNorm,
-                    showSymbol: false,
-                    smooth: 0.25,
-                    lineStyle: { width: 2.5, color: '#EAB308' },
-                    itemStyle: { color: '#EAB308' },
-                    markLine: {
-                        silent: true,
-                        symbol: 'none',
-                        label: { show: true, position: 'end', formatter: ' 0.00%', color: '#9ca3af', fontSize: 10 },
-                        lineStyle: { color: '#9ca3af', type: 'dashed', width: 1.2 },
-                        data: [{ yAxis: 0 }]
-                    }
-                },
-                {
-                    name: anchorName,
-                    type: 'line',
-                    data: anchorNorm,
-                    showSymbol: false,
-                    smooth: 0.25,
-                    lineStyle: { width: 2.2, color: anchorColor },
-                    itemStyle: { color: anchorColor }
-                }
-            ] : [
-                {
-                    name: 'COMEX 黄金',
-                    type: 'line',
-                    yAxisIndex: 0,
-                    data: goldRaw,
-                    showSymbol: false,
-                    smooth: 0.25,
-                    lineStyle: { width: 2.5, color: '#EAB308' },
-                    itemStyle: { color: '#EAB308' }
-                },
-                {
-                    name: `${anchorName} (倒置)`,
-                    type: 'line',
-                    yAxisIndex: 1,
-                    data: anchorRaw,
-                    showSymbol: false,
-                    smooth: 0.25,
-                    lineStyle: { width: 2.2, color: anchorColor, type: 'dashed' },
-                    itemStyle: { color: anchorColor }
-                }
-            ]
+            yAxis: isNorm ? normYAxis : dualYAxis,
+            series: chartSeries
         };
 
         chart.setOption(option, true);
