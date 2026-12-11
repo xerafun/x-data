@@ -85,10 +85,10 @@ def get_lpr_rates() -> Dict[str, Any]:
     return LPRAnalysis.get_lpr_rates()
 
 
-@router.get("/deposit-rates", summary="获取中国存款基准利率")
+@router.get("/deposit-rates", summary="获取中国国有大行存款挂牌利率")
 @safe_endpoint
 def get_cn_deposit_rates() -> Dict[str, Any]:
-    """获取央行存款基准利率（按公告维护的政策利率）"""
+    """获取中国国有大行最新人民币存款挂牌利率（中国银行官网公告）"""
     return DepositRates.get_cn_deposit_rates()
 
 

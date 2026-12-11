@@ -33,6 +33,19 @@ class AsiaMarketController {
         const container = document.getElementById('asia-deposit-rates');
         if (!container) return;
 
+        if (data && data._warming_up) {
+            utils.renderWarmingUp('asia-deposit-rates');
+            this._depositRetryCount = (this._depositRetryCount || 0) + 1;
+            if (this._depositRetryCount <= 6 && !this._depositRetryTimer) {
+                this._depositRetryTimer = setTimeout(() => {
+                    this._depositRetryTimer = null;
+                    this.loadCNDepositRates();
+                }, 4000);
+            }
+            return;
+        }
+        this._depositRetryCount = 0;
+
         const items = (data && !data.error && Array.isArray(data.items)) ? data.items : [];
         if (items.length === 0) {
             container.innerHTML = '';
@@ -41,6 +54,7 @@ class AsiaMarketController {
 
         const fmt = (value) => Number(value).toFixed(2);
         const oneYear = items.find(item => item.tenor === '1年') || items[items.length - 1];
+        const effectiveDate = data.effective_date || oneYear.effective_date || '--';
 
         const rowsHtml = items.map(item => `
             <div class="deposit-rate-item">
@@ -52,8 +66,8 @@ class AsiaMarketController {
         container.innerHTML = `
             <div class="deposit-rate-block">
                 <div class="deposit-rate-head">
-                    <span class="deposit-rate-title">存款基准利率</span>
-                    <span class="deposit-rate-date">自 ${oneYear.effective_date} 起执行</span>
+                    <span class="deposit-rate-title">国有大行存款挂牌利率</span>
+                    <span class="deposit-rate-date">自 ${effectiveDate} 起执行</span>
                 </div>
                 <div class="deposit-rate-grid">${rowsHtml}</div>
                 <div class="deposit-rate-note">${data.note || ''}</div>
