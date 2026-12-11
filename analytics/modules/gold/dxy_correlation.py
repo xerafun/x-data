@@ -1,15 +1,16 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
 """
-美元指数 (DXY) / 10Y 美债收益率 (US10Y) 与黄金 (COMEX / XAU) 双基准联动分析模块
+美元指数 (DXY) / 10Y 美债收益率 (US10Y) & CPI 实际利率与黄金联动分析模块
 核心逻辑：
-1. 三路并发获取 COMEX 黄金、美元指数 (DXY) 与 10Y 美债收益率（海外优先 Yahoo Finance 4s 快切，国内自动兜底东方财富 / AKShare）
-2. 对齐共同交易日（最多 800 条，覆盖 3 年周期）
-3. 计算 20日 / 60日 / 1年 / 3年 四个维度的 DXY 与 US10Y 联动指标、相关系数 r 与四象限定性
+1. 四路并发获取 COMEX 黄金、美元指数 (DXY)、10Y 美债收益率与美国月度 CPI 同比（国内兜底 AKShare，海外同步支持 FRED）
+2. 对齐共同交易日（最多 800 条，覆盖 3 年周期），按 CPI 公布日期向后匹配（无前视偏差）并计算日频 CPI 口径实际利率 (US10Y - CPI)
+3. 计算 20日 / 60日 / 1年 / 3年 四个维度的 DXY 与 US10Y（含实际利率）联动指标、相关系数 r 与四象限定性
 """
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import io
 from typing import Any, Dict, List, Optional
 import akshare as ak
 import pandas as pd
@@ -124,6 +125,58 @@ def _fetch_us10y_df() -> pd.DataFrame:
         return pd.DataFrame(columns=["date", "us10y"])
 
 
+def _fetch_us_cpi_df() -> pd.DataFrame:
+    """获取美国未季调 CPI 年率 (YoY) 历史序列：优先 AKShare macro_usa_cpi_yoy（含精确公布日），失败兜底 FRED CPIAUCSL"""
+    cols = ["release_date", "obs_month", "cpi_yoy"]
+    try:
+        df = akshare_call_with_retry(ak.macro_usa_cpi_yoy, max_retries=2, use_throttle=False)
+        if df is not None and not df.empty and "发布日期" in df.columns and "现值" in df.columns:
+            obs_series = df["时间"] if "时间" in df.columns else df["发布日期"]
+            out = pd.DataFrame({
+                "release_date": df["发布日期"].astype(str).str[:10],
+                "obs_month": obs_series.astype(str).str[:7],
+                "cpi_yoy": pd.to_numeric(df["现值"], errors="coerce"),
+            })
+            out = out.dropna(subset=["release_date", "cpi_yoy"])
+            out = out[out["release_date"].str.len() == 10]
+            out = out.sort_values("release_date").drop_duplicates(subset=["release_date"], keep="last")
+            if len(out) >= 12:
+                return out.reset_index(drop=True)[cols]
+    except Exception as e:
+        logger.debug(f"[GoldDxy] AKShare 美国 CPI 拉取跳过: {e}")
+
+    try:
+        from curl_cffi import requests as cf_requests
+
+        resp = cf_requests.get(
+            "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL",
+            impersonate="chrome120",
+            timeout=5,
+        )
+        if resp.status_code == 200 and resp.text:
+            fdf = pd.read_csv(io.StringIO(resp.text))
+            if len(fdf.columns) >= 2:
+                val_col = fdf.columns[1]
+                fdf[val_col] = pd.to_numeric(fdf[val_col], errors="coerce")
+                fdf = fdf.dropna(subset=[val_col]).sort_values("observation_date").reset_index(drop=True)
+                fdf["cpi_yoy"] = ((fdf[val_col] / fdf[val_col].shift(12)) - 1.0) * 100.0
+                fdf = fdf.dropna(subset=["cpi_yoy"])
+                if not fdf.empty:
+                    obs_dt = pd.to_datetime(fdf["observation_date"], errors="coerce")
+                    rel_dt = obs_dt + pd.DateOffset(months=1) + pd.Timedelta(days=11)
+                    out = pd.DataFrame({
+                        "release_date": rel_dt.dt.strftime("%Y-%m-%d"),
+                        "obs_month": fdf["observation_date"].astype(str).str[:7],
+                        "cpi_yoy": fdf["cpi_yoy"].round(2),
+                    })
+                    out = out.dropna(subset=["release_date", "cpi_yoy"])
+                    return out.sort_values("release_date").reset_index(drop=True)[cols]
+    except Exception as e:
+        logger.warning(f"[GoldDxy] 美国 CPI 兜底拉取失败: {e}")
+
+    return pd.DataFrame(columns=cols)
+
+
 def _corr_label(corr_val: Optional[float]) -> str:
     if corr_val is None:
         return "样本不足"
@@ -169,38 +222,49 @@ def _classify_regime(gold_ret: float, dxy_ret: float) -> Dict[str, str]:
     }
 
 
-def _classify_us10y_regime(gold_ret: float, change_bp: float) -> Dict[str, str]:
-    """US10Y 四象限联动定性"""
+def _classify_us10y_regime(
+    gold_ret: float,
+    change_bp: float,
+    real_rate_end: Optional[float] = None,
+    cpi_end: Optional[float] = None,
+) -> Dict[str, str]:
+    """US10Y & CPI 实际利率四象限联动定性"""
+    macro_note = ""
+    if real_rate_end is not None and cpi_end is not None:
+        macro_note = f"（CPI {cpi_end:.1f}% / 实际利率 {real_rate_end:+.2f}%）"
+    elif real_rate_end is not None:
+        macro_note = f"（实际利率 {real_rate_end:+.2f}%）"
+
     if change_bp <= 0 and gold_ret > 0:
         return {
             "code": "rate_tailwind",
             "badge": "降息顺风 · 利率下行助推",
             "badge_class": "regime-success",
-            "title": "美债利率回落 · 机会成本下降",
-            "desc": "10Y 美债收益率下行降低持有无息黄金的机会成本，黄金按传统利率锚顺风走强",
+            "title": "美债利率回落 · 实际利率走低" if real_rate_end is not None else "美债利率回落 · 机会成本下降",
+            "desc": f"10Y 美债回落压低持有黄金的机会成本{macro_note}，黄金按传统利率锚顺风走强",
         }
     if change_bp > 0 and gold_ret > 0:
         return {
             "code": "credit_decoupling",
-            "badge": "脱锚同涨 · 信用重定价",
+            "badge": "脱锚同涨 · 抗通胀/信用重定价",
             "badge_class": "regime-warning",
-            "title": "金债同涨 · 主权信用脱锚",
-            "desc": "美债收益率上行却压不住金价，市场正在定价主权债务压力、通胀黏性或央行去美元化",
+            "title": "金债同涨 · 通胀黏性与信用脱锚",
+            "desc": f"名义利率上行仍压不住金价{macro_note}，市场正在定价通胀黏性、主权债务或去美元化买盘",
         }
     if change_bp > 0 and gold_ret <= 0:
         return {
             "code": "rate_headwind",
-            "badge": "高息压制 · 贴现率抽水",
+            "badge": "高息压制 · 正实际利率抽水",
             "badge_class": "regime-danger",
-            "title": "美债利率走高 · 高息压制金价",
-            "desc": "无风险美债收益率上行抬升黄金持有机会成本，资金阶段性偏向高息固收资产",
+            "title": "实际利率走高 · 固收抽水压制" if (real_rate_end is not None and real_rate_end > 0) else "美债利率走高 · 高息压制金价",
+            "desc": f"美债收益率走高推升无风险持有门槛{macro_note}，资金阶段性偏向高息固收资产",
         }
     return {
         "code": "dual_pullback",
-        "badge": "双双回落 · 避险降温",
+        "badge": "双双回落 · 避险与通胀降温",
         "badge_class": "regime-info",
         "title": "利率与金价同落 · 避险降温",
-        "desc": "长端利率与金价同步回落，避险情绪与通胀预期阶段性降温",
+        "desc": f"长端利率与金价同步回落{macro_note}，避险情绪与再通胀交易阶段性降温",
     }
 
 
@@ -239,7 +303,7 @@ def _calc_period_metrics(df_slice: pd.DataFrame) -> Dict[str, Any]:
 
 
 def _calc_us10y_period_metrics(df_slice: pd.DataFrame) -> Dict[str, Any]:
-    """基于切片区间计算 10Y 美债收益率基准指标"""
+    """基于切片区间计算 10Y 美债收益率与 CPI 实际利率基准指标"""
     valid = df_slice.dropna(subset=["us10y"]).copy()
     if len(valid) < 5:
         return {
@@ -251,6 +315,12 @@ def _calc_us10y_period_metrics(df_slice: pd.DataFrame) -> Dict[str, Any]:
             "us10y_end": None,
             "us10y_change_bp": None,
             "us10y_ret": None,
+            "cpi_start": None,
+            "cpi_end": None,
+            "real_rate_start": None,
+            "real_rate_end": None,
+            "real_rate_change_bp": None,
+            "real_rate_corr": None,
             "correlation": None,
             "corr_label": "样本不足",
             "regime": {
@@ -280,6 +350,34 @@ def _calc_us10y_period_metrics(df_slice: pd.DataFrame) -> Dict[str, Any]:
         if pd.notna(raw_corr):
             corr_val = round(float(raw_corr), 2)
 
+    cpi_start: Optional[float] = None
+    cpi_end: Optional[float] = None
+    real_rate_start: Optional[float] = None
+    real_rate_end: Optional[float] = None
+    real_rate_change_bp: Optional[float] = None
+    real_rate_corr: Optional[float] = None
+
+    if "cpi_yoy" in valid.columns:
+        valid_cpi = valid.dropna(subset=["cpi_yoy"])
+        if not valid_cpi.empty:
+            cpi_start = round(float(valid_cpi["cpi_yoy"].iloc[0]), 2)
+            cpi_end = round(float(valid_cpi["cpi_yoy"].iloc[-1]), 2)
+
+    if "real_rate" in valid.columns:
+        valid_rr = valid.dropna(subset=["real_rate"])
+        if not valid_rr.empty:
+            rr0 = float(valid_rr["real_rate"].iloc[0])
+            rr1 = float(valid_rr["real_rate"].iloc[-1])
+            real_rate_start = round(rr0, 2)
+            real_rate_end = round(rr1, 2)
+            real_rate_change_bp = round((rr1 - rr0) * 100, 0)
+            rr_diff = valid_rr["real_rate"].diff()
+            rr_pair = pd.DataFrame({"g": valid_rr["gold"].pct_change(), "rr": rr_diff}).dropna()
+            if len(rr_pair) >= 5 and rr_pair["g"].std() > 0 and rr_pair["rr"].std() > 0:
+                raw_rr_corr = rr_pair["g"].corr(rr_pair["rr"])
+                if pd.notna(raw_rr_corr):
+                    real_rate_corr = round(float(raw_rr_corr), 2)
+
     return {
         "points": int(len(valid)),
         "start_date": str(valid["date"].iloc[0]),
@@ -289,25 +387,33 @@ def _calc_us10y_period_metrics(df_slice: pd.DataFrame) -> Dict[str, Any]:
         "us10y_end": round(y1, 2),
         "us10y_change_bp": change_bp,
         "us10y_ret": us10y_ret,
+        "cpi_start": cpi_start,
+        "cpi_end": cpi_end,
+        "real_rate_start": real_rate_start,
+        "real_rate_end": real_rate_end,
+        "real_rate_change_bp": real_rate_change_bp,
+        "real_rate_corr": real_rate_corr,
         "correlation": corr_val,
         "corr_label": _corr_label(corr_val),
-        "regime": _classify_us10y_regime(gold_ret, change_bp),
+        "regime": _classify_us10y_regime(gold_ret, change_bp, real_rate_end=real_rate_end, cpi_end=cpi_end),
     }
 
 
 class GoldDxyCorrelation:
-    """美元指数 / 10Y 美债收益率与黄金双基准联动分析"""
+    """美元指数 / 10Y 美债收益率 & CPI 实际利率与黄金联动分析"""
 
     @staticmethod
-    @cached("metals:gold_dxy_v3", ttl=1800, stale_ttl=86400, sync_on_cold=True)
+    @cached("metals:gold_dxy_v4", ttl=1800, stale_ttl=86400 * 7, sync_on_cold=True)
     def get_gold_dxy_relation() -> Dict[str, Any]:
-        with ThreadPoolExecutor(max_workers=3) as executor:
+        with ThreadPoolExecutor(max_workers=4) as executor:
             fut_gold = executor.submit(_fetch_gold_df)
             fut_dxy = executor.submit(_fetch_dxy_df)
             fut_us10y = executor.submit(_fetch_us10y_df)
+            fut_cpi = executor.submit(_fetch_us_cpi_df)
             df_gold = fut_gold.result()
             df_dxy = fut_dxy.result()
             df_us10y = fut_us10y.result()
+            df_cpi = fut_cpi.result()
 
         if df_gold.empty or df_dxy.empty:
             return {
@@ -335,10 +441,75 @@ class GoldDxyCorrelation:
             us10y_latest_val = None
             us10y_latest_date = None
 
+        # 对齐美国月度 CPI 同比（按公布日期 merge_asof backward，杜绝前视偏差）
+        cpi_latest_val: Optional[float] = None
+        cpi_prev_val: Optional[float] = None
+        cpi_change: Optional[float] = None
+        cpi_latest_month: Optional[str] = None
+        cpi_latest_date: Optional[str] = None
+        cpi_events: List[Dict[str, Any]] = []
+
+        if df_cpi is not None and not df_cpi.empty:
+            cpi_align = df_cpi.rename(columns={"release_date": "date"}).sort_values("date")
+            merged = pd.merge_asof(
+                merged.sort_values("date"),
+                cpi_align[["date", "cpi_yoy"]],
+                on="date",
+                direction="backward",
+            )
+            merged["cpi_yoy"] = merged["cpi_yoy"].ffill()
+
+            cpi_latest_val = round(float(df_cpi["cpi_yoy"].iloc[-1]), 2)
+            cpi_latest_month = str(df_cpi["obs_month"].iloc[-1])
+            cpi_latest_date = str(df_cpi["release_date"].iloc[-1])
+            if len(df_cpi) >= 2:
+                cpi_prev_val = round(float(df_cpi["cpi_yoy"].iloc[-2]), 2)
+                cpi_change = round(cpi_latest_val - cpi_prev_val, 2)
+
+            # 提取落在图表区间内的 CPI 公布日节点并映射至最近交易日
+            trade_dates = merged["date"].tolist()
+            min_trade_date = trade_dates[0]
+            max_trade_dt = pd.to_datetime(trade_dates[-1])
+            sub_events = df_cpi[df_cpi["release_date"] >= min_trade_date]
+            seen_trade_dates = set()
+            for _, erow in sub_events.iterrows():
+                rel_date = str(erow["release_date"])
+                idx = merged["date"].searchsorted(rel_date)
+                if idx < len(trade_dates):
+                    mapped_date = trade_dates[idx]
+                elif (pd.to_datetime(rel_date) - max_trade_dt).days <= 4:
+                    mapped_date = trade_dates[-1]
+                else:
+                    continue
+                if mapped_date in seen_trade_dates:
+                    continue
+                seen_trade_dates.add(mapped_date)
+                cpi_events.append({
+                    "trade_date": mapped_date,
+                    "release_date": rel_date,
+                    "obs_month": str(erow["obs_month"]),
+                    "cpi_yoy": round(float(erow["cpi_yoy"]), 2),
+                })
+        else:
+            merged["cpi_yoy"] = None
+
+        # 计算日频 CPI 口径实际利率 (US10Y - CPI)
+        merged["real_rate"] = merged.apply(
+            lambda r: round(float(r["us10y"]) - float(r["cpi_yoy"]), 2)
+            if pd.notna(r["us10y"]) and pd.notna(r["cpi_yoy"])
+            else None,
+            axis=1,
+        )
+
         latest_row = merged.iloc[-1]
         gold_close = round(float(latest_row["gold"]), 2)
         dxy_close = round(float(latest_row["dxy"]), 2)
         gold_dxy_ratio = round(gold_close / dxy_close, 2)
+        real_rate_latest = (
+            round(us10y_latest_val - cpi_latest_val, 2)
+            if (us10y_latest_val is not None and cpi_latest_val is not None)
+            else None
+        )
 
         if dxy_close >= 103.0:
             dxy_level = "高位压制"
@@ -357,6 +528,17 @@ class GoldDxyCorrelation:
             us10y_level = "宽松舒适"
         else:
             us10y_level = "中性水位"
+
+        if real_rate_latest is None:
+            real_rate_level = "数据暂缺"
+        elif real_rate_latest >= 1.5:
+            real_rate_level = "高正利率压制"
+        elif real_rate_latest >= 0.5:
+            real_rate_level = "温和正利率"
+        elif real_rate_latest >= -0.5:
+            real_rate_level = "零轴附近"
+        else:
+            real_rate_level = "负利率顺风"
 
         period_lengths = {
             "20d": 21,
@@ -377,6 +559,8 @@ class GoldDxyCorrelation:
                 round(float(row["gold"]), 2),
                 round(float(row["dxy"]), 2),
                 round(float(row["us10y"]), 2) if pd.notna(row["us10y"]) else None,
+                round(float(row["cpi_yoy"]), 2) if pd.notna(row["cpi_yoy"]) else None,
+                round(float(row["real_rate"]), 2) if pd.notna(row["real_rate"]) else None,
             ]
             for _, row in merged.iterrows()
         ]
@@ -392,8 +576,16 @@ class GoldDxyCorrelation:
                 "us10y_close": us10y_latest_val,
                 "us10y_date": us10y_latest_date,
                 "us10y_level": us10y_level,
+                "cpi_yoy": cpi_latest_val,
+                "cpi_prev": cpi_prev_val,
+                "cpi_change": cpi_change,
+                "cpi_month": cpi_latest_month,
+                "cpi_date": cpi_latest_date,
+                "real_rate": real_rate_latest,
+                "real_rate_level": real_rate_level,
             },
             "periods": periods,
             "periods_us10y": periods_us10y,
+            "cpi_events": cpi_events,
             "history": history,
         }

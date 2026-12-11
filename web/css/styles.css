@@ -5204,6 +5204,20 @@ body.modal-open {
     margin-left: 2px;
 }
 
+.macro-asset-chip.is-toggle {
+    cursor: pointer;
+    user-select: none;
+}
+
+.macro-asset-chip.is-toggle:hover {
+    border-color: var(--primary);
+}
+
+.macro-asset-chip.is-toggle.is-off {
+    opacity: 0.45;
+    text-decoration: line-through;
+}
+
 .macro-chart-subtitle {
     font-size: 11px;
     color: var(--text-secondary);
