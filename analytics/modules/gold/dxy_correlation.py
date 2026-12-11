@@ -450,13 +450,18 @@ class GoldDxyCorrelation:
         cpi_events: List[Dict[str, Any]] = []
 
         if df_cpi is not None and not df_cpi.empty:
-            cpi_align = df_cpi.rename(columns={"release_date": "date"}).sort_values("date")
+            cpi_align = df_cpi[["release_date", "cpi_yoy"]].copy()
+            cpi_align["dt"] = pd.to_datetime(cpi_align["release_date"], errors="coerce")
+            cpi_align = cpi_align.dropna(subset=["dt"]).sort_values("dt")
+
+            merged = merged.sort_values("date").reset_index(drop=True)
+            merged["dt"] = pd.to_datetime(merged["date"], errors="coerce")
             merged = pd.merge_asof(
-                merged.sort_values("date"),
-                cpi_align[["date", "cpi_yoy"]],
-                on="date",
+                merged.sort_values("dt"),
+                cpi_align[["dt", "cpi_yoy"]],
+                on="dt",
                 direction="backward",
-            )
+            ).drop(columns=["dt"])
             merged["cpi_yoy"] = merged["cpi_yoy"].ffill()
 
             cpi_latest_val = round(float(df_cpi["cpi_yoy"].iloc[-1]), 2)
