@@ -139,6 +139,11 @@ def _fetch_us_cpi_df() -> pd.DataFrame:
             })
             out = out.dropna(subset=["release_date", "cpi_yoy"])
             out = out[out["release_date"].str.len() == 10]
+            # 过滤跨年度历史修订脏数据（如 2009-01 误标发布日 2025-05-27 导致 0.0% 尖刺）
+            obs_dt = pd.to_datetime(out["obs_month"] + "-01", errors="coerce")
+            rel_dt = pd.to_datetime(out["release_date"], errors="coerce")
+            lag_days = (rel_dt - obs_dt).dt.days
+            out = out[(lag_days >= 15) & (lag_days <= 120)]
             out = out.sort_values("release_date").drop_duplicates(subset=["release_date"], keep="last")
             if len(out) >= 12:
                 return out.reset_index(drop=True)[cols]
@@ -403,7 +408,7 @@ class GoldDxyCorrelation:
     """美元指数 / 10Y 美债收益率 & CPI 实际利率与黄金联动分析"""
 
     @staticmethod
-    @cached("metals:gold_dxy_v4", ttl=3600, stale_ttl=86400 * 7, sync_on_cold=True)
+    @cached("metals:gold_dxy_v5", ttl=3600, stale_ttl=86400 * 7, sync_on_cold=True)
     def get_gold_dxy_relation() -> Dict[str, Any]:
         with ThreadPoolExecutor(max_workers=4) as executor:
             fut_gold = executor.submit(_fetch_gold_df)
