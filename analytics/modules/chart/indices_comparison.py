@@ -5,6 +5,9 @@
 
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timedelta
+import re
+import threading
+import time
 import pytz
 import numpy as np
 import pandas as pd
@@ -14,6 +17,10 @@ import requests
 from ...core.cache import cached
 from ...core.utils import safe_float, akshare_call_with_retry
 from ...core.logger import logger
+
+_EM_KLINE_LOCK = threading.Lock()
+_EM_KLINE_COOLDOWN_UNTIL = 0.0
+_EM_KLINE_COOLDOWN_SECONDS = 1800
 
 # 17 大核心指数与资产元数据配置
 INDEX_CONFIGS = [
@@ -216,8 +223,14 @@ def _calc_return_pct(current_val: float, base_val: float) -> Optional[float]:
 
 def fetch_eastmoney_index_kline(secid: str = "100.VNINDEX") -> Optional[pd.DataFrame]:
     """
-    抓取东方财富全球大盘指数历史日线收盘价数据 (支持 VNINDEX 等)
+    抓取东方财富全球大盘指数历史日线收盘价数据 (支持 VNINDEX 等)，含 30 分钟模块级冷却保护
     """
+    global _EM_KLINE_COOLDOWN_UNTIL
+    with _EM_KLINE_LOCK:
+        if time.time() < _EM_KLINE_COOLDOWN_UNTIL:
+            logger.debug(f"[IndicesComparison] 东方财富 K 线冷却中，跳过 {secid}")
+            return None
+
     subdomains = ["push2his", "17.push2his", "82.push2his"]
     for sub in subdomains:
         url = f"https://{sub}.eastmoney.com/api/qt/stock/kline/get"
@@ -248,11 +261,54 @@ def fetch_eastmoney_index_kline(secid: str = "100.VNINDEX") -> Optional[pd.DataF
                         if len(parts) >= 3:
                             rows.append({"date": parts[0], "close": float(parts[2])})
                     if rows:
+                        with _EM_KLINE_LOCK:
+                            _EM_KLINE_COOLDOWN_UNTIL = 0.0
                         return pd.DataFrame(rows)
         except Exception as e:
-            logger.warning(f"[IndicesComparison] 东方财富接口 {sub} 获取 {secid} 失败: {e}")
+            logger.debug(f"[IndicesComparison] 东方财富接口 {sub} 获取 {secid} 失败: {e}")
             continue
+
+    with _EM_KLINE_LOCK:
+        _EM_KLINE_COOLDOWN_UNTIL = time.time() + _EM_KLINE_COOLDOWN_SECONDS
+    logger.warning(f"[IndicesComparison] 东方财富 K 线接口全部失败 ({secid})，进入 30 分钟冷却")
     return None
+
+
+def _parse_sina_dxy_payload(text: str) -> Optional[pd.DataFrame]:
+    """解析新浪外汇 DINIW 日线 JSONP 返回文本为 [date, close] DataFrame"""
+    m = re.search(r'"([^"]+)"', text or "")
+    if not m:
+        return None
+    rows = []
+    for entry in m.group(1).split("|"):
+        parts = entry.strip().split(",")
+        if len(parts) < 5:
+            continue
+        date_str = parts[0].strip()[:10]
+        if len(date_str) != 10:
+            continue
+        close_val = safe_float(parts[4], default=None)
+        if close_val is not None and close_val > 0:
+            rows.append({"date": date_str, "close": float(close_val)})
+    if not rows:
+        return None
+    df = pd.DataFrame(rows).drop_duplicates(subset=["date"], keep="last")
+    return df.sort_values("date").reset_index(drop=True)
+
+
+def fetch_sina_dxy_kline() -> Optional[pd.DataFrame]:
+    """从新浪外汇接口抓取美元指数 (DINIW) 历史日线"""
+    url = "https://vip.stock.finance.sina.com.cn/forex/api/jsonp.php/var%20_x=/NewForexService.getDayKLine?symbol=DINIW"
+    try:
+        from curl_cffi import requests as curl_requests
+
+        resp = curl_requests.get(url, impersonate="chrome120", timeout=8)
+        if resp.status_code != 200 or not resp.content:
+            return None
+        return _parse_sina_dxy_payload(resp.content.decode("utf-8", errors="ignore"))
+    except Exception as e:
+        logger.debug(f"[IndicesComparison] 新浪美元指数 DINIW 拉取失败: {e}")
+        return None
 
 
 def fetch_single_index(cfg: Dict[str, Any], cutoff_date: str) -> Optional[Dict[str, Any]]:

@@ -508,8 +508,8 @@ def cached(key_prefix: str, ttl: int = 60, stale_ttl: Optional[int] = None, sync
                         lock_key = f"refresh:{cache_key}"
                         lock = None
                         try:
-                            # 尝试获取分布式锁 (非阻塞)
-                            lock = cache.lock(lock_key, timeout=60, blocking_timeout=0)
+                            # 尝试获取分布式锁 (非阻塞，180s 租约覆盖长耗时爬虫任务)
+                            lock = cache.lock(lock_key, timeout=180, blocking_timeout=0)
                             if lock.acquire(blocking=False):
                                 try:
                                     # Double check (虽然是非阻塞，但在获取锁的过程中可能已有别人更新)
@@ -565,7 +565,10 @@ def cached(key_prefix: str, ttl: int = 60, stale_ttl: Optional[int] = None, sync
                                     try:
                                         lock.release()
                                     except Exception as lock_err:
-                                        logger.warning(f"Lock release failed [{cache_key}]: {lock_err}")
+                                        if "no longer owned" in str(lock_err):
+                                            logger.debug(f"Lock already expired before release [{cache_key}]: {lock_err}")
+                                        else:
+                                            logger.warning(f"Lock release failed [{cache_key}]: {lock_err}")
                             else:
                                 # 未获取到锁，说明其他节点正在计算
                                 pass

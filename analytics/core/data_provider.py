@@ -19,7 +19,7 @@ class _SourceCircuitBreaker:
     """
 
     FAILURE_THRESHOLD = 3       # 连续失败次数阈值
-    COOLDOWN_SECONDS = 300      # 冷却时间 (5分钟)
+    COOLDOWN_SECONDS = 1800     # 冷却时间 (30分钟)
 
     # 同一 IP 下共享限流的数据源联动组
     # 当组内任一源进入冷却，同组其他源也自动跳过
@@ -651,7 +651,7 @@ class SharedDataProvider:
                 raise ValueError("新浪全球指数接口未解析到有效数据")
 
             df = pd.DataFrame(rows)
-            logger.info(f"✅ 新浪全球指数降级回退成功, 获取 {len(df)} 个指数")
+            logger.debug(f"[Sina] 获取全球指数成功, 获取 {len(df)} 个指数")
             return df
         except Exception as e:
             logger.error(f"❌ 新浪全球指数回退失败: {e}")
@@ -659,14 +659,23 @@ class SharedDataProvider:
 
     def get_global_indices_spot(self) -> pd.DataFrame:
         """
-        获取全球指数实时数据 (支持东方财富与新浪回退，支持熔断器模式)
+        获取全球指数实时数据 (优先新浪行情源，异常时回退东方财富并支持熔断冷却)
         """
         cache_key = "global_indices_spot"
         cached_df = self._get_cached(cache_key)
         if cached_df is not None:
             return cached_df
 
-        # --- 1. 尝试东方财富接口 (可被熔断跳过) ---
+        # --- 1. 优先新浪全球指数接口 ---
+        try:
+            df = self._fallback_global_indices_sina()
+            if df is not None and not df.empty:
+                self._set_cached(cache_key, df)
+                return df
+        except Exception as e:
+            logger.warning(f"⚠️ 新浪全球指数接口异常: {e}, 尝试东方财富回退源")
+
+        # --- 2. 回退东方财富接口 (支持熔断冷却跳过) ---
         if not self._breaker.should_skip("eastmoney_global"):
             try:
                 df = self._fetch_with_retry(ak.index_global_spot_em, max_retries=2)
@@ -676,15 +685,9 @@ class SharedDataProvider:
                     return df
             except Exception as e:
                 self._breaker.record_failure("eastmoney_global")
-                logger.warning(f"⚠️ ak.index_global_spot_em 调用失败: {e}, 使用新浪全球指数回退源")
+                logger.warning(f"⚠️ ak.index_global_spot_em 回退失败: {e}")
         else:
-            logger.info("跳过东方财富全球指数接口 (熔断冷却中)，使用新浪接口")
-
-        # --- 2. 新浪全球指数降级回退 ---
-        df = self._fallback_global_indices_sina()
-        if df is not None and not df.empty:
-            self._set_cached(cache_key, df)
-            return df
+            logger.debug("跳过东方财富全球指数回退 (熔断冷却中)")
 
         raise ValueError("获取全球实时指数数据为空")
 
