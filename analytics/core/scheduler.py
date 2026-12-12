@@ -338,13 +338,6 @@ def setup_default_jobs():
 
 
 
-    # scheduler.add_market_job(
-    #     job_id="warmup:asia:sectors",
-    #     func=CNMarketLeaders.get_all_sectors,
-    #     market="market_asia",
-    #     use_warmup_cache=True,
-    # )
-
     scheduler.add_market_job(
         job_id="warmup:asia:indices",
         func=CNIndices.get_indices,
@@ -373,17 +366,7 @@ def setup_default_jobs():
     # 欧美市场 (Western Market)
     # =========================================================================
 
-    # 1. CNN 恐慌指数代理：开盘期 5 分钟刷新，休市保留最近有效值
-    scheduler.add_market_job(
-        job_id="warmup:western:fear_cnn",
-        func=USFearGreedIndex.get_cnn_fear_greed,
-        market="market_western",
-        use_warmup_cache=True,
-        trading_interval_minutes=5,
-        non_trading_max_age_seconds=settings.CACHE_TTL["fear_greed_stale"],
-    )
-    
-    # 2. 自定义恐慌指数
+    # 1. 自定义恐慌指数 (开盘期 5 分钟刷新，休市保留最近有效值)
     scheduler.add_market_job(
         job_id="warmup:western:fear_custom",
         func=USFearGreedIndex.calculate_custom_index,
@@ -470,17 +453,7 @@ def setup_default_jobs():
         trading_interval_minutes=5,
     )
 
-    # 4. 白银恐慌贪婪
-    from ..modules.gold.fear_greed import SilverFearGreedIndex
-    scheduler.add_market_job(
-        job_id="warmup:metals:silver_fear",
-        func=SilverFearGreedIndex.calculate,
-        market="metals",
-        use_warmup_cache=True,
-        trading_interval_minutes=5,
-    )
-
-    # 5. 央行储备与 SPDR ETF 持仓 (每 12 小时低频保鲜)
+    # 4. 央行储备与 SPDR ETF 持仓 (每 12 小时低频保鲜)
     from ..modules.gold.reserves import GoldFundFlows
     scheduler.add_simple_job(
         job_id="warmup:metals:china_reserves",
@@ -521,32 +494,10 @@ def setup_default_jobs():
         period="daily",
     )
     
-    # 港股超买超卖 (日线级，60分钟低频保鲜)
-    scheduler.add_market_job(
-        job_id="warmup:signals:hk",
-        func=OverboughtOversoldSignal.get_hk_signal,
-        market="market_hk",
-        use_warmup_cache=True,
-        trading_interval_minutes=60,
-        non_trading_max_age_seconds=settings.CACHE_TTL.get("signals_daily", 14400),
-        period="daily",
-    )
-    
     # 黄金超买超卖 (日线级，60分钟低频保鲜)
     scheduler.add_market_job(
         job_id="warmup:signals:gold",
         func=OverboughtOversoldSignal.get_gold_signal,
-        market="metals",
-        use_warmup_cache=True,
-        trading_interval_minutes=60,
-        non_trading_max_age_seconds=settings.CACHE_TTL.get("signals_daily", 14400),
-        period="daily",
-    )
-    
-    # 白银超买超卖 (日线级，60分钟低频保鲜)
-    scheduler.add_market_job(
-        job_id="warmup:signals:silver",
-        func=OverboughtOversoldSignal.get_silver_signal,
         market="metals",
         use_warmup_cache=True,
         trading_interval_minutes=60,
@@ -692,12 +643,9 @@ def initial_warmup():
         
         # CN
         warmup_cache(CNFearGreedIndex.calculate, symbol="sh000001", days=14)
-        # warmup_cache(CNMarketLeaders.get_all_sectors)
         warmup_cache(CNIndices.get_indices)
 
-
         # US
-        warmup_cache(USFearGreedIndex.get_cnn_fear_greed)
         warmup_cache(USFearGreedIndex.calculate_custom_index)
         warmup_cache(USMarketHeat.get_sector_performance)
         warmup_cache(USMarketLeaders.get_leaders)
@@ -706,8 +654,6 @@ def initial_warmup():
         warmup_cache(GoldSilverAnalysis.get_gold_silver_ratio)
         warmup_cache(MetalSpotPrice.get_spot_prices)
         warmup_cache(GoldFearGreedIndex.calculate)
-        from ..modules.gold.fear_greed import SilverFearGreedIndex
-        warmup_cache(SilverFearGreedIndex.calculate)
 
 
         # AI
@@ -736,13 +682,9 @@ def initial_warmup():
         from ..modules.signals.overbought_oversold import OverboughtOversoldSignal
         warmup_cache(OverboughtOversoldSignal.get_cn_signal, period="daily")
         time.sleep(5)  # 每个信号间隔 5s
-        warmup_cache(OverboughtOversoldSignal.get_hk_signal, period="daily")
-        time.sleep(5)
         warmup_cache(OverboughtOversoldSignal.get_us_signal, period="daily")
         time.sleep(5)
         warmup_cache(OverboughtOversoldSignal.get_gold_signal, period="daily")
-        time.sleep(5)
-        warmup_cache(OverboughtOversoldSignal.get_silver_signal, period="daily")
         
         logger.info("✅ 超买超卖信号预热完成")
         

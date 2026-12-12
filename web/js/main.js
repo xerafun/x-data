@@ -39,8 +39,6 @@ class App {
     }
 
     async init() {
-        console.log('🚀 X-Data 启动中...');
-
         // 设置事件监听器
         this.setupEventListeners();
 
@@ -58,8 +56,6 @@ class App {
 
         // 加载初始数据
         await this.loadInitialData();
-
-        console.log('✅ X-Data 启动完成');
     }
 
     setupEventListeners() {
@@ -373,12 +369,10 @@ class App {
         if (!targetTab) return false;
 
         if (!navigator.onLine) {
-            console.log('离线状态，跳过数据刷新');
             return false;
         }
 
         if (this.loadingTabs.has(targetTab)) {
-            console.log(`Tab [${targetTab}] 正在加载中，跳过重复请求`);
             return false;
         }
 
@@ -430,7 +424,6 @@ class App {
                 }
                 if (!this._retriedStale) {
                     this._retriedStale = true;
-                    console.log('🔄 检测到陈旧数据，5秒后自动刷新...');
                     setTimeout(() => {
                         if (!this.loadingTabs.has(targetTab) && this.currentCycleStale) {
                             api.clearLocalCache();

@@ -148,7 +148,6 @@ class HoldingsController {
     }
 
     async loadData() {
-        console.log('📊 加载 13F 顶级舵手收益排行与持仓数据...');
         const container = document.getElementById('holdings-container');
         if (!container) return false;
 

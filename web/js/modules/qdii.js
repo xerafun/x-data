@@ -24,7 +24,6 @@ class QDIIController {
     }
 
     async loadData() {
-        console.log('📊 加载 QDII 基金数据...');
         const container = document.getElementById('qdii-table-container');
         if (container) {
             container.innerHTML = '<div class="loading"><i data-lucide="loader-2" class="spin"></i> 数据加载中...</div>';

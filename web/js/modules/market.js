@@ -6,8 +6,6 @@ class AsiaMarketController {
     }
 
     async loadData() {
-        console.log('📊 加载亚洲市场数据...');
-
         const promises = [
             this.loadCNFearGreed(),
             this.loadCNOverboughtOversold(),
@@ -353,7 +351,6 @@ class WesternMarketController {
     }
 
     async loadData() {
-        console.log('📊 加载欧美市场数据...');
         const promises = [
             this.loadUSFearGreed(),
             this.loadUSOverboughtOversold(),
@@ -465,7 +462,6 @@ class WesternMarketController {
         try {
             const data = await api.getUSMarketLeaders();
             if (data._warming_up) {
-                console.info('欧美主要指数数据预热中...');
                 utils.renderWarmingUp('western-indices');
                 this._leadersRetryCount = (this._leadersRetryCount || 0) + 1;
                 if (this._leadersRetryCount <= 12 && !this._leadersRetryTimer) {
@@ -752,11 +748,6 @@ class WesternMarketController {
 
     renderUSLeaders(data) {
         const container = document.getElementById('western-indices');
-        const container2 = document.getElementById('western-sp500');
-        if (container2) {
-            container2.style.display = 'none';
-        }
-
         if (!container) return;
 
         const indices = data.indices || [];
@@ -810,7 +801,6 @@ class MarketController {
     }
 
     async loadData() {
-        console.log('📊 加载全球市场数据 (流动性 + 亚洲市场 + 欧美市场)...');
         await Promise.allSettled([
             this.loadLiquidity(),
             this.asiaController.loadData(),

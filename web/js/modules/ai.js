@@ -3,7 +3,6 @@ class AIMarketController {
     }
 
     async loadData() {
-        console.log('🤖 加载 AI 产业周期终端数据...');
         try {
             const data = await api.getAIOverview();
             this.renderOverview(data);
@@ -18,7 +17,6 @@ class AIMarketController {
         if (!container) return;
 
         if (data._warming_up) {
-            console.info('AI 产业周期数据预热中...');
             utils.renderWarmingUp('ai-container');
             this._retryCount = (this._retryCount || 0) + 1;
             if (this._retryCount <= 12 && !this._retryTimer) {
