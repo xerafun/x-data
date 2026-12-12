@@ -480,6 +480,19 @@ def setup_default_jobs():
         trading_interval_minutes=5,
     )
 
+    # 5. 央行储备与 SPDR ETF 持仓 (每 12 小时低频保鲜)
+    from ..modules.gold.reserves import GoldFundFlows
+    scheduler.add_simple_job(
+        job_id="warmup:metals:china_reserves",
+        func=lambda: warmup_cache(GoldFundFlows.get_china_gold_reserves),
+        interval_minutes=720,
+    )
+    scheduler.add_simple_job(
+        job_id="warmup:metals:spdr_etf",
+        func=lambda: warmup_cache(GoldFundFlows.get_spdr_etf_holdings),
+        interval_minutes=720,
+    )
+
     # =========================================================================
     # 超买超卖信号 (Overbought/Oversold Signals)
     # 日线级别指标：降低盘中轮询频率为 60 分钟，依赖开盘前预热与收盘快照

@@ -6,9 +6,54 @@ API 请求伪装补丁
 import os
 import random
 import socket
+import threading
+import time
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 import requests
 from .logger import logger
+
+PROXY_FAILURE_THRESHOLD = 3
+PROXY_COOLDOWN_SECONDS = 1800
+_PROXY_LOCK = threading.Lock()
+_PROXY_HOST_FAILURES: dict = {}
+_PROXY_HOST_COOLDOWN_UNTIL: dict = {}
+
+
+def _is_proxy_host_in_cooldown(hostname: str) -> bool:
+    """判断目标域名是否处于 Worker 代理冷却期"""
+    if not hostname:
+        return False
+    with _PROXY_LOCK:
+        until = _PROXY_HOST_COOLDOWN_UNTIL.get(hostname, 0.0)
+        if until <= 0:
+            return False
+        if time.time() < until:
+            return True
+        _PROXY_HOST_COOLDOWN_UNTIL.pop(hostname, None)
+        _PROXY_HOST_FAILURES.pop(hostname, None)
+        return False
+
+
+def _record_proxy_failure(hostname: str) -> bool:
+    """记录一次 Worker 代理失败，达到阈值时进入冷却并返回 True"""
+    if not hostname:
+        return False
+    with _PROXY_LOCK:
+        count = _PROXY_HOST_FAILURES.get(hostname, 0) + 1
+        _PROXY_HOST_FAILURES[hostname] = count
+        if count >= PROXY_FAILURE_THRESHOLD:
+            _PROXY_HOST_COOLDOWN_UNTIL[hostname] = time.time() + PROXY_COOLDOWN_SECONDS
+            return True
+        return False
+
+
+def _record_proxy_success(hostname: str) -> None:
+    """代理请求成功后清零对应域名的失败计数"""
+    if not hostname:
+        return
+    with _PROXY_LOCK:
+        _PROXY_HOST_FAILURES.pop(hostname, None)
+        _PROXY_HOST_COOLDOWN_UNTIL.pop(hostname, None)
 
 # 受信国内金融数据源域名（海外节点容易被拦截、丢包或封锁的目标源）
 DOMESTIC_PROXIED_DOMAINS = (
@@ -102,12 +147,16 @@ def _patched_request(self, method, url, *args, **kwargs):
     proxy_secret = os.getenv("CF_WORKER_SECRET_KEY")
 
     should_proxy = False
+    hostname = ""
     full_target_url = url
     if proxy_url and proxy_secret and not str(url).startswith(proxy_url):
         try:
             parsed_url = urlparse(str(url))
             hostname = (parsed_url.hostname or "").lower()
-            if any(hostname == d or hostname.endswith("." + d) for d in DOMESTIC_PROXIED_DOMAINS):
+            if (
+                any(hostname == d or hostname.endswith("." + d) for d in DOMESTIC_PROXIED_DOMAINS)
+                and not _is_proxy_host_in_cooldown(hostname)
+            ):
                 should_proxy = True
                 params = kwargs.pop("params", None)
                 if params:
@@ -134,11 +183,22 @@ def _patched_request(self, method, url, *args, **kwargs):
         try:
             resp = _original_request(self, method, proxy_url, *args, **kwargs)
             if resp.status_code in (200, 304):
+                _record_proxy_success(hostname)
                 return resp
-            logger.warning(f"⚠️ [Proxy] Worker 代理返回状态码 {resp.status_code}，降级走直连: {full_target_url}")
+            if _record_proxy_failure(hostname):
+                logger.warning(
+                    f"⚠️ [Proxy] Worker 代理对 {hostname} 连续失败 {PROXY_FAILURE_THRESHOLD} 次，未来 30 分钟跳过代理直连"
+                )
+            else:
+                logger.warning(f"⚠️ [Proxy] Worker 代理返回状态码 {resp.status_code}，降级走直连: {full_target_url}")
         except Exception as proxy_err:
-            logger.warning(f"⚠️ [Proxy] Worker 代理中继异常: {proxy_err}，降级走直连: {full_target_url}")
-        
+            if _record_proxy_failure(hostname):
+                logger.warning(
+                    f"⚠️ [Proxy] Worker 代理对 {hostname} 连续失败 {PROXY_FAILURE_THRESHOLD} 次，未来 30 分钟跳过代理直连"
+                )
+            else:
+                logger.warning(f"⚠️ [Proxy] Worker 代理中继异常: {proxy_err}，降级走直连: {full_target_url}")
+
         # 降级：若代理未返回 200 或网络异常，移除代理请求头，回退直连
         headers.pop("X-Target-URL", None)
         headers.pop("X-Proxy-Secret", None)

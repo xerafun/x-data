@@ -19,7 +19,7 @@ import requests
 from ...core.cache import cached
 from ...core.logger import logger
 from ...core.utils import akshare_call_with_retry
-from ..chart.indices_comparison import fetch_eastmoney_index_kline
+from ..chart.indices_comparison import fetch_eastmoney_index_kline, fetch_sina_dxy_kline
 
 
 def _clean_series(df: Optional[pd.DataFrame], value_col: str) -> pd.DataFrame:
@@ -97,11 +97,15 @@ def _fetch_gold_df() -> pd.DataFrame:
 
 
 def _fetch_dxy_df() -> pd.DataFrame:
-    """优先 Yahoo DX-Y.NYB，失败兜底东方财富 100.UDI"""
+    """优先 Yahoo DX-Y.NYB，失败依次兜底新浪外汇 DINIW 与东方财富 100.UDI"""
     df_yf = _fetch_yahoo_chart_df("DX-Y.NYB", "dxy", timeout=4)
     if not df_yf.empty and len(df_yf) >= 200:
         return df_yf
-    return _clean_series(fetch_eastmoney_index_kline("100.UDI"), "dxy")
+    df_sina = _clean_series(fetch_sina_dxy_kline(), "dxy")
+    if not df_sina.empty and len(df_sina) >= 200:
+        return df_sina
+    df_em = _clean_series(fetch_eastmoney_index_kline("100.UDI"), "dxy")
+    return df_em if not df_em.empty else df_sina
 
 
 def _fetch_us10y_df() -> pd.DataFrame:

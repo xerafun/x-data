@@ -10,17 +10,17 @@ Desc: 全球宏观流动性与资金风向 (Global Liquidity & Macro Flow)
 4. 跨资产宏观流向状态机 (Dash for Cash / Flight to Quality / Risk-On / Cash Drain)
 """
 
-import io
-import asyncio
-import pandas as pd
-from typing import Dict, Any, Optional
 from datetime import datetime
+import io
+from typing import Any, Dict, List, Optional
+
+import pandas as pd
 
 from ...core.cache import cached
 from ...core.config import settings
 from ...core.logger import logger
-from ...core.snapshot import save_snapshot_async, _load_local_file
-from ...core.utils import safe_float
+from ...core.snapshot import save_snapshot, _load_local_file
+from ...core.utils import akshare_call_with_retry, safe_float
 
 
 SNAPSHOT_KEY = "market_global:liquidity"
@@ -111,57 +111,131 @@ class GlobalLiquidity:
         }
 
     @staticmethod
+    def _clean_macro_df(df: Optional[pd.DataFrame]) -> pd.DataFrame:
+        """统一清洗宏观日线序列为升序 [date, close] DataFrame"""
+        if df is None or df.empty:
+            return pd.DataFrame(columns=["date", "close"])
+        work = df.copy()
+        if "date" not in work.columns and "trade_date" in work.columns:
+            work = work.rename(columns={"trade_date": "date"})
+        val_col = "close" if "close" in work.columns else ("value" if "value" in work.columns else None)
+        if "date" not in work.columns or not val_col:
+            return pd.DataFrame(columns=["date", "close"])
+        out = pd.DataFrame({
+            "date": work["date"].astype(str).str[:10],
+            "close": pd.to_numeric(work[val_col], errors="coerce"),
+        })
+        out = out.dropna(subset=["date", "close"])
+        out = out[(out["date"].str.len() == 10) & (out["close"] > 0)]
+        return out.drop_duplicates(subset=["date"], keep="last").sort_values("date").reset_index(drop=True)
+
+    @staticmethod
     def _fetch_macro_assets_data(cached_assets: Optional[list] = None) -> list:
         """
-        获取全球 4 大核心大类资产（标普500、现货黄金、20Y美债、美元指数）历史日线及多周期收益率
+        获取全球 4 大核心大类资产（标普500、现货黄金、20Y美债、美元指数）历史日线及多周期收益率。
+        数据源优先级：新浪直连 -> Yahoo Finance -> 东方财富 K 线 -> 本地快照缓存。
         """
-        from ..chart.indices_comparison import fetch_eastmoney_index_kline
+        import akshare as ak
+        from ..chart.indices_comparison import fetch_eastmoney_index_kline, fetch_sina_dxy_kline
+        from ..gold.dxy_correlation import _fetch_yahoo_chart_df
 
         configs = [
-            {"code": "SP500", "name": "标普500", "secid": "100.SPX", "color": "#3B82F6", "category": "equity"},
-            {"code": "GOLD", "name": "现货黄金", "secid": "101.GC00Y", "color": "#EAB308", "category": "commodity"},
-            {"code": "TLT", "name": "20Y美债", "secid": "105.TLT", "color": "#10B981", "category": "bond"},
-            {"code": "DXY", "name": "美元指数", "secid": "100.UDI", "color": "#8B5CF6", "category": "cash"},
+            {
+                "code": "SP500",
+                "name": "标普500",
+                "secid": "100.SPX",
+                "yahoo_sym": "^GSPC",
+                "sina_fn": lambda: akshare_call_with_retry(
+                    ak.index_us_stock_sina, symbol=".INX", max_retries=2, use_throttle=False
+                ),
+                "color": "#3B82F6",
+                "category": "equity",
+            },
+            {
+                "code": "GOLD",
+                "name": "现货黄金",
+                "secid": "101.GC00Y",
+                "yahoo_sym": "GC=F",
+                "sina_fn": lambda: akshare_call_with_retry(
+                    ak.futures_foreign_hist, symbol="GC", max_retries=2, use_throttle=False
+                ),
+                "color": "#EAB308",
+                "category": "commodity",
+            },
+            {
+                "code": "TLT",
+                "name": "20Y美债",
+                "secid": "105.TLT",
+                "yahoo_sym": "TLT",
+                "sina_fn": lambda: akshare_call_with_retry(
+                    ak.stock_us_daily, symbol="TLT", max_retries=2, use_throttle=False
+                ),
+                "color": "#10B981",
+                "category": "bond",
+            },
+            {
+                "code": "DXY",
+                "name": "美元指数",
+                "secid": "100.UDI",
+                "yahoo_sym": "DX-Y.NYB",
+                "sina_fn": fetch_sina_dxy_kline,
+                "color": "#8B5CF6",
+                "category": "cash",
+            },
         ]
 
         cached_map = {a["code"]: a for a in (cached_assets or []) if isinstance(a, dict) and "code" in a}
-        results = []
 
-        for c in configs:
+        def fetch_one(c: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             code = c["code"]
-            asset_info = None
+            best_df = pd.DataFrame(columns=["date", "close"])
             try:
-                df = fetch_eastmoney_index_kline(c["secid"])
-                if df is not None and not df.empty and len(df) >= 5:
-                    sub = df.tail(90).copy()
-                    sub["close"] = pd.to_numeric(sub["close"], errors="coerce")
-                    sub = sub.dropna(subset=["close"])
-                    if not sub.empty:
-                        hist = sub[["date", "close"]].values.tolist()
-                        latest = float(sub["close"].iloc[-1])
-                        c5 = float(sub["close"].iloc[-6]) if len(sub) >= 6 else latest
-                        c20 = float(sub["close"].iloc[-21]) if len(sub) >= 21 else latest
-                        c60 = float(sub["close"].iloc[-61]) if len(sub) >= 61 else latest
-                        ret5 = round((latest - c5) / c5 * 100, 2)
-                        ret20 = round((latest - c20) / c20 * 100, 2)
-                        ret60 = round((latest - c60) / c60 * 100, 2)
-                        asset_info = {
-                            "code": code,
-                            "name": c["name"],
-                            "color": c["color"],
-                            "category": c["category"],
-                            "latest_close": latest,
-                            "returns": {"5d": ret5, "20d": ret20, "60d": ret60},
-                            "history": hist,
-                        }
+                sources = (
+                    c["sina_fn"],
+                    lambda sym=c["yahoo_sym"]: _fetch_yahoo_chart_df(sym, "close", timeout=4),
+                    lambda sid=c["secid"]: fetch_eastmoney_index_kline(sid),
+                )
+                for fn in sources:
+                    try:
+                        cand = GlobalLiquidity._clean_macro_df(fn())
+                        if len(cand) > len(best_df):
+                            best_df = cand
+                        if len(best_df) >= 61:
+                            break
+                    except Exception:
+                        continue
+
+                if len(best_df) >= 5:
+                    sub = best_df.tail(90).reset_index(drop=True)
+                    hist = sub[["date", "close"]].values.tolist()
+                    latest = float(sub["close"].iloc[-1])
+                    c5 = float(sub["close"].iloc[-6]) if len(sub) >= 6 else latest
+                    c20 = float(sub["close"].iloc[-21]) if len(sub) >= 21 else latest
+                    c60 = float(sub["close"].iloc[-61]) if len(sub) >= 61 else latest
+                    return {
+                        "code": code,
+                        "name": c["name"],
+                        "color": c["color"],
+                        "category": c["category"],
+                        "latest_close": round(latest, 2),
+                        "returns": {
+                            "5d": round((latest - c5) / c5 * 100, 2),
+                            "20d": round((latest - c20) / c20 * 100, 2),
+                            "60d": round((latest - c60) / c60 * 100, 2),
+                        },
+                        "history": hist,
+                    }
             except Exception as e:
                 logger.warning(f"[GlobalLiquidity] 获取资产 {code} 异常: {e}")
 
-            if not asset_info and code in cached_map:
-                asset_info = cached_map[code]
+            return cached_map.get(code)
 
-            if asset_info:
-                results.append(asset_info)
+        results: List[Dict[str, Any]] = []
+        # ak.index_us_stock_sina / ak.stock_us_daily 内部依赖 py_mini_racer，并发初始化 V8 会触发崩溃，须串行拉取
+        for c in configs:
+            item = fetch_one(c)
+            if item:
+                results.append(item)
 
         return results
 
@@ -242,33 +316,43 @@ class GlobalLiquidity:
         # 读取本地快照作为坚固兜底
         cached_snapshot = _load_local_file(SNAPSHOT_KEY) or {}
 
-        # 1. 获取美元指数 (DXY) 及全球资产行情 (东方财富高公允接口)
-        dxy_val = 103.7
-        dxy_chg = 0.0
-        spx_chg = 0.0
-        gold_chg = 0.0
+        # 1. 获取 4 大核心大类资产日线及多周期收益率（新浪优先 -> Yahoo -> 东财）
+        cached_assets = cached_snapshot.get("assets", [])
+        assets = GlobalLiquidity._fetch_macro_assets_data(cached_assets=cached_assets)
+        asset_map = {a["code"]: a for a in assets}
 
+        def _asset_1d_chg(code: str) -> Optional[float]:
+            hist = (asset_map.get(code) or {}).get("history") or []
+            if len(hist) >= 2 and hist[-2][1]:
+                prev_c = float(hist[-2][1])
+                curr_c = float(hist[-1][1])
+                if prev_c > 0:
+                    return round((curr_c - prev_c) / prev_c * 100, 2)
+            return None
+
+        dxy_val = cached_snapshot.get("dxy", {}).get("value", 103.7)
+        dxy_chg = cached_snapshot.get("dxy", {}).get("change_pct", 0.0)
+        spx_chg = _asset_1d_chg("SP500") or 0.0
+        gold_chg = _asset_1d_chg("GOLD") or 0.0
+
+        # 优先使用共享全球指数实时报价补充标普500盘中涨跌幅（底层已切新浪优先）
         try:
-            import akshare as ak
-            df_global = ak.index_global_spot_em()
-            if not df_global.empty:
-                udi = df_global[df_global["代码"] == "UDI"]
-                if not udi.empty:
-                    dxy_val = safe_float(udi["最新价"].iloc[0]) or dxy_val
-                    dxy_chg = safe_float(udi["涨跌幅"].iloc[0]) or dxy_chg
-
+            from ...core.data_provider import data_provider
+            df_global = data_provider.get_global_indices_spot()
+            if df_global is not None and not df_global.empty:
                 spx = df_global[df_global["代码"] == "SPX"]
                 if not spx.empty:
-                    spx_chg = safe_float(spx["涨跌幅"].iloc[0]) or spx_chg
-
-                xau = df_global[df_global["代码"].str.contains("XAU|GC00Y|黄金", na=False)]
-                if not xau.empty:
-                    gold_chg = safe_float(xau["涨跌幅"].iloc[0]) or gold_chg
+                    spx_live = safe_float(spx["涨跌幅"].iloc[0], default=None)
+                    if spx_live is not None:
+                        spx_chg = spx_live
         except Exception as e:
-            logger.warning(f"[GlobalLiquidity] 获取全球行情接口异常: {e}")
-            if "dxy" in cached_snapshot:
-                dxy_val = cached_snapshot["dxy"].get("value", dxy_val)
-                dxy_chg = cached_snapshot["dxy"].get("change_pct", dxy_chg)
+            logger.debug(f"[GlobalLiquidity] 获取实时全球指数跳过: {e}")
+
+        # 若获取到了最新的 DXY 资产收盘价，优先以此校准 dxy_val
+        dxy_asset = asset_map.get("DXY")
+        if dxy_asset and dxy_asset.get("latest_close"):
+            dxy_val = dxy_asset["latest_close"]
+            dxy_chg = dxy_asset.get("returns", {}).get("5d", dxy_chg)
 
         # 2. 获取美债 10Y 变动 (来自已有的 USTreasury)
         us10y_chg = 0.0
@@ -314,19 +398,7 @@ class GlobalLiquidity:
         # 5. 跨资产宏观状态机诊断
         regime = GlobalLiquidity._determine_regime(spx_chg, gold_chg, us10y_chg, dxy_val, tips_val)
 
-        # 6. 获取 4 大核心大类资产日线历史及多周期收益率 (标普500、黄金、20Y美债、美元指数)
-        cached_assets = cached_snapshot.get("assets", [])
-        assets = GlobalLiquidity._fetch_macro_assets_data(cached_assets=cached_assets)
-
-        # 若获取到了最新的 DXY 资产收盘价，优先以此校准 dxy_val
-        for a in assets:
-            if a.get("code") == "DXY" and a.get("latest_close"):
-                dxy_val = a["latest_close"]
-                dxy_chg = a.get("returns", {}).get("5d", dxy_chg)
-                dxy_status = "偏强运行" if dxy_val >= 104 else "中性震荡" if dxy_val >= 101 else "走弱宽松"
-                break
-
-        # 7. 构建动态资金流向管道
+        # 6. 构建动态资金流向管道
         flow_pipeline = GlobalLiquidity._build_flow_pipeline(assets, net_liq_val, tips_val)
 
         payload = {
@@ -359,14 +431,7 @@ class GlobalLiquidity:
             "update_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
 
-        # 异步持久化本地快照
-        try:
-            try:
-                loop = asyncio.get_running_loop()
-                loop.create_task(save_snapshot_async(SNAPSHOT_KEY, payload))
-            except RuntimeError:
-                asyncio.run(save_snapshot_async(SNAPSHOT_KEY, payload))
-        except Exception:
-            pass
+        # 本地文件同步写 + DB 异步投递主事件循环（避免跨 loop RuntimeError）
+        save_snapshot(SNAPSHOT_KEY, payload)
 
         return payload
