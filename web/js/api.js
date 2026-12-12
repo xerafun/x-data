@@ -34,7 +34,6 @@ class API {
             if (cached) {
                 const now = Date.now();
                 if (now - cached.timestamp < this.cacheTTL) {
-                    console.debug(`[Cache] Hit: ${endpoint}`);
                     return cached.data;
                 } else {
                     this.cache.delete(requestKey); // 过期删除
@@ -109,7 +108,6 @@ class API {
         try {
             controller = new AbortController();
             timeoutId = setTimeout(() => {
-                console.log(`请求超时，正在中止: ${endpoint}`);
                 controller.abort();
             }, this.timeout);
 
@@ -255,19 +253,11 @@ class API {
         return this.request('/market-asia/bonds/treasury');
     }
 
-    async getCNBondAnalysis() {
-        return this.request('/market-asia/bonds/analysis');
-    }
-
     async getCNIndices() {
         return this.request('/market-asia/indices');
     }
 
     // 欧美市场 API
-    async getUSFearGreed() {
-        return this.request('/market-western/fear-greed');
-    }
-
     async getUSCustomFearGreed() {
         return this.request('/market-western/fear-greed/custom');
     }
@@ -297,10 +287,6 @@ class API {
         return this.request('/gold/fear-greed');
     }
 
-    async getSilverFearGreed() {
-        return this.request('/gold/silver-fear-greed');
-    }
-
     async getMetalSpotPrices() {
         return this.request('/gold/spot-prices');
     }
@@ -328,10 +314,6 @@ class API {
 
     async getGoldDxyRelation() {
         return this.request('/gold/dxy-relation');
-    }
-
-    async getSilverOverboughtOversold(period = 'daily') {
-        return this.request(`/gold/silver/signals/overbought-oversold?period=${period}`);
     }
 
     // 宏观数据 API
@@ -375,18 +357,6 @@ class API {
     // 顶级机构持仓 13F API
     async getHoldingsOverview() {
         return this.request('/holdings/overview');
-    }
-
-    async getManagerDetail(managerId) {
-        return this.request(`/holdings/investor/${managerId}`);
-    }
-
-    async triggerWarmup() {
-        return this.request('/api/cache/warmup', { method: 'POST' });
-    }
-
-    async clearCache() {
-        return this.request('/api/cache/clear', { method: 'DELETE' });
     }
 }
 

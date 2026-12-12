@@ -13,8 +13,6 @@ class GoldController {
     }
 
     async loadData() {
-        console.log('📊 加载黄金市场数据...');
-
         const promises = [
             api.getGoldSilverRatio().then(data => this.renderGoldSilver(data)),
             api.getMetalSpotPrices().then(data => this.renderMetalSpotPrices(data)),

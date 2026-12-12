@@ -20,8 +20,6 @@ class ChartController {
     }
 
     async loadData() {
-        console.log('📈 加载图表中心数据...');
-
         // 清理 URL 中可能残留的 index / code 参数，保持纯净的 ?tab=chart
         const url = new URL(window.location.href);
         if (url.searchParams.has('index') || url.searchParams.has('code') || url.searchParams.has('symbol')) {
