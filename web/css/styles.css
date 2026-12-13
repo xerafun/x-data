@@ -5616,6 +5616,28 @@ body.modal-open {
 }
 
 /* 全球宏观财经日历 */
+.calendar-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 12px;
+}
+
+.calendar-head-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.calendar-head-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
 .calendar-card {
     padding: 8px 14px;
 }
@@ -5730,6 +5752,30 @@ body.modal-open {
 }
 
 @media (max-width: 768px) {
+    .calendar-section-head {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .calendar-head-title {
+        order: 1;
+    }
+    .calendar-head-controls {
+        display: contents;
+    }
+    #calendar-high-only-btn {
+        order: 2;
+        margin-left: auto;
+    }
+    #calendar-tab-pills {
+        order: 3;
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+    }
+    #calendar-tab-pills .period-pill {
+        text-align: center;
+        justify-content: center;
+    }
     .calendar-row {
         flex-direction: column;
         align-items: flex-start;
