@@ -5615,4 +5615,134 @@ body.modal-open {
     }
 }
 
+/* 全球宏观财经日历 */
+.calendar-card {
+    padding: 8px 14px;
+}
+
+.calendar-list {
+    max-height: 250px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.calendar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 2px;
+    border-bottom: 1px solid var(--border-light);
+    font-size: 12.5px;
+}
+
+.calendar-row:last-child {
+    border-bottom: none;
+}
+
+.calendar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.calendar-time {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.calendar-region {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    color: var(--text-primary);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.calendar-stars {
+    font-size: 11px;
+    letter-spacing: -1px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.calendar-stars.imp-high {
+    color: #ef4444;
+}
+
+.calendar-stars.imp-mid {
+    color: #f59e0b;
+}
+
+.calendar-title {
+    color: var(--text-primary);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.calendar-metrics {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+
+.calendar-metric b {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.cal-actual-ready b {
+    color: var(--primary, #2563eb);
+}
+
+.cal-actual-pending b {
+    color: var(--text-tertiary, #9ca3af);
+    font-weight: 500;
+}
+
+.calendar-empty {
+    padding: 20px 8px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+}
+
+#calendar-high-only-btn.active {
+    background: var(--text-primary);
+    color: var(--bg-card, #ffffff);
+    border-color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+    .calendar-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    .calendar-title {
+        white-space: normal;
+        line-height: 1.4;
+    }
+    .calendar-metrics {
+        padding-left: 2px;
+        gap: 12px;
+    }
+}
+
 

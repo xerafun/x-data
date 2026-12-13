@@ -213,6 +213,29 @@
                         data-lucide="refresh-cw" width="14"></i> 刷新</button>
             </div>
 
+            <!-- 全球宏观财经日历 -->
+            <div class="market-section" style="margin-bottom: 24px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <h3 class="subsection-title" style="margin: 0;">宏观财经日历</h3>
+                        <span class="comparison-date-badge" id="calendar-date-badge" style="display:none;"></span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <div class="period-pills" id="calendar-tab-pills">
+                            <button class="period-pill active" data-range="today">今日</button>
+                            <button class="period-pill" data-range="tomorrow">明日</button>
+                            <button class="period-pill" data-range="upcoming">本周前瞻</button>
+                        </div>
+                        <button class="chip-action-btn" id="calendar-high-only-btn" title="仅看3星高重要度事件">仅高重要</button>
+                    </div>
+                </div>
+                <div class="card calendar-card">
+                    <div id="global-economic-calendar" class="calendar-list">
+                        <div class="loading">Loading...</div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 全球宏观大类资产与资金风向 -->
             <div class="market-section" style="margin-bottom: 24px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
