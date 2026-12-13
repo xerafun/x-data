@@ -5553,4 +5553,66 @@ body.modal-open {
     }
 }
 
+/* 美联储 FOMC 点阵图 */
+.dot-plot-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.dot-plot-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+}
+
+.dot-plot-chip-year {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.dot-plot-chip-val {
+    font-size: 15px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.dot-plot-shift {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.dot-shift-up {
+    color: var(--color-up, #ef4444);
+}
+
+.dot-shift-down {
+    color: var(--color-down, #16a34a);
+}
+
+.dot-plot-chart {
+    width: 100%;
+    height: 300px;
+}
+
+@media (max-width: 640px) {
+    .dot-plot-summary {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .dot-plot-chart {
+        height: 240px;
+    }
+}
+
 

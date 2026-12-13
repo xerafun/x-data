@@ -407,6 +407,12 @@ def setup_default_jobs():
         func=lambda: warmup_cache(PolicyRates.get_us_policy_rate),
         interval_minutes=240
     )
+    from ..modules.market_western.dot_plot import DotPlot
+    scheduler.add_simple_job(
+        job_id="warmup:western:dot_plot",
+        func=lambda: warmup_cache(DotPlot.get_dot_plot),
+        interval_minutes=720
+    )
     scheduler.add_simple_job(
         job_id="warmup:global:liquidity",
         func=lambda: warmup_cache(GlobalLiquidity.get_liquidity_overview),
@@ -697,6 +703,8 @@ def initial_warmup():
         warmup_cache(USTreasury.get_us_bond_yields)
         from ..modules.market_western.policy_rates import PolicyRates
         warmup_cache(PolicyRates.get_us_policy_rate)
+        from ..modules.market_western.dot_plot import DotPlot
+        warmup_cache(DotPlot.get_dot_plot)
         from ..modules.market_western import GlobalLiquidity
         warmup_cache(GlobalLiquidity.get_liquidity_overview)
 

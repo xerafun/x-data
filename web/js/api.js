@@ -329,6 +329,10 @@ class API {
         return this.request('/market-western/policy-rate');
     }
 
+    async getUSDotPlot() {
+        return this.request('/market-western/dot-plot');
+    }
+
 
     // AI 产业链 API
     async getAIOverview() {

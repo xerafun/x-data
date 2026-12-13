@@ -8,7 +8,7 @@ Desc: 欧美市场 API 路由
 from fastapi import APIRouter
 from typing import Dict, Any
 from ..core.decorators import safe_endpoint
-from ..modules.market_western import USFearGreedIndex, USMarketHeat, USTreasury, USMarketLeaders, GlobalLiquidity
+from ..modules.market_western import USFearGreedIndex, USMarketHeat, USTreasury, USMarketLeaders, GlobalLiquidity, DotPlot
 from ..modules.market_western.policy_rates import PolicyRates
 
 router = APIRouter(tags=["欧美市场"])
@@ -55,6 +55,13 @@ def get_bond_yields() -> Any:
 def get_us_policy_rate() -> Dict[str, Any]:
     """获取美联储最新利率决议及联邦基金目标区间"""
     return PolicyRates.get_us_policy_rate()
+
+
+@router.get("/dot-plot", summary="获取美联储 FOMC 利率预测点阵图")
+@safe_endpoint
+def get_us_dot_plot() -> Dict[str, Any]:
+    """获取美联储最新 SEP 利率预测点阵图（含各年委员分布与中位数路径）"""
+    return DotPlot.get_dot_plot()
 
 
 @router.get("/leaders", summary="获取美国市场领涨板块")
