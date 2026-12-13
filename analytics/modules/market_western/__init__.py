@@ -8,5 +8,6 @@ from .heat import USMarketHeat
 from .treasury import USTreasury
 from .leaders import USMarketLeaders
 from .liquidity import GlobalLiquidity
+from .dot_plot import DotPlot
 
-__all__ = ["USFearGreedIndex", "USMarketHeat", "USTreasury", "USMarketLeaders", "GlobalLiquidity"]
+__all__ = ["USFearGreedIndex", "USMarketHeat", "USTreasury", "USMarketLeaders", "GlobalLiquidity", "DotPlot"]
