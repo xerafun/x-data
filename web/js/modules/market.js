@@ -348,10 +348,15 @@ class AsiaMarketController {
 
 class WesternMarketController {
     constructor() {
+        this.calendarData = null;
+        this.calendarRange = 'today';
+        this.calendarHighOnly = false;
+        this._calendarEventsBound = false;
     }
 
     async loadData() {
         const promises = [
+            this.loadEconomicCalendar(),
             this.loadUSFearGreed(),
             this.loadUSOverboughtOversold(),
             this.loadUSLeaders(),
@@ -359,6 +364,152 @@ class WesternMarketController {
             this.loadUSPolicyRate()
         ];
         await Promise.allSettled(promises);
+    }
+
+    _escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    async loadEconomicCalendar() {
+        this._bindCalendarEvents();
+        try {
+            const data = await api.getEconomicCalendar();
+            if (data && data._warming_up) {
+                utils.renderWarmingUp('global-economic-calendar');
+                this._calRetryCount = (this._calRetryCount || 0) + 1;
+                if (this._calRetryCount <= 6 && !this._calRetryTimer) {
+                    this._calRetryTimer = setTimeout(() => {
+                        this._calRetryTimer = null;
+                        this.loadEconomicCalendar();
+                    }, 5000);
+                }
+                return;
+            }
+            this._calRetryCount = 0;
+            this.calendarData = data;
+            if (data && !data.error && Array.isArray(data.events)) {
+                const todayEvents = data.events.filter(e => e.date === data.today_date);
+                const tomorrowEvents = data.events.filter(e => e.date === data.tomorrow_date);
+                if (todayEvents.length === 0) {
+                    this.calendarRange = tomorrowEvents.length > 0 ? 'tomorrow' : 'upcoming';
+                    this._syncCalendarTabs();
+                }
+            }
+            this.renderEconomicCalendar();
+        } catch (error) {
+            console.error('加载宏观财经日历失败:', error);
+            utils.renderError('global-economic-calendar', '宏观财经日历加载失败');
+        }
+    }
+
+    _bindCalendarEvents() {
+        if (this._calendarEventsBound) return;
+        this._calendarEventsBound = true;
+
+        const pills = document.getElementById('calendar-tab-pills');
+        if (pills) {
+            pills.addEventListener('click', (e) => {
+                const btn = e.target.closest('.period-pill');
+                if (!btn || !btn.dataset.range) return;
+                this.calendarRange = btn.dataset.range;
+                this._syncCalendarTabs();
+                this.renderEconomicCalendar();
+            });
+        }
+
+        const highBtn = document.getElementById('calendar-high-only-btn');
+        if (highBtn) {
+            highBtn.addEventListener('click', () => {
+                this.calendarHighOnly = !this.calendarHighOnly;
+                highBtn.classList.toggle('active', this.calendarHighOnly);
+                this.renderEconomicCalendar();
+            });
+        }
+    }
+
+    _syncCalendarTabs() {
+        const pills = document.getElementById('calendar-tab-pills');
+        if (!pills) return;
+        pills.querySelectorAll('.period-pill').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.range === this.calendarRange);
+        });
+    }
+
+    renderEconomicCalendar() {
+        const container = document.getElementById('global-economic-calendar');
+        const badgeEl = document.getElementById('calendar-date-badge');
+        if (!container) return;
+
+        const data = this.calendarData;
+        if (!data || data.error || !Array.isArray(data.events)) {
+            utils.renderError('global-economic-calendar', (data && (data.error || data.message)) || '暂无宏观财经日历数据');
+            return;
+        }
+
+        if (badgeEl) {
+            const label = this.calendarRange === 'today'
+                ? data.today_date
+                : this.calendarRange === 'tomorrow'
+                    ? data.tomorrow_date
+                    : `${data.today_date} 起`;
+            badgeEl.textContent = label || '';
+            badgeEl.style.display = label ? 'inline-flex' : 'none';
+        }
+
+        let filtered = data.events.filter((item) => {
+            if (this.calendarHighOnly && Number(item.importance) < 3) return false;
+            if (this.calendarRange === 'today') return item.date === data.today_date;
+            if (this.calendarRange === 'tomorrow') return item.date === data.tomorrow_date;
+            return item.date >= data.today_date;
+        });
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<div class="calendar-empty">当前筛选条件下暂无重要公开数据</div>';
+            return;
+        }
+
+        filtered = [...filtered].sort((a, b) => {
+            if (a.date !== b.date) return a.date.localeCompare(b.date);
+            if ((a.time || '') !== (b.time || '')) return (a.time || '').localeCompare(b.time || '');
+            return Number(b.importance || 0) - Number(a.importance || 0);
+        });
+
+        const showDate = this.calendarRange === 'upcoming';
+        const rowsHtml = filtered.map((item) => {
+            const imp = Math.min(3, Math.max(1, Number(item.importance || 2)));
+            const stars = '★'.repeat(imp);
+            const starCls = imp >= 3 ? 'imp-high' : 'imp-mid';
+            const timeLabel = showDate
+                ? `${(item.date || '').slice(5)} ${item.time || '--:--'}`
+                : (item.time || '--:--');
+
+            const actualVal = item.actual != null ? this._escapeHtml(item.actual) : '待公布';
+            const actualCls = item.actual != null ? 'cal-actual-ready' : 'cal-actual-pending';
+            const forecastVal = item.forecast != null ? this._escapeHtml(item.forecast) : '--';
+            const prevVal = item.previous != null ? this._escapeHtml(item.previous) : '--';
+
+            return `
+                <div class="calendar-row">
+                    <div class="calendar-left">
+                        <span class="calendar-time">${this._escapeHtml(timeLabel)}</span>
+                        <span class="calendar-region">${this._escapeHtml(item.region || '全球')}</span>
+                        <span class="calendar-stars ${starCls}" title="重要度 ${imp} 星">${stars}</span>
+                        <span class="calendar-title">${this._escapeHtml(item.title)}</span>
+                    </div>
+                    <div class="calendar-metrics">
+                        <span class="calendar-metric ${actualCls}">公布 <b>${actualVal}</b></span>
+                        <span class="calendar-metric">预期 <b>${forecastVal}</b></span>
+                        <span class="calendar-metric">前值 <b>${prevVal}</b></span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = rowsHtml;
     }
 
     async loadUSPolicyRate() {

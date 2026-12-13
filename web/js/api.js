@@ -333,6 +333,10 @@ class API {
         return this.request('/market-western/dot-plot');
     }
 
+    async getEconomicCalendar() {
+        return this.request('/market-western/economic-calendar');
+    }
+
 
     // AI 产业链 API
     async getAIOverview() {
