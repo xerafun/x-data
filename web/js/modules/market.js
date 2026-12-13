@@ -565,12 +565,9 @@ class WesternMarketController {
                 type: 'value',
                 min: -0.5,
                 max: columns.length - 0.5,
-                interval: 1,
-                axisLine: { lineStyle: { color: isDark ? 'rgba(255,255,255,0.15)' : '#e5e7eb' } },
-                splitLine: {
-                    show: true,
-                    lineStyle: { color: isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9', type: 'dashed' }
-                },
+                interval: 0.5,
+                axisLine: { onZero: false, lineStyle: { color: isDark ? 'rgba(255,255,255,0.15)' : '#e5e7eb' } },
+                splitLine: { show: false },
                 axisTick: { show: false },
                 axisLabel: {
                     color: isDark ? '#d4d4d8' : '#374151',
@@ -587,7 +584,8 @@ class WesternMarketController {
                 type: 'value',
                 min: yMin,
                 max: yMax,
-                axisLine: { show: false },
+                axisLine: { show: false, onZero: false },
+                axisTick: { show: false },
                 splitLine: { lineStyle: { color: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6' } },
                 axisLabel: {
                     color: isDark ? '#a1a1aa' : '#6b7280',
