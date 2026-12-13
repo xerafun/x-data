@@ -20,7 +20,8 @@ class GoldController {
             api.getGoldOverboughtOversold().then(data => utils.renderOverboughtOversold('gold-obo-signal', data)),
             api.getChinaGoldReserves().then(data => this.renderChinaReserves(data)),
             api.getSPDRGoldETF().then(data => this.renderSPDRGoldETF(data)),
-            api.getGoldDxyRelation().then(data => this.renderGoldDxySection(data))
+            api.getGoldDxyRelation().then(data => this.renderGoldDxySection(data)),
+            this.loadUSDotPlot()
         ];
 
         await Promise.allSettled(promises);
@@ -1209,6 +1210,243 @@ class GoldController {
             },
             yAxis: isNorm ? normYAxis : dualYAxis,
             series: chartSeries
+        };
+
+        chart.setOption(option, true);
+    }
+
+    async loadUSDotPlot() {
+        try {
+            const data = await api.getUSDotPlot();
+            this.renderUSDotPlot(data);
+        } catch (error) {
+            console.error('加载美联储点阵图失败:', error);
+            utils.renderError('western-dot-plot-chart', '美联储点阵图加载失败');
+        }
+    }
+
+    renderUSDotPlot(data) {
+        const chartEl = document.getElementById('western-dot-plot-chart');
+        const summaryEl = document.getElementById('western-dot-plot-summary');
+        const badgeEl = document.getElementById('dot-plot-date-badge');
+        if (!chartEl) return;
+
+        if (data && data._warming_up) {
+            utils.renderWarmingUp('western-dot-plot-chart');
+            this._dotPlotRetryCount = (this._dotPlotRetryCount || 0) + 1;
+            if (this._dotPlotRetryCount <= 6 && !this._dotPlotRetryTimer) {
+                this._dotPlotRetryTimer = setTimeout(() => {
+                    this._dotPlotRetryTimer = null;
+                    this.loadUSDotPlot();
+                }, 5000);
+            }
+            return;
+        }
+        this._dotPlotRetryCount = 0;
+
+        if (!data || data.error || !Array.isArray(data.dots) || !Array.isArray(data.columns)) {
+            if (summaryEl) summaryEl.innerHTML = '';
+            utils.renderError('western-dot-plot-chart', (data && (data.error || data.message)) || '暂无美联储点阵图数据');
+            return;
+        }
+
+        if (badgeEl && data.meeting_date) {
+            badgeEl.textContent = `FOMC ${data.meeting_date}`;
+            badgeEl.style.display = 'inline-flex';
+        }
+
+        const infoBtn = document.getElementById('info-western-dot-plot');
+        if (infoBtn) {
+            infoBtn.onclick = () => utils.showInfoModal(
+                '美联储利率预测点阵图 (FOMC Dot Plot)',
+                `<p>点阵图来自美联储每季度公布一次的《经济预测摘要》(SEP, Figure 2)。</p>
+                 <ul style="margin:8px 0 0 18px; line-height:1.7;">
+                   <li><strong>每个圆点</strong>代表 1 位 FOMC 与会委员对该年底联邦基金利率目标区间<strong>中值</strong>的预测。</li>
+                   <li><strong>蓝色实线</strong>为最新议息会议 (${data.meeting_date || '--'}) 各期预测中位数，<strong>橙色虚线</strong>为上次会议 (${data.previous_meeting_date || '--'}) 中位数，便于直观判断政策路径偏鹰或偏鸽变化。</li>
+                 </ul>`
+            );
+        }
+
+        const columns = data.columns;
+        const formatCol = (col) => (col.toLowerCase() === 'longer run' ? '长期中性' : col);
+
+        if (summaryEl) {
+            const medians = data.medians || {};
+            const prevMedians = data.previous_medians || {};
+            summaryEl.innerHTML = columns.map((col) => {
+                const med = medians[col];
+                const prev = prevMedians[col];
+                const medText = med != null ? `${Number(med).toFixed(2)}%` : '--';
+                let diffHtml = '';
+                if (med != null && prev != null) {
+                    const diffBp = Math.round((Number(med) - Number(prev)) * 100);
+                    if (diffBp !== 0) {
+                        const cls = diffBp > 0 ? 'dot-shift-up' : 'dot-shift-down';
+                        const sign = diffBp > 0 ? '+' : '';
+                        diffHtml = `<span class="dot-plot-shift ${cls}">${sign}${diffBp}bp</span>`;
+                    } else {
+                        diffHtml = `<span class="dot-plot-shift">持平</span>`;
+                    }
+                }
+                return `
+                    <div class="dot-plot-chip">
+                        <span class="dot-plot-chip-year">${formatCol(col)} 中位数</span>
+                        <span class="dot-plot-chip-val">${medText}${diffHtml}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        if (typeof echarts === 'undefined') return;
+        chartEl.innerHTML = '';
+
+        let chart = echarts.getInstanceByDom(chartEl);
+        if (!chart) {
+            chart = echarts.init(chartEl);
+            window.addEventListener('resize', () => chart && chart.resize());
+        }
+
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const scatterData = [];
+        let minRate = 99;
+        let maxRate = 0;
+
+        data.dots.forEach((item) => {
+            const colIdx = columns.indexOf(item.year);
+            const count = Number(item.count || 0);
+            const rate = Number(item.rate);
+            if (colIdx < 0 || count <= 0 || !isFinite(rate)) return;
+            minRate = Math.min(minRate, rate);
+            maxRate = Math.max(maxRate, rate);
+
+            const step = Math.min(0.052, 0.56 / Math.max(count, 1));
+            const start = -((count - 1) / 2) * step;
+            for (let i = 0; i < count; i++) {
+                scatterData.push([
+                    Number((colIdx + start + i * step).toFixed(4)),
+                    rate,
+                    formatCol(item.year),
+                    count
+                ]);
+            }
+        });
+
+        const curLine = columns.map((col, idx) => [idx, data.medians ? data.medians[col] : null]).filter((p) => p[1] != null);
+        const prevLine = columns.map((col, idx) => [idx, data.previous_medians ? data.previous_medians[col] : null]).filter((p) => p[1] != null);
+        curLine.forEach((p) => { minRate = Math.min(minRate, p[1]); maxRate = Math.max(maxRate, p[1]); });
+        prevLine.forEach((p) => { minRate = Math.min(minRate, p[1]); maxRate = Math.max(maxRate, p[1]); });
+
+        const yMin = Math.max(0, Math.floor((minRate - 0.35) * 4) / 4);
+        const yMax = Math.ceil((maxRate + 0.35) * 4) / 4;
+
+        const series = [
+            {
+                name: '委员预测点',
+                type: 'scatter',
+                symbolSize: window.innerWidth <= 640 ? 7 : 8,
+                itemStyle: {
+                    color: isDark ? '#60a5fa' : '#2563eb',
+                    opacity: 0.9
+                },
+                data: scatterData
+            },
+            {
+                name: `本次中位数 (${data.meeting_date || ''})`,
+                type: 'line',
+                symbol: 'diamond',
+                symbolSize: 8,
+                smooth: false,
+                z: 5,
+                lineStyle: { width: 2, color: isDark ? '#93c5fd' : '#1d4ed8' },
+                itemStyle: { color: isDark ? '#93c5fd' : '#1d4ed8' },
+                data: curLine
+            }
+        ];
+
+        if (prevLine.length > 0) {
+            series.push({
+                name: `上次中位数 (${data.previous_meeting_date || ''})`,
+                type: 'line',
+                symbol: 'circle',
+                symbolSize: 6,
+                smooth: false,
+                z: 4,
+                lineStyle: { width: 1.5, type: 'dashed', color: '#f59e0b' },
+                itemStyle: { color: '#f59e0b' },
+                data: prevLine
+            });
+        }
+
+        const option = {
+            backgroundColor: 'transparent',
+            animationDuration: 300,
+            legend: {
+                top: 0,
+                right: 4,
+                textStyle: { color: isDark ? '#a1a1aa' : '#6b7280', fontSize: 11 },
+                itemWidth: 14,
+                itemHeight: 8
+            },
+            grid: {
+                left: '3%',
+                right: '3%',
+                top: 34,
+                bottom: 12,
+                containLabel: true
+            },
+            tooltip: {
+                trigger: 'item',
+                confine: true,
+                backgroundColor: isDark ? 'rgba(24, 24, 27, 0.95)' : 'rgba(255, 255, 255, 0.98)',
+                borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#e5e7eb',
+                borderWidth: 1,
+                textStyle: { color: isDark ? '#f4f4f5' : '#1f2937', fontSize: 12 },
+                formatter: (p) => {
+                    if (p.seriesName === '委员预测点') {
+                        const [, rate, yearLabel, cnt] = p.data;
+                        return `<div style="font-weight:600;margin-bottom:4px;">${yearLabel} 年底预测</div>` +
+                               `<div>利率中值：<strong>${Number(rate).toFixed(3)}%</strong></div>` +
+                               `<div>该档人数：<strong>${cnt} 位委员</strong></div>`;
+                    }
+                    const idx = Math.round(p.data[0]);
+                    const label = formatCol(columns[idx] || '');
+                    return `<div style="font-weight:600;margin-bottom:4px;">${label}</div>` +
+                           `<div>${p.seriesName}：<strong>${Number(p.data[1]).toFixed(2)}%</strong></div>`;
+                }
+            },
+            xAxis: {
+                type: 'value',
+                min: -0.5,
+                max: columns.length - 0.5,
+                interval: 0.5,
+                axisLine: { onZero: false, lineStyle: { color: isDark ? 'rgba(255,255,255,0.15)' : '#e5e7eb' } },
+                splitLine: { show: false },
+                axisTick: { show: false },
+                axisLabel: {
+                    color: isDark ? '#d4d4d8' : '#374151',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    formatter: (val) => {
+                        const idx = Math.round(val);
+                        if (Math.abs(val - idx) > 0.01 || idx < 0 || idx >= columns.length) return '';
+                        return formatCol(columns[idx]);
+                    }
+                }
+            },
+            yAxis: {
+                type: 'value',
+                min: yMin,
+                max: yMax,
+                axisLine: { show: false, onZero: false },
+                axisTick: { show: false },
+                splitLine: { lineStyle: { color: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6' } },
+                axisLabel: {
+                    color: isDark ? '#a1a1aa' : '#6b7280',
+                    fontSize: 11,
+                    formatter: (val) => `${Number(val).toFixed(2)}%`
+                }
+            },
+            series
         };
 
         chart.setOption(option, true);
