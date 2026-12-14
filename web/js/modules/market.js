@@ -349,7 +349,6 @@ class AsiaMarketController {
 class WesternMarketController {
     constructor() {
         this.calendarData = null;
-        this.calendarRange = 'today';
         this.calendarHighOnly = false;
         this._calendarEventsBound = false;
     }
@@ -391,14 +390,6 @@ class WesternMarketController {
             }
             this._calRetryCount = 0;
             this.calendarData = data;
-            if (data && !data.error && Array.isArray(data.events)) {
-                const todayEvents = data.events.filter(e => e.date === data.today_date);
-                const tomorrowEvents = data.events.filter(e => e.date === data.tomorrow_date);
-                if (todayEvents.length === 0) {
-                    this.calendarRange = tomorrowEvents.length > 0 ? 'tomorrow' : 'upcoming';
-                    this._syncCalendarTabs();
-                }
-            }
             this.renderEconomicCalendar();
         } catch (error) {
             console.error('加载宏观财经日历失败:', error);
@@ -410,17 +401,6 @@ class WesternMarketController {
         if (this._calendarEventsBound) return;
         this._calendarEventsBound = true;
 
-        const pills = document.getElementById('calendar-tab-pills');
-        if (pills) {
-            pills.addEventListener('click', (e) => {
-                const btn = e.target.closest('.period-pill');
-                if (!btn || !btn.dataset.range) return;
-                this.calendarRange = btn.dataset.range;
-                this._syncCalendarTabs();
-                this.renderEconomicCalendar();
-            });
-        }
-
         const highBtn = document.getElementById('calendar-high-only-btn');
         if (highBtn) {
             highBtn.addEventListener('click', () => {
@@ -431,12 +411,14 @@ class WesternMarketController {
         }
     }
 
-    _syncCalendarTabs() {
-        const pills = document.getElementById('calendar-tab-pills');
-        if (!pills) return;
-        pills.querySelectorAll('.period-pill').forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.range === this.calendarRange);
-        });
+    _formatCalendarDayHeader(dateStr, todayDate, tomorrowDate) {
+        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const [y, m, d] = String(dateStr || '').split('-').map(Number);
+        const dt = (y && m && d) ? new Date(y, m - 1, d) : null;
+        const weekday = dt && !Number.isNaN(dt.getTime()) ? weekdays[dt.getDay()] : '';
+        const tag = dateStr === todayDate ? '今天' : dateStr === tomorrowDate ? '明天' : '';
+        const label = `${String(dateStr || '').slice(5)}${weekday ? ` ${weekday}` : ''}`;
+        return { tag, label };
     }
 
     renderEconomicCalendar() {
@@ -450,21 +432,22 @@ class WesternMarketController {
             return;
         }
 
+        const upcomingEvents = data.events.filter((item) => item.date >= data.today_date);
         if (badgeEl) {
-            const label = this.calendarRange === 'today'
-                ? data.today_date
-                : this.calendarRange === 'tomorrow'
-                    ? data.tomorrow_date
-                    : `${data.today_date} 起`;
-            badgeEl.textContent = label || '';
+            const uniqueDates = [...new Set(upcomingEvents.map((e) => e.date).filter(Boolean))].sort();
+            let label = data.today_date || '';
+            if (uniqueDates.length >= 2) {
+                label = `${uniqueDates[0].slice(5)} ~ ${uniqueDates[uniqueDates.length - 1].slice(5)}`;
+            } else if (uniqueDates.length === 1) {
+                label = uniqueDates[0];
+            }
+            badgeEl.textContent = label;
             badgeEl.style.display = label ? 'inline-flex' : 'none';
         }
 
-        let filtered = data.events.filter((item) => {
+        let filtered = upcomingEvents.filter((item) => {
             if (this.calendarHighOnly && Number(item.importance) < 3) return false;
-            if (this.calendarRange === 'today') return item.date === data.today_date;
-            if (this.calendarRange === 'tomorrow') return item.date === data.tomorrow_date;
-            return item.date >= data.today_date;
+            return true;
         });
 
         if (filtered.length === 0) {
@@ -478,38 +461,58 @@ class WesternMarketController {
             return Number(b.importance || 0) - Number(a.importance || 0);
         });
 
-        const showDate = this.calendarRange === 'upcoming';
-        const rowsHtml = filtered.map((item) => {
-            const imp = Math.min(3, Math.max(1, Number(item.importance || 2)));
-            const stars = '★'.repeat(imp);
-            const starCls = imp >= 3 ? 'imp-high' : 'imp-mid';
-            const timeLabel = showDate
-                ? `${(item.date || '').slice(5)} ${item.time || '--:--'}`
-                : (item.time || '--:--');
+        const grouped = new Map();
+        filtered.forEach((item) => {
+            if (!grouped.has(item.date)) grouped.set(item.date, []);
+            grouped.get(item.date).push(item);
+        });
 
-            const actualVal = item.actual != null ? this._escapeHtml(item.actual) : '待公布';
-            const actualCls = item.actual != null ? 'cal-actual-ready' : 'cal-actual-pending';
-            const forecastVal = item.forecast != null ? this._escapeHtml(item.forecast) : '--';
-            const prevVal = item.previous != null ? this._escapeHtml(item.previous) : '--';
+        const sectionsHtml = [];
+        grouped.forEach((dayItems, dateStr) => {
+            const { tag, label } = this._formatCalendarDayHeader(dateStr, data.today_date, data.tomorrow_date);
+            const isToday = dateStr === data.today_date;
+            const tagHtml = tag
+                ? `<span class="calendar-day-tag${isToday ? ' is-today' : ''}">${this._escapeHtml(tag)}</span>`
+                : '';
 
-            return `
-                <div class="calendar-row">
-                    <div class="calendar-left">
-                        <span class="calendar-time">${this._escapeHtml(timeLabel)}</span>
-                        <span class="calendar-region">${this._escapeHtml(item.region || '全球')}</span>
-                        <span class="calendar-stars ${starCls}" title="重要度 ${imp} 星">${stars}</span>
-                        <span class="calendar-title">${this._escapeHtml(item.title)}</span>
-                    </div>
-                    <div class="calendar-metrics">
-                        <span class="calendar-metric ${actualCls}">公布 <b>${actualVal}</b></span>
-                        <span class="calendar-metric">预期 <b>${forecastVal}</b></span>
-                        <span class="calendar-metric">前值 <b>${prevVal}</b></span>
-                    </div>
+            sectionsHtml.push(`
+                <div class="calendar-day-header">
+                    ${tagHtml}
+                    <span class="calendar-day-label">${this._escapeHtml(label)}</span>
+                    <span class="calendar-day-count">${dayItems.length} 项</span>
                 </div>
-            `;
-        }).join('');
+            `);
 
-        container.innerHTML = rowsHtml;
+            dayItems.forEach((item) => {
+                const imp = Math.min(3, Math.max(1, Number(item.importance || 2)));
+                const stars = '★'.repeat(imp);
+                const starCls = imp >= 3 ? 'imp-high' : 'imp-mid';
+                const timeLabel = item.time || '--:--';
+
+                const actualVal = item.actual != null ? this._escapeHtml(item.actual) : '待公布';
+                const actualCls = item.actual != null ? 'cal-actual-ready' : 'cal-actual-pending';
+                const forecastVal = item.forecast != null ? this._escapeHtml(item.forecast) : '--';
+                const prevVal = item.previous != null ? this._escapeHtml(item.previous) : '--';
+
+                sectionsHtml.push(`
+                    <div class="calendar-row">
+                        <div class="calendar-left">
+                            <span class="calendar-time">${this._escapeHtml(timeLabel)}</span>
+                            <span class="calendar-region">${this._escapeHtml(item.region || '全球')}</span>
+                            <span class="calendar-stars ${starCls}" title="重要度 ${imp} 星">${stars}</span>
+                            <span class="calendar-title">${this._escapeHtml(item.title)}</span>
+                        </div>
+                        <div class="calendar-metrics">
+                            <span class="calendar-metric ${actualCls}">公布 <b>${actualVal}</b></span>
+                            <span class="calendar-metric">预期 <b>${forecastVal}</b></span>
+                            <span class="calendar-metric">前值 <b>${prevVal}</b></span>
+                        </div>
+                    </div>
+                `);
+            });
+        });
+
+        container.innerHTML = sectionsHtml.join('');
     }
 
     async loadUSPolicyRate() {
