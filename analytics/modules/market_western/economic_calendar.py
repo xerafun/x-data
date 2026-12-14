@@ -1,25 +1,27 @@
 """
-全球宏观财经日历（类金十日历：今日已公布 + 未来重要宏观数据排期）
+全球宏观财经日历（类金十日历：今日已公布 + 未来一周重要宏观数据排期）
 
 数据来源与防风控策略：
-1. 主源：AKShare 百度财经日历 (ak.news_economic_baidu)，全中文事件与公布值/预期/前值/星级。
-   为避免连续高频请求触发百度 403 限流，仅按日错峰抓取（今天 + 未来 2 天，请求间隔 2.5s），并配合 30 分钟缓存。
-2. 兜底/周度扩展：ForexFactory 公开周度 JSON (nfs.faireconomy.media/ff_calendar_thisweek.json)，
-   单次请求即可获取整周（周日至周六）全球中高重要度宏观日程，自动转换为北京时间 (UTC+8) 并做核心指标中文映射。
+1. 主源：百度股市通财经日历（finance.pae.baidu.com/sapi/v1/financecalendar），
+   通过单次区间请求（今天至未来 6 天）一次拉取整周全中文事件与公布值/预期/前值/星级，
+   避免按天循环触发百度 HTTP 403 限流。
+2. 兜底：ForexFactory 公开周度 JSON (nfs.faireconomy.media/ff_calendar_thisweek.json)，
+   自动转换为北京时间 (UTC+8) 并做核心指标中文映射。
 """
 
 import json
 import math
-import time
+import re
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 from ...core.cache import cached
 from ...core.logger import logger
-from ...core.utils import akshare_call_with_retry, get_beijing_time
+from ...core.utils import get_beijing_time
 
 BEIJING_TZ = ZoneInfo("Asia/Shanghai")
+BAIDU_CALENDAR_URL = "https://finance.pae.baidu.com/sapi/v1/financecalendar"
 FF_THISWEEK_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 
 CURRENCY_REGION_MAP = {
@@ -40,7 +42,7 @@ IMPACT_MAP = {
     "Low": 1,
 }
 
-# ForexFactory 常见核心宏观指标中英文映射（用于英文兜底/周度扩展）
+# ForexFactory 常见核心宏观指标中英文映射（用于英文兜底）
 TITLE_CN_KEYWORDS = (
     ("Non-Farm Employment Change", "美国非农就业人数变动"),
     ("Unemployment Rate", "失业率"),
@@ -77,8 +79,11 @@ def _clean_val(val: Any) -> Optional[str]:
     if isinstance(val, float) and (math.isnan(val) or math.isinf(val)):
         return None
     s = str(val).strip()
-    if not s or s.lower() in ("nan", "none", "null", "--"):
+    if not s or s.lower() in ("nan", "none", "null", "--") or s in ("未公布", "待公布"):
         return None
+    # 清理百度接口返回的冗余小数尾零，如 "51.500000" -> "51.5"
+    if re.fullmatch(r"-?\d+\.\d+0+", s):
+        s = s.rstrip("0").rstrip(".")
     return s
 
 
@@ -89,50 +94,79 @@ def _translate_ff_title(title: str, region: str) -> str:
     return title
 
 
-def _fetch_baidu_day(date_str_compact: str) -> List[Dict[str, Any]]:
-    """拉取单日百度财经日历（date_str_compact 格式 YYYYMMDD）"""
-    import akshare as ak
+def _fetch_baidu_range(start_iso: str, end_iso: str) -> Dict[str, List[Dict[str, Any]]]:
+    """单次区间请求拉取百度财经日历（start_iso ~ end_iso，格式 YYYY-MM-DD）"""
+    from curl_cffi import requests as curl_requests
+    import akshare.news.news_baidu as nb
 
-    df = akshare_call_with_retry(
-        ak.news_economic_baidu,
-        date=date_str_compact,
-        max_retries=1,
-        base_delay=1.0,
+    headers = {
+        "accept": "application/vnd.finance-web.v1+json",
+        "accept-language": "en,zh-CN;q=0.9,zh;q=0.8",
+        "origin": "https://finance.baidu.com",
+        "referer": "https://finance.baidu.com/",
+        "user-agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
+        ),
+    }
+    headers["cookie"] = nb._get_baidu_cookie(headers.copy())
+
+    resp = curl_requests.get(
+        url=BAIDU_CALENDAR_URL,
+        params={
+            "start_date": start_iso,
+            "end_date": end_iso,
+            "pn": "0",
+            "rn": "100",
+            "cate": "economic_data",
+            "finClientType": "pc",
+        },
+        headers=headers,
+        impersonate="chrome110",
+        timeout=12,
     )
-    if df is None or df.empty:
-        return []
+    resp.raise_for_status()
+    payload = resp.json()
 
-    items: List[Dict[str, Any]] = []
-    for _, row in df.iterrows():
-        imp_raw = row.get("重要性", 1)
-        try:
-            imp = int(imp_raw)
-        except (TypeError, ValueError):
-            imp = 1
-        if imp < 2:
+    calendar_info = (payload.get("Result") or {}).get("calendarInfo") or []
+    by_date: Dict[str, List[Dict[str, Any]]] = {}
+
+    for day_block in calendar_info:
+        if not isinstance(day_block, dict):
             continue
+        fallback_date = _clean_val(day_block.get("date"))
+        raw_list = day_block.get("list") or []
+        for raw in raw_list:
+            if not isinstance(raw, dict):
+                continue
+            try:
+                imp = int(raw.get("star") or 1)
+            except (TypeError, ValueError):
+                imp = 1
+            if imp < 2:
+                continue
 
-        title = _clean_val(row.get("事件"))
-        if not title:
-            continue
+            title = _clean_val(raw.get("title"))
+            date_iso = _clean_val(raw.get("date")) or fallback_date
+            if not title or not date_iso:
+                continue
 
-        raw_date = row.get("日期")
-        date_iso = str(raw_date)[:10] if raw_date is not None else f"{date_str_compact[:4]}-{date_str_compact[4:6]}-{date_str_compact[6:8]}"
-        time_str = _clean_val(row.get("时间")) or "--:--"
-        region = _clean_val(row.get("地区")) or "全球"
+            time_str = _clean_val(raw.get("time")) or "--:--"
+            region = _clean_val(raw.get("region")) or "全球"
 
-        items.append({
-            "date": date_iso,
-            "time": time_str[:5],
-            "region": region,
-            "title": title,
-            "actual": _clean_val(row.get("公布")),
-            "forecast": _clean_val(row.get("预期")),
-            "previous": _clean_val(row.get("前值")),
-            "importance": min(3, max(1, imp)),
-            "source": "baidu",
-        })
-    return items
+            by_date.setdefault(date_iso, []).append({
+                "date": date_iso,
+                "time": time_str[:5],
+                "region": region,
+                "title": title,
+                "actual": _clean_val(raw.get("pubVal")),
+                "forecast": _clean_val(raw.get("indicateVal")),
+                "previous": _clean_val(raw.get("formerVal")),
+                "importance": min(3, max(1, imp)),
+                "source": "baidu",
+            })
+
+    return by_date
 
 
 def _fetch_forexfactory_week() -> List[Dict[str, Any]]:
@@ -190,7 +224,7 @@ class EconomicCalendar:
 
     @staticmethod
     @cached(
-        "market_us:economic_calendar_v2",
+        "market_us:economic_calendar_v3",
         ttl=1800,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
@@ -199,41 +233,31 @@ class EconomicCalendar:
         now = get_beijing_time()
         today_str = now.strftime("%Y-%m-%d")
         tomorrow_str = (now + timedelta(days=1)).strftime("%Y-%m-%d")
+        end_str = (now + timedelta(days=6)).strftime("%Y-%m-%d")
 
         events_by_date: Dict[str, List[Dict[str, Any]]] = {}
         sources_used: List[str] = []
 
-        # 1. 错峰拉取百度财经日历（今天 + 未来 2 天，每次间隔 2.5s 防止 403）
-        baidu_days_ok = 0
-        for offset in range(3):
-            target_dt = now + timedelta(days=offset)
-            compact = target_dt.strftime("%Y%m%d")
-            iso_day = target_dt.strftime("%Y-%m-%d")
-            try:
-                if offset > 0:
-                    time.sleep(2.5)
-                day_items = _fetch_baidu_day(compact)
-                if day_items:
-                    events_by_date[iso_day] = day_items
-                    baidu_days_ok += 1
-            except Exception as exc:
-                logger.warning(f"[Calendar] 百度日历 {iso_day} 拉取受限/跳过: {exc}")
-                # 若触发 403 立即停止继续请求百度，交由 ForexFactory 兜底
-                break
+        # 1. 主源：单次区间请求拉取百度财经日历（今天至未来 6 天，杜绝循环请求触发 403）
+        try:
+            baidu_by_date = _fetch_baidu_range(today_str, end_str)
+            if baidu_by_date:
+                events_by_date.update(baidu_by_date)
+                sources_used.append("百度财经日历")
+        except Exception as exc:
+            logger.warning(f"[Calendar] 百度日历区间拉取受限/跳过 ({today_str}~{end_str}): {exc}")
 
-        if baidu_days_ok > 0:
-            sources_used.append("百度财经日历")
-
-        # 2. 拉取 ForexFactory 本周 JSON 补齐周内其余日期或兜底
+        # 2. 兜底：ForexFactory 周度 JSON 补齐缺失日期
         ff_items = _fetch_forexfactory_week()
         if ff_items:
-            sources_used.append("ForexFactory")
             for item in ff_items:
                 d = item["date"]
                 if d < today_str:
                     continue
                 if d not in events_by_date:
                     events_by_date.setdefault(d, []).append(item)
+            if any(items[0]["source"] == "forexfactory" for items in events_by_date.values() if items):
+                sources_used.append("ForexFactory")
 
         all_events: List[Dict[str, Any]] = []
         for d in sorted(events_by_date.keys()):
