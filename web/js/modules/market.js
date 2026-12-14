@@ -375,9 +375,11 @@ class WesternMarketController {
 
     async loadEconomicCalendar() {
         this._bindCalendarEvents();
+        const container = document.getElementById('global-economic-calendar');
         try {
             const data = await api.getEconomicCalendar();
             if (data && data._warming_up) {
+                if (container) container.classList.remove('single-col');
                 utils.renderWarmingUp('global-economic-calendar');
                 this._calRetryCount = (this._calRetryCount || 0) + 1;
                 if (this._calRetryCount <= 6 && !this._calRetryTimer) {
@@ -393,6 +395,7 @@ class WesternMarketController {
             this.renderEconomicCalendar();
         } catch (error) {
             console.error('加载宏观财经日历失败:', error);
+            if (container) container.classList.remove('single-col');
             utils.renderError('global-economic-calendar', '宏观财经日历加载失败');
         }
     }
@@ -428,6 +431,7 @@ class WesternMarketController {
 
         const data = this.calendarData;
         if (!data || data.error || !Array.isArray(data.events)) {
+            container.classList.remove('single-col');
             utils.renderError('global-economic-calendar', (data && (data.error || data.message)) || '暂无宏观财经日历数据');
             return;
         }
@@ -451,6 +455,7 @@ class WesternMarketController {
         });
 
         if (filtered.length === 0) {
+            container.classList.remove('single-col');
             container.innerHTML = '<div class="calendar-empty">当前筛选条件下暂无重要公开数据</div>';
             return;
         }
@@ -467,7 +472,9 @@ class WesternMarketController {
             grouped.get(item.date).push(item);
         });
 
-        const sectionsHtml = [];
+        container.classList.toggle('single-col', grouped.size === 1);
+
+        const colsHtml = [];
         grouped.forEach((dayItems, dateStr) => {
             const { tag, label } = this._formatCalendarDayHeader(dateStr, data.today_date, data.tomorrow_date);
             const isToday = dateStr === data.today_date;
@@ -475,44 +482,53 @@ class WesternMarketController {
                 ? `<span class="calendar-day-tag${isToday ? ' is-today' : ''}">${this._escapeHtml(tag)}</span>`
                 : '';
 
-            sectionsHtml.push(`
-                <div class="calendar-day-header">
-                    ${tagHtml}
-                    <span class="calendar-day-label">${this._escapeHtml(label)}</span>
-                    <span class="calendar-day-count">${dayItems.length} 项</span>
-                </div>
-            `);
-
-            dayItems.forEach((item) => {
+            const itemsHtml = dayItems.map((item) => {
                 const imp = Math.min(3, Math.max(1, Number(item.importance || 2)));
                 const stars = '★'.repeat(imp);
                 const starCls = imp >= 3 ? 'imp-high' : 'imp-mid';
                 const timeLabel = item.time || '--:--';
 
-                const actualVal = item.actual != null ? this._escapeHtml(item.actual) : '待公布';
-                const actualCls = item.actual != null ? 'cal-actual-ready' : 'cal-actual-pending';
-                const forecastVal = item.forecast != null ? this._escapeHtml(item.forecast) : '--';
-                const prevVal = item.previous != null ? this._escapeHtml(item.previous) : '--';
+                let metricsHtml = '';
+                if (item.actual == null && item.forecast == null && item.previous == null) {
+                    metricsHtml = '<span class="calendar-metric cal-actual-pending">事件 · <b>待公布</b></span>';
+                } else {
+                    const actualVal = item.actual != null ? this._escapeHtml(item.actual) : '待公布';
+                    const actualCls = item.actual != null ? 'cal-actual-ready' : 'cal-actual-pending';
+                    const forecastVal = item.forecast != null ? this._escapeHtml(item.forecast) : '--';
+                    const prevVal = item.previous != null ? this._escapeHtml(item.previous) : '--';
+                    metricsHtml = `
+                        <span class="calendar-metric ${actualCls}">公布 <b>${actualVal}</b></span>
+                        <span class="calendar-metric">预期 <b>${forecastVal}</b></span>
+                        <span class="calendar-metric">前值 <b>${prevVal}</b></span>
+                    `;
+                }
 
-                sectionsHtml.push(`
-                    <div class="calendar-row">
-                        <div class="calendar-left">
+                return `
+                    <div class="calendar-item">
+                        <div class="calendar-item-meta">
                             <span class="calendar-time">${this._escapeHtml(timeLabel)}</span>
                             <span class="calendar-region">${this._escapeHtml(item.region || '全球')}</span>
                             <span class="calendar-stars ${starCls}" title="重要度 ${imp} 星">${stars}</span>
-                            <span class="calendar-title">${this._escapeHtml(item.title)}</span>
                         </div>
-                        <div class="calendar-metrics">
-                            <span class="calendar-metric ${actualCls}">公布 <b>${actualVal}</b></span>
-                            <span class="calendar-metric">预期 <b>${forecastVal}</b></span>
-                            <span class="calendar-metric">前值 <b>${prevVal}</b></span>
-                        </div>
+                        <div class="calendar-item-title">${this._escapeHtml(item.title)}</div>
+                        <div class="calendar-item-metrics">${metricsHtml}</div>
                     </div>
-                `);
-            });
+                `;
+            }).join('');
+
+            colsHtml.push(`
+                <div class="calendar-day-col${isToday ? ' is-today' : ''}">
+                    <div class="calendar-col-head">
+                        ${tagHtml}
+                        <span class="calendar-day-label">${this._escapeHtml(label)}</span>
+                        <span class="calendar-day-count">${dayItems.length} 项</span>
+                    </div>
+                    <div class="calendar-col-body">${itemsHtml}</div>
+                </div>
+            `);
         });
 
-        container.innerHTML = sectionsHtml.join('');
+        container.innerHTML = colsHtml.join('');
     }
 
     async loadUSPolicyRate() {
