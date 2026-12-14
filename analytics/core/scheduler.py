@@ -426,6 +426,12 @@ def setup_default_jobs():
     )
 
     # 5. AI 产业链
+    from ..modules.ai.forward_pe import ForwardPEProvider
+    scheduler.add_simple_job(
+        job_id="warmup:ai:forward_pe",
+        func=lambda: warmup_cache(ForwardPEProvider.get_ai_forward_pe),
+        interval_minutes=720
+    )
     from ..modules.ai import AIOverview
     scheduler.add_market_job(
         job_id="warmup:ai:overview",
@@ -669,6 +675,8 @@ def initial_warmup():
 
 
         # AI
+        from ..modules.ai.forward_pe import ForwardPEProvider
+        warmup_cache(ForwardPEProvider.get_ai_forward_pe)
         from ..modules.ai import AIOverview
         warmup_cache(AIOverview.get_overview)
 
