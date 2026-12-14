@@ -483,6 +483,11 @@ def setup_default_jobs():
         func=lambda: warmup_cache(GoldFundFlows.get_spdr_etf_holdings),
         interval_minutes=720,
     )
+    scheduler.add_simple_job(
+        job_id="warmup:metals:sovereign_reserves",
+        func=lambda: warmup_cache(GoldFundFlows.get_sovereign_reserves),
+        interval_minutes=720,
+    )
 
     # =========================================================================
     # 超买超卖信号 (Overbought/Oversold Signals)
@@ -684,9 +689,11 @@ def initial_warmup():
         from ..modules.holdings.service import HoldingsService
         warmup_cache(HoldingsService.get_overview)
 
-        # Gold DXY / US10Y 联动
+        # Gold DXY / US10Y 联动 & 全球主权储备对照
         from ..modules.gold.dxy_correlation import GoldDxyCorrelation
         warmup_cache(GoldDxyCorrelation.get_gold_dxy_relation)
+        from ..modules.gold.reserves import GoldFundFlows
+        warmup_cache(GoldFundFlows.get_sovereign_reserves)
 
         # QDII
         from ..modules.qdii import get_qdii_passive_funds

@@ -58,6 +58,14 @@ def get_spdr_etf_holdings() -> Dict[str, Any]:
     return GoldFundFlows.get_spdr_etf_holdings()
 
 
+@router.get("/sovereign-reserves", summary="获取各国黄金储备与美债持有排行")
+@safe_endpoint
+def get_sovereign_reserves() -> Dict[str, Any]:
+    """获取各国官方黄金储备 Top 10 与各国美债持有 Top 10 对照"""
+    from ..modules.gold.reserves import GoldFundFlows
+    return GoldFundFlows.get_sovereign_reserves()
+
+
 @router.get("/dxy-relation", summary="获取美元指数与黄金联动分析")
 @safe_endpoint
 def get_gold_dxy_relation() -> Dict[str, Any]:

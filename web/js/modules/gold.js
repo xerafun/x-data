@@ -2,6 +2,11 @@ class GoldController {
     constructor() {
         this.chinaReservesData = null;
         this.spdrGoldETFData = null;
+        this.sovereignData = null;
+        this.ticChangeMode = 'yoy';
+        this._ticEventsBound = false;
+        this._sovRetryCount = 0;
+        this._sovRetryTimer = null;
         this.goldDxyData = null;
         this.currentDxyAnchor = 'us10y';
         this.currentDxyPeriod = '1y';
@@ -13,6 +18,7 @@ class GoldController {
     }
 
     async loadData() {
+        this._bindSovereignEvents();
         const promises = [
             api.getGoldSilverRatio().then(data => this.renderGoldSilver(data)),
             api.getMetalSpotPrices().then(data => this.renderMetalSpotPrices(data)),
@@ -20,6 +26,7 @@ class GoldController {
             api.getGoldOverboughtOversold().then(data => utils.renderOverboughtOversold('gold-obo-signal', data)),
             api.getChinaGoldReserves().then(data => this.renderChinaReserves(data)),
             api.getSPDRGoldETF().then(data => this.renderSPDRGoldETF(data)),
+            this.loadSovereignReserves(),
             api.getGoldDxyRelation().then(data => this.renderGoldDxySection(data)),
             this.loadUSDotPlot()
         ];
@@ -154,6 +161,42 @@ class GoldController {
                     this.switchSPDRPeriod(period);
                 };
             });
+        }
+
+        // Bind Global Gold Reserves Info Button
+        const globalGoldBtn = document.getElementById('info-global-gold-reserves');
+        if (globalGoldBtn) {
+            globalGoldBtn.onclick = () => {
+                utils.showInfoModal('各国官方黄金储备 Top 10 说明', `
+<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
+    <p style="font-size: 14px; margin-bottom: 8px;">展示全球前十大主权央行/官方黄金储备持有量（单位：吨），用于对照主要经济体“增金减债”的储备结构变化。</p>
+    <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
+        <li style="margin-bottom: 4px;"><b>基准数据</b>：采用世界黄金协会 (WGC) / 国际货币基金组织 (IMF IFS) 公开披露的官方黄金储备排行基准（美、德、意、法等传统储备大国持股量常年保持稳定）。</li>
+        <li style="margin-bottom: 4px;"><b>中国实时联动</b>：中国央行黄金储备每月自动对接国家外汇管理局最新披露值（1 万盎司 ≈ 0.311 吨）并动态重排位次。</li>
+    </ul>
+    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：右卡“各国美债持有”可对照观察各国增持黄金与减持美债的反向趋势。</p>
+</div>
+                `);
+            };
+            globalGoldBtn.style.display = 'flex';
+        }
+
+        // Bind Global TIC US Treasury Info Button
+        const globalTicBtn = document.getElementById('info-global-tic');
+        if (globalTicBtn) {
+            globalTicBtn.onclick = () => {
+                utils.showInfoModal('各国美债持有 Top 10 (TIC) 说明', `
+<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
+    <p style="font-size: 14px; margin-bottom: 8px;">展示美国财政部国际资本流动报告（<b>TIC Table 5: Major Foreign Holders of Treasury Securities</b>）公布的海外主要美债持有国与地区排行。</p>
+    <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
+        <li style="margin-bottom: 4px;"><b>数据单位</b>：十亿美元（Billions of USD），按月末持仓市值/面值口径统计。</li>
+        <li style="margin-bottom: 4px;"><b>更新节奏</b>：美国财政部通常于每月月中旬滞后约 6 周公布前月数据，包含近 13 个月历史，支持切换查看<b>近 1 年</b>与<b>近 1 月</b>净增减。</li>
+        <li style="margin-bottom: 4px;"><b>托管地说明</b>：比利时、卢森堡、开曼群岛、英国等同时承担国际金融托管中心职能，部分数值包含全球机构代持份额。</li>
+    </ul>
+</div>
+                `);
+            };
+            globalTicBtn.style.display = 'flex';
         }
 
         if (window.lucide) {
@@ -567,6 +610,180 @@ class GoldController {
         if (subtitle) {
             subtitle.textContent = period === 'annual' ? '年度期末持仓总量 (吨)' : '月度期末持仓总量 (吨)';
         }
+    }
+
+    _bindSovereignEvents() {
+        if (this._ticEventsBound) return;
+        this._ticEventsBound = true;
+
+        const toggle = document.getElementById('tic-change-toggle');
+        if (toggle) {
+            toggle.querySelectorAll('span[data-mode]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.dataset.mode;
+                    if (!mode || mode === this.ticChangeMode) return;
+                    this.ticChangeMode = mode;
+                    toggle.querySelectorAll('span[data-mode]').forEach((s) => {
+                        s.classList.toggle('active', s === btn);
+                    });
+                    if (this.sovereignData) {
+                        this._renderGlobalUSTreasury(this.sovereignData.us_treasury);
+                    }
+                });
+            });
+        }
+    }
+
+    async loadSovereignReserves() {
+        try {
+            const data = await api.getSovereignReserves();
+            if (data && data._warming_up) {
+                utils.renderWarmingUp('global-gold-reserves');
+                utils.renderWarmingUp('global-us-treasury');
+                this._sovRetryCount += 1;
+                if (this._sovRetryCount <= 6 && !this._sovRetryTimer) {
+                    this._sovRetryTimer = setTimeout(() => {
+                        this._sovRetryTimer = null;
+                        this.loadSovereignReserves();
+                    }, 5000);
+                }
+                return;
+            }
+            this._sovRetryCount = 0;
+            this.renderSovereignReserves(data);
+        } catch (error) {
+            console.error('加载全球主权储备对照失败:', error);
+            utils.renderError('global-gold-reserves', '各国黄金储备加载失败');
+            utils.renderError('global-us-treasury', '各国美债持有加载失败');
+        }
+    }
+
+    renderSovereignReserves(data) {
+        if (!data || data._error || data.error) {
+            const msg = (data && (data.message || data.error)) || '暂无主权储备数据';
+            utils.renderError('global-gold-reserves', msg);
+            utils.renderError('global-us-treasury', msg);
+            return;
+        }
+        this.sovereignData = data;
+        this._renderGlobalGoldReserves(data.gold_reserves);
+        this._renderGlobalUSTreasury(data.us_treasury);
+    }
+
+    _escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    _renderGlobalGoldReserves(goldData) {
+        const container = document.getElementById('global-gold-reserves');
+        if (!container) return;
+
+        if (!goldData || goldData.error || !Array.isArray(goldData.items) || goldData.items.length === 0) {
+            utils.renderError('global-gold-reserves', (goldData && goldData.error) || '暂无各国黄金储备数据');
+            return;
+        }
+
+        const items = goldData.items;
+        const maxTonnes = Math.max(...items.map((x) => Number(x.tonnes) || 0), 1);
+
+        let chinaMomText = '';
+        const rowsHtml = items.map((item) => {
+            const tonnes = Number(item.tonnes) || 0;
+            const pct = Math.max(4, (tonnes / maxTonnes) * 100).toFixed(1);
+            const chinaCls = item.is_china ? ' is-china' : '';
+            const liveTag = item.is_live ? '<span class="sov-live-tag">实时</span>' : '';
+            if (item.is_china && item.mom_tonnes != null && !Number.isNaN(Number(item.mom_tonnes))) {
+                const mv = Number(item.mom_tonnes);
+                chinaMomText = ` · ${mv > 0 ? '+' : ''}${mv.toFixed(1)}t`;
+            }
+
+            return `
+                <div class="sov-row${chinaCls}">
+                    <span class="sov-rank">${item.rank}</span>
+                    <span class="sov-country">${this._escapeHtml(item.country)}${liveTag}</span>
+                    <div class="sov-bar-track">
+                        <div class="sov-bar-fill is-gold" style="width: ${pct}%;"></div>
+                    </div>
+                    <div class="sov-val-group">
+                        <span class="sov-main-val">${tonnes.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} 吨</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        const footLeft = `基准口径：WGC/IMF (${this._escapeHtml(goldData.benchmark_date || '--')})`;
+        const footRight = goldData.china_live_date
+            ? `中国实时联动外汇局 (${this._escapeHtml(goldData.china_live_date)}${chinaMomText})`
+            : '单位：公吨';
+
+        container.innerHTML = `
+            ${rowsHtml}
+            <div class="sov-footnote">
+                <span>${footLeft}</span>
+                <span>${footRight}</span>
+            </div>
+        `;
+    }
+
+    _renderGlobalUSTreasury(ticData) {
+        const container = document.getElementById('global-us-treasury');
+        if (!container) return;
+
+        if (!ticData || ticData.error || !Array.isArray(ticData.items) || ticData.items.length === 0) {
+            utils.renderError('global-us-treasury', (ticData && ticData.error) || '暂无各国美债持有数据');
+            return;
+        }
+
+        const items = ticData.items;
+        const maxHoldings = Math.max(...items.map((x) => Number(x.holdings_b) || 0), 1);
+        const useMom = this.ticChangeMode === 'mom';
+
+        const rowsHtml = items.map((item) => {
+            const holdings = Number(item.holdings_b) || 0;
+            const pct = Math.max(4, (holdings / maxHoldings) * 100).toFixed(1);
+            const chinaCls = item.is_china ? ' is-china' : '';
+            const deltaRaw = useMom ? item.mom_b : item.yoy_b;
+            let deltaHtml = '<span class="sov-delta">--</span>';
+            if (deltaRaw != null && !Number.isNaN(Number(deltaRaw))) {
+                const d = Number(deltaRaw);
+                const sign = d > 0 ? '+' : '';
+                const cls = d > 0 ? 'is-pos' : d < 0 ? 'is-neg' : '';
+                deltaHtml = `<span class="sov-delta ${cls}">${sign}${d.toFixed(1)}B</span>`;
+            }
+
+            return `
+                <div class="sov-row${chinaCls}">
+                    <span class="sov-rank">${item.rank}</span>
+                    <span class="sov-country">${this._escapeHtml(item.country)}</span>
+                    <div class="sov-bar-track">
+                        <div class="sov-bar-fill is-tic" style="width: ${pct}%;"></div>
+                    </div>
+                    <div class="sov-val-group">
+                        <span class="sov-main-val">$${holdings.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}B</span>
+                        ${deltaHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        const totalT = ticData.foreign_total_b != null ? (Number(ticData.foreign_total_b) / 1000).toFixed(2) : null;
+        const totalDelta = useMom ? ticData.foreign_total_mom_b : ticData.foreign_total_yoy_b;
+        const periodTag = useMom ? '月变动' : '年变动';
+        const totalDeltaStr = (totalDelta != null && !Number.isNaN(Number(totalDelta)))
+            ? ` (${periodTag} ${Number(totalDelta) > 0 ? '+' : ''}${Number(totalDelta).toFixed(1)}B)`
+            : '';
+
+        container.innerHTML = `
+            ${rowsHtml}
+            <div class="sov-footnote">
+                <span>${totalT ? `海外总持仓 $${totalT}T${totalDeltaStr}` : ''}</span>
+                <span>截至 ${this._escapeHtml(ticData.date || '--')} · ${this._escapeHtml(ticData.source || '美国财政部 TIC')}</span>
+            </div>
+        `;
     }
 
     // =========================================================================
