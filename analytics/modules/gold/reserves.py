@@ -263,12 +263,16 @@ class GoldFundFlows:
                     "net_change_tonnes": round((float(row['net_change']) if not pd.isna(row['net_change']) else 0.0) * 0.311035, 2)
                 })
             
+            yoy_change = float(df.tail(12)['net_change'].sum()) if len(df) >= 12 else float(df['net_change'].sum())
+            yoy_change_tonnes = round(yoy_change * 0.311035, 2)
+
             return {
                 "date": formatted_date,
                 "current_value": round(current_val, 1),
                 "current_tonnes": current_tonnes,
                 "net_change": round(net_change, 1),
                 "net_change_tonnes": net_change_tonnes,
+                "yoy_change_tonnes": yoy_change_tonnes,
                 "percentile": percentile,
                 "historical_high": round(hist_max * 0.311035, 1),
                 "historical_low": round(hist_min * 0.311035, 1),
@@ -383,7 +387,7 @@ class GoldFundFlows:
 
     @staticmethod
     @cached(
-        "metals:reserves:sovereign_v1",
+        "metals:reserves:sovereign_v2",
         ttl=43200,
         stale_ttl=86400 * 14,
         sync_on_cold=True,
@@ -393,6 +397,7 @@ class GoldFundFlows:
         china_live_date: Optional[str] = None
         china_live_tonnes: Optional[float] = None
         china_mom_tonnes: Optional[float] = None
+        china_yoy_tonnes: Optional[float] = None
 
         try:
             china_res = GoldFundFlows.get_china_gold_reserves()
@@ -403,6 +408,15 @@ class GoldFundFlows:
                     china_live_tonnes = round(tonnes_val, 1)
                     china_live_date = china_data.get("date")
                     china_mom_tonnes = safe_float(china_data.get("net_change_tonnes"))
+                    if china_data.get("yoy_change_tonnes") is not None:
+                        china_yoy_tonnes = round(safe_float(china_data.get("yoy_change_tonnes")), 2)
+                    else:
+                        hist = china_data.get("monthly_history") or []
+                        if hist:
+                            china_yoy_tonnes = round(
+                                sum(safe_float(m.get("net_change_tonnes")) for m in hist[-12:]),
+                                2,
+                            )
         except Exception as exc:
             logger.warning(f"[Sovereign] 联动中国央行黄金储备失败，回退基准值: {exc}")
 
@@ -417,12 +431,14 @@ class GoldFundFlows:
                 "is_live": False,
                 "live_date": None,
                 "mom_tonnes": None,
+                "yoy_tonnes": None,
             }
             if entry["code"] == "CN" and china_live_tonnes is not None:
                 item["tonnes"] = china_live_tonnes
                 item["is_live"] = True
                 item["live_date"] = china_live_date
                 item["mom_tonnes"] = china_mom_tonnes
+                item["yoy_tonnes"] = china_yoy_tonnes
             gold_items.append(item)
 
         gold_items.sort(key=lambda x: x["tonnes"], reverse=True)
