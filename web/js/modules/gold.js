@@ -167,14 +167,14 @@ class GoldController {
         const globalGoldBtn = document.getElementById('info-global-gold-reserves');
         if (globalGoldBtn) {
             globalGoldBtn.onclick = () => {
-                utils.showInfoModal('各国官方黄金储备 Top 10 说明', `
+                utils.showInfoModal('官方黄金储备 Top 10 说明', `
 <div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;">展示全球前十大主权央行/官方黄金储备持有量（单位：吨），用于对照主要经济体“增金减债”的储备结构变化。</p>
+    <p style="font-size: 14px; margin-bottom: 8px;">展示全球前十大官方黄金储备持有量（单位：吨），用于对照主要经济体“增金减债”的储备结构变化。</p>
     <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
         <li style="margin-bottom: 4px;"><b>基准数据</b>：采用世界黄金协会 (WGC) / 国际货币基金组织 (IMF IFS) 公开披露的官方黄金储备排行基准（美、德、意、法等传统储备大国持股量常年保持稳定）。</li>
         <li style="margin-bottom: 4px;"><b>中国实时联动</b>：中国央行黄金储备每月自动对接国家外汇管理局最新披露值（1 万盎司 ≈ 0.311 吨）并动态重排位次。</li>
     </ul>
-    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：右卡“各国美债持有”可对照观察各国增持黄金与减持美债的反向趋势。</p>
+    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：右卡“海外美债持有”可对照观察主要经济体增持黄金与减持美债的反向趋势。</p>
 </div>
                 `);
             };
@@ -185,9 +185,9 @@ class GoldController {
         const globalTicBtn = document.getElementById('info-global-tic');
         if (globalTicBtn) {
             globalTicBtn.onclick = () => {
-                utils.showInfoModal('各国美债持有 Top 10 (TIC) 说明', `
+                utils.showInfoModal('海外美债持有 Top 10 (TIC) 说明', `
 <div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;">展示美国财政部国际资本流动报告（<b>TIC Table 5: Major Foreign Holders of Treasury Securities</b>）公布的海外主要美债持有国与地区排行。</p>
+    <p style="font-size: 14px; margin-bottom: 8px;">展示美国财政部国际资本流动报告（<b>TIC Table 5: Major Foreign Holders of Treasury Securities</b>）公布的海外主要美债持有国家与地区排行。</p>
     <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
         <li style="margin-bottom: 4px;"><b>数据单位</b>：十亿美元（Billions of USD），按月末持仓市值/面值口径统计。</li>
         <li style="margin-bottom: 4px;"><b>更新节奏</b>：美国财政部通常于每月月中旬滞后约 6 周公布前月数据，包含近 13 个月历史，支持切换查看<b>近 1 年</b>与<b>近 1 月</b>净增减。</li>
@@ -652,9 +652,9 @@ class GoldController {
             this._sovRetryCount = 0;
             this.renderSovereignReserves(data);
         } catch (error) {
-            console.error('加载全球主权储备对照失败:', error);
-            utils.renderError('global-gold-reserves', '各国黄金储备加载失败');
-            utils.renderError('global-us-treasury', '各国美债持有加载失败');
+            console.error('加载全球黄金与美债持有对照失败:', error);
+            utils.renderError('global-gold-reserves', '官方黄金储备加载失败');
+            utils.renderError('global-us-treasury', '海外美债持有加载失败');
         }
     }
 
@@ -683,7 +683,7 @@ class GoldController {
         if (!container) return;
 
         if (!goldData || goldData.error || !Array.isArray(goldData.items) || goldData.items.length === 0) {
-            utils.renderError('global-gold-reserves', (goldData && goldData.error) || '暂无各国黄金储备数据');
+            utils.renderError('global-gold-reserves', (goldData && goldData.error) || '暂无官方黄金储备数据');
             return;
         }
 
@@ -734,7 +734,7 @@ class GoldController {
         if (!container) return;
 
         if (!ticData || ticData.error || !Array.isArray(ticData.items) || ticData.items.length === 0) {
-            utils.renderError('global-us-treasury', (ticData && ticData.error) || '暂无各国美债持有数据');
+            utils.renderError('global-us-treasury', (ticData && ticData.error) || '暂无海外美债持有数据');
             return;
         }
 

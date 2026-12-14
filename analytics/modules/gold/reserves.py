@@ -2,7 +2,7 @@
 获取黄金资金面/基本面宏观数据：
 1. 中国央行黄金与外汇储备 (macro_china_foreign_exchange_gold)
 2. 全球最大黄金 ETF (SPDR Gold Trust) 持仓 (macro_cons_gold)
-3. 全球主权储备对照：各国官方黄金储备 Top 10 (WGC/IMF + 中国实时联动) 与各国美债持有 Top 10 (美国财政部 TIC)
+3. 全球黄金与美债持有对照：官方黄金储备 Top 10 (WGC/IMF + 中国实时联动) 与海外美债持有 Top 10 (美国财政部 TIC)
 """
 
 import akshare as ak
@@ -433,7 +433,7 @@ class GoldFundFlows:
             tic_raw = _fetch_tic_table5_text()
             us_treasury = parse_tic_table5(tic_raw, top_n=10)
         except Exception as exc:
-            logger.error(f"❌ 获取各国美债持有排行失败: {exc}")
+            logger.error(f"❌ 获取海外美债持有排行失败: {exc}")
             us_treasury = {"error": str(exc), "items": []}
 
         return {
