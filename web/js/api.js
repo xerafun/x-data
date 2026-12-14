@@ -87,18 +87,21 @@ class API {
     }
 
     _buildURL(endpoint, forceRefresh = false) {
-        // 本地开发环境 (localhost / 127.0.0.1 / file:) 自动直连生产 API 服务器
-        const isLocal = window.location.hostname === 'localhost' || 
-                        window.location.hostname === '127.0.0.1' || 
-                        window.location.protocol === 'file:';
-        const baseOrigin = isLocal ? 'https://data.xerafun.com' : window.location.origin;
+        // file:// 或纯静态端口默认走线上 API；本地后端端口 (8080 / 2012) 或 ?api=local 直连同源本地后端
+        const params = new URLSearchParams(window.location.search);
+        const apiMode = params.get('api');
+        const isFile = window.location.protocol === 'file:';
+        const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const isLocalBackendPort = window.location.port === '8080' || window.location.port === '2012';
+        const useProdAPI = isFile || (isLocalHost && apiMode !== 'local' && (!isLocalBackendPort || apiMode === 'prod'));
+        const baseOrigin = useProdAPI ? 'https://data.xerafun.com' : window.location.origin;
         const url = new URL(`${this.baseURL}${endpoint}`, baseOrigin);
         if (forceRefresh) {
             url.searchParams.set('_refresh', this.forceRefreshToken);
         }
         // 自动附加防缓存时间戳 _t，彻底避免微信/移动端 WebView 缓存动态接口数据
         url.searchParams.set('_t', Date.now().toString());
-        return isLocal ? url.toString() : (url.pathname + url.search);
+        return useProdAPI ? url.toString() : (url.pathname + url.search);
     }
 
     async _executeRequest(url, config, endpoint) {

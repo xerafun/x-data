@@ -42,35 +42,65 @@ IMPACT_MAP = {
     "Low": 1,
 }
 
-# ForexFactory 常见核心宏观指标中英文映射（用于英文兜底）
+# ForexFactory 常见核心宏观指标中英文映射（更具体的前缀放前面，避免被通用词抢先匹配）
 TITLE_CN_KEYWORDS = (
     ("Non-Farm Employment Change", "美国非农就业人数变动"),
+    ("Employment Change", "就业人数变动"),
     ("Unemployment Rate", "失业率"),
+    ("Median CPI y/y", "中位数 CPI 年率"),
+    ("Trimmed CPI y/y", "截尾均值 CPI 年率"),
     ("Core CPI m/m", "核心 CPI 月率"),
     ("Core CPI y/y", "核心 CPI 年率"),
     ("CPI m/m", "CPI 月率"),
     ("CPI y/y", "CPI 年率"),
     ("Core PPI m/m", "核心 PPI 月率"),
+    ("Core PPI y/y", "核心 PPI 年率"),
     ("PPI m/m", "PPI 月率"),
+    ("PPI y/y", "PPI 年率"),
     ("Core PCE Price Index m/m", "核心 PCE 物价指数月率"),
+    ("Core PCE Price Index y/y", "核心 PCE 物价指数年率"),
     ("Federal Funds Rate", "美联储利率决议"),
     ("FOMC Statement", "美联储 FOMC 声明"),
     ("FOMC Press Conference", "美联储主席新闻发布会"),
     ("FOMC Economic Projections", "美联储 FOMC 经济预测 (SEP)"),
     ("FOMC Meeting Minutes", "美联储 FOMC 会议纪要"),
-    ("Retail Sales m/m", "零售销售月率"),
     ("Core Retail Sales m/m", "核心零售销售月率"),
+    ("Retail Sales m/m", "零售销售月率"),
     ("Unemployment Claims", "初请失业金人数"),
     ("GDP q/q", "GDP 季率"),
+    ("GDP y/y", "GDP 年率"),
     ("Flash Manufacturing PMI", "制造业 PMI 初值"),
     ("Flash Services PMI", "服务业 PMI 初值"),
     ("ISM Manufacturing PMI", "ISM 制造业 PMI"),
     ("ISM Services PMI", "ISM 非制造业 PMI"),
+    ("MPC Official Bank Rate Votes", "央行利率决议投票比"),
+    ("Official Bank Rate", "央行利率决议"),
+    ("Monetary Policy Summary", "央行货币政策摘要"),
     ("Monetary Policy Statement", "央行货币政策声明"),
+    ("ECB Press Conference", "欧洲央行新闻发布会"),
+    ("BOJ Press Conference", "日本央行新闻发布会"),
     ("Official Cash Rate", "官方现金利率"),
     ("BOJ Policy Rate", "日本央行政策利率"),
     ("Main Refinancing Rate", "欧洲央行主要再融资利率"),
 )
+
+MAJOR_CN_KEYWORDS = (
+    "CPI",
+    "PPI",
+    "GDP",
+    "PMI",
+    "LPR",
+    "贷款市场报价利率",
+    "社会融资",
+    "社融",
+    "M2",
+    "社会消费品零售",
+    "规模以上工业增加值",
+    "贸易帐",
+    "进出口",
+)
+
+CORE_EVENT_KEYWORDS = ("利率", "FOMC", "CPI", "非农", "PCE", "GDP")
 
 
 def _clean_val(val: Any) -> Optional[str]:
@@ -90,8 +120,32 @@ def _clean_val(val: Any) -> Optional[str]:
 def _translate_ff_title(title: str, region: str) -> str:
     for eng, cn in TITLE_CN_KEYWORDS:
         if eng.lower() in title.lower():
-            return f"{region}{cn}" if not cn.startswith(region) else cn
+            if cn.startswith(region) or cn.startswith(("欧洲央行", "日本央行")):
+                return cn
+            return f"{region}{cn}"
     return title
+
+
+def _is_major_cn_event(title: str) -> bool:
+    upper = str(title or "").upper()
+    return any(kw.upper() in upper for kw in MAJOR_CN_KEYWORDS)
+
+
+def _is_core_event(region: str, title: str) -> bool:
+    return region in ("美国", "中国") or any(kw in str(title or "") for kw in CORE_EVENT_KEYWORDS)
+
+
+def _is_fallback_major_event(item: Dict[str, Any]) -> bool:
+    region = str(item.get("region") or "")
+    title = str(item.get("title") or "")
+    if region == "中国" and _is_major_cn_event(title):
+        return True
+    if int(item.get("importance") or 0) >= 3:
+        return True
+    if region in ("美国", "中国", "欧元区", "英国", "日本"):
+        upper = title.upper()
+        return any(kw in upper for kw in ("CPI", "PPI", "GDP", "PMI", "利率", "非农", "零售", "失业率", "PCE", "LPR", "FOMC"))
+    return False
 
 
 def _fetch_baidu_range(start_iso: str, end_iso: str) -> Dict[str, List[Dict[str, Any]]]:
@@ -190,7 +244,7 @@ def _fetch_forexfactory_week() -> List[Dict[str, Any]]:
         if not isinstance(raw, dict):
             continue
         imp = IMPACT_MAP.get(str(raw.get("impact", "")), 1)
-        if imp < 2:
+        if imp < 3:
             continue
 
         dt_str = _clean_val(raw.get("date"))
@@ -224,7 +278,7 @@ class EconomicCalendar:
 
     @staticmethod
     @cached(
-        "market_us:economic_calendar_v4",
+        "market_us:economic_calendar_v5",
         ttl=1800,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
@@ -236,33 +290,64 @@ class EconomicCalendar:
         end_str = (now + timedelta(days=6)).strftime("%Y-%m-%d")
 
         events_by_date: Dict[str, List[Dict[str, Any]]] = {}
+        seen_keys = set()
         sources_used: List[str] = []
 
-        # 1. 主源：单次区间请求拉取百度财经日历（今天至未来 6 天，杜绝循环请求触发 403）
+        def _append_event(event: Dict[str, Any]) -> None:
+            key = (event["date"], event["time"], event["region"], event["title"])
+            if key in seen_keys:
+                return
+            seen_keys.add(key)
+            events_by_date.setdefault(event["date"], []).append(event)
+
+        # 1. 主源：ForexFactory 周度高重要度（3 星 High）宏观大事
+        ff_items = _fetch_forexfactory_week()
+        has_ff_upcoming = False
+        for item in ff_items:
+            if item["date"] < today_str:
+                continue
+            has_ff_upcoming = True
+            _append_event({
+                **item,
+                "importance": 3,
+                "is_core": _is_core_event(item["region"], item["title"]),
+            })
+        if has_ff_upcoming:
+            sources_used.append("ForexFactory")
+
+        # 2. 百度日历：正常情况下仅补充中国一线宏观指标；若 ForexFactory 无数据则作为重磅大事兜底
         try:
             baidu_by_date = _fetch_baidu_range(today_str, end_str)
-            if baidu_by_date:
-                events_by_date.update(baidu_by_date)
-                sources_used.append("百度财经日历")
         except Exception as exc:
             logger.warning(f"[Calendar] 百度日历区间拉取受限/跳过 ({today_str}~{end_str}): {exc}")
+            baidu_by_date = {}
 
-        # 2. 兜底：ForexFactory 周度 JSON 补齐缺失日期（保留同日多条事件，不重复覆盖百度已有日期）
-        baidu_dates = set(events_by_date.keys())
-        ff_items = _fetch_forexfactory_week()
-        if ff_items:
-            for item in ff_items:
-                d = item["date"]
-                if d < today_str:
-                    continue
-                if d not in baidu_dates:
-                    events_by_date.setdefault(d, []).append(item)
-            if any(items[0]["source"] == "forexfactory" for items in events_by_date.values() if items):
-                sources_used.append("ForexFactory")
+        baidu_used = False
+        for d, day_items in baidu_by_date.items():
+            if d < today_str:
+                continue
+            for raw_item in day_items:
+                if has_ff_upcoming:
+                    if raw_item.get("region") == "中国" and _is_major_cn_event(raw_item.get("title", "")):
+                        _append_event({**raw_item, "importance": 3, "is_core": True})
+                        baidu_used = True
+                elif _is_fallback_major_event(raw_item):
+                    _append_event({
+                        **raw_item,
+                        "importance": 3,
+                        "is_core": _is_core_event(raw_item.get("region", ""), raw_item.get("title", "")),
+                    })
+                    baidu_used = True
+
+        if baidu_used:
+            sources_used.append("百度财经日历")
 
         all_events: List[Dict[str, Any]] = []
         for d in sorted(events_by_date.keys()):
-            day_list = sorted(events_by_date[d], key=lambda x: (-x["importance"], x["time"]))
+            day_list = sorted(
+                events_by_date[d],
+                key=lambda x: (x["time"], -int(bool(x.get("is_core"))), x["title"]),
+            )
             all_events.extend(day_list)
 
         if not all_events:
