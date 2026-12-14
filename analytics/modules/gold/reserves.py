@@ -2,15 +2,182 @@
 获取黄金资金面/基本面宏观数据：
 1. 中国央行黄金与外汇储备 (macro_china_foreign_exchange_gold)
 2. 全球最大黄金 ETF (SPDR Gold Trust) 持仓 (macro_cons_gold)
+3. 全球主权储备对照：各国官方黄金储备 Top 10 (WGC/IMF + 中国实时联动) 与各国美债持有 Top 10 (美国财政部 TIC)
 """
 
 import akshare as ak
+import os
 import pandas as pd
-from typing import Dict, Any
+from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 from ...core.cache import cached
 from ...core.config import settings
 from ...core.utils import safe_float, get_beijing_time, akshare_call_with_retry
 from ...core.logger import logger
+
+TIC_TABLE5_URL = "https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table5.txt"
+WGC_GOLD_BENCHMARK_DATE = "2026-Q3"
+
+# WGC/IMF 官方黄金储备 Top 10 基准（单位：吨；中国条目会在运行时自动替换为外汇局最新月度实盘值）
+WGC_GOLD_BENCHMARK: List[Dict[str, Any]] = [
+    {"code": "US", "country": "美国", "en": "United States", "tonnes": 8133.5},
+    {"code": "DE", "country": "德国", "en": "Germany", "tonnes": 3350.3},
+    {"code": "IT", "country": "意大利", "en": "Italy", "tonnes": 2451.8},
+    {"code": "FR", "country": "法国", "en": "France", "tonnes": 2437.0},
+    {"code": "CN", "country": "中国", "en": "China", "tonnes": 2410.0},
+    {"code": "RU", "country": "俄罗斯", "en": "Russia", "tonnes": 2298.5},
+    {"code": "CH", "country": "瑞士", "en": "Switzerland", "tonnes": 1039.9},
+    {"code": "IN", "country": "印度", "en": "India", "tonnes": 880.2},
+    {"code": "JP", "country": "日本", "en": "Japan", "tonnes": 846.0},
+    {"code": "PL", "country": "波兰", "en": "Poland", "tonnes": 632.0},
+]
+
+TIC_COUNTRY_CN_MAP: Dict[str, str] = {
+    "Japan": "日本",
+    "United Kingdom": "英国",
+    "China, Mainland": "中国内地",
+    "Belgium": "比利时",
+    "Cayman Islands": "开曼群岛",
+    "Canada": "加拿大",
+    "Luxembourg": "卢森堡",
+    "Ireland": "爱尔兰",
+    "France": "法国",
+    "Taiwan": "中国台湾",
+    "Switzerland": "瑞士",
+    "Singapore": "新加坡",
+    "Hong Kong": "中国香港",
+    "India": "印度",
+    "Norway": "挪威",
+    "Brazil": "巴西",
+    "Korea, South": "韩国",
+    "Saudi Arabia": "沙特阿拉伯",
+    "Bermuda": "百慕大",
+    "Germany": "德国",
+}
+
+
+def _parse_tic_num(raw: str) -> Optional[float]:
+    text = str(raw or "").strip().replace(",", "")
+    if not text or text.lower() in ("n.a.", "na", "--"):
+        return None
+    try:
+        return round(float(text), 1)
+    except ValueError:
+        return None
+
+
+def parse_tic_table5(raw_text: str, top_n: int = 10) -> Dict[str, Any]:
+    """解析美国财政部 TIC Table 5 (Major Foreign Holders of Treasury Securities)"""
+    lines = raw_text.splitlines()
+    header_idx = -1
+    dates: List[str] = []
+
+    for idx, line in enumerate(lines):
+        if line.startswith("Country\t"):
+            header_idx = idx
+            dates = [c.strip() for c in line.split("\t")[1:] if c.strip()]
+            break
+
+    if header_idx < 0 or not dates:
+        raise ValueError("TIC Table 5 格式异常：未找到 Country 表头")
+
+    latest_date = dates[0]
+    prev_date = dates[1] if len(dates) > 1 else None
+    yoy_idx = 12 if len(dates) >= 13 else (len(dates) - 1 if len(dates) > 1 else None)
+    yoy_date = dates[yoy_idx] if yoy_idx is not None else None
+
+    holders: List[Dict[str, Any]] = []
+    foreign_total_b: Optional[float] = None
+    foreign_total_mom_b: Optional[float] = None
+    foreign_total_yoy_b: Optional[float] = None
+
+    for line in lines[header_idx + 1:]:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("Notes:"):
+            break
+
+        parts = line.split("\t")
+        name = parts[0].strip()
+        if not name:
+            continue
+
+        lower_name = name.lower()
+        if lower_name == "grand total":
+            vals = [_parse_tic_num(c) for c in parts[1:]]
+            foreign_total_b = vals[0] if vals else None
+            if foreign_total_b is not None and len(vals) > 1 and vals[1] is not None:
+                foreign_total_mom_b = round(foreign_total_b - vals[1], 1)
+            if foreign_total_b is not None and yoy_idx is not None and len(vals) > yoy_idx and vals[yoy_idx] is not None:
+                foreign_total_yoy_b = round(foreign_total_b - vals[yoy_idx], 1)
+            continue
+
+        if lower_name == "all other" or lower_name.startswith("of which"):
+            continue
+
+        vals = [_parse_tic_num(c) for c in parts[1:]]
+        latest_val = vals[0] if vals else None
+        if latest_val is None:
+            continue
+
+        mom_b = (
+            round(latest_val - vals[1], 1)
+            if len(vals) > 1 and vals[1] is not None
+            else None
+        )
+        yoy_b = (
+            round(latest_val - vals[yoy_idx], 1)
+            if yoy_idx is not None and len(vals) > yoy_idx and vals[yoy_idx] is not None
+            else None
+        )
+
+        holders.append({
+            "country": TIC_COUNTRY_CN_MAP.get(name, name),
+            "en": name,
+            "holdings_b": latest_val,
+            "mom_b": mom_b,
+            "yoy_b": yoy_b,
+            "is_china": name == "China, Mainland",
+        })
+
+    holders.sort(key=lambda x: x["holdings_b"], reverse=True)
+    top_items = []
+    for rank, item in enumerate(holders[:top_n], start=1):
+        top_items.append({"rank": rank, **item})
+
+    return {
+        "date": latest_date,
+        "prev_date": prev_date,
+        "yoy_date": yoy_date,
+        "items": top_items,
+        "foreign_total_b": foreign_total_b,
+        "foreign_total_mom_b": foreign_total_mom_b,
+        "foreign_total_yoy_b": foreign_total_yoy_b,
+        "source": "美国财政部 TIC",
+    }
+
+
+def _fetch_tic_table5_text() -> str:
+    """拉取美国财政部 TIC Table 5 原始制表符文本（直连失败回退 CF Worker 代理）"""
+    from curl_cffi import requests as curl_requests
+
+    try:
+        resp = curl_requests.get(TIC_TABLE5_URL, impersonate="chrome120", timeout=12)
+        if resp.status_code == 200 and "Country\t" in resp.text:
+            return resp.text
+        logger.warning(f"[TIC] 直连返回异常 HTTP {resp.status_code}")
+    except Exception as exc:
+        logger.warning(f"[TIC] 直连失败: {exc}")
+
+    proxy_base = getattr(settings, "CF_WORKER_PROXY_URL", None) or os.getenv("CF_WORKER_PROXY_URL")
+    if proxy_base:
+        proxy_url = f"{proxy_base.rstrip('/')}?url={quote(TIC_TABLE5_URL, safe='')}"
+        resp = curl_requests.get(proxy_url, impersonate="chrome120", timeout=12)
+        if resp.status_code == 200 and "Country\t" in resp.text:
+            return resp.text
+
+    raise RuntimeError("无法获取美国财政部 TIC 美债持有数据")
 
 
 class GoldFundFlows:
@@ -213,3 +380,69 @@ class GoldFundFlows:
         except Exception as e:
             logger.error(f"❌ 获取 SPDR 黄金持仓失败: {e}")
             return {"error": str(e), "current_tonnes": 0.0}
+
+    @staticmethod
+    @cached(
+        "metals:reserves:sovereign_v1",
+        ttl=43200,
+        stale_ttl=86400 * 14,
+        sync_on_cold=True,
+    )
+    def get_sovereign_reserves() -> Dict[str, Any]:
+        """获取全球主要国家官方黄金储备 Top 10 与美债持有 Top 10 对照数据"""
+        china_live_date: Optional[str] = None
+        china_live_tonnes: Optional[float] = None
+        china_mom_tonnes: Optional[float] = None
+
+        try:
+            china_res = GoldFundFlows.get_china_gold_reserves()
+            china_data = china_res.get("data", china_res) if isinstance(china_res, dict) else {}
+            if isinstance(china_data, dict) and not china_data.get("error"):
+                tonnes_val = safe_float(china_data.get("current_tonnes"))
+                if tonnes_val > 0:
+                    china_live_tonnes = round(tonnes_val, 1)
+                    china_live_date = china_data.get("date")
+                    china_mom_tonnes = safe_float(china_data.get("net_change_tonnes"))
+        except Exception as exc:
+            logger.warning(f"[Sovereign] 联动中国央行黄金储备失败，回退基准值: {exc}")
+
+        gold_items: List[Dict[str, Any]] = []
+        for entry in WGC_GOLD_BENCHMARK:
+            item = {
+                "code": entry["code"],
+                "country": entry["country"],
+                "en": entry["en"],
+                "tonnes": entry["tonnes"],
+                "is_china": entry["code"] == "CN",
+                "is_live": False,
+                "live_date": None,
+                "mom_tonnes": None,
+            }
+            if entry["code"] == "CN" and china_live_tonnes is not None:
+                item["tonnes"] = china_live_tonnes
+                item["is_live"] = True
+                item["live_date"] = china_live_date
+                item["mom_tonnes"] = china_mom_tonnes
+            gold_items.append(item)
+
+        gold_items.sort(key=lambda x: x["tonnes"], reverse=True)
+        for rank, item in enumerate(gold_items, start=1):
+            item["rank"] = rank
+
+        try:
+            tic_raw = _fetch_tic_table5_text()
+            us_treasury = parse_tic_table5(tic_raw, top_n=10)
+        except Exception as exc:
+            logger.error(f"❌ 获取各国美债持有排行失败: {exc}")
+            us_treasury = {"error": str(exc), "items": []}
+
+        return {
+            "gold_reserves": {
+                "benchmark_date": WGC_GOLD_BENCHMARK_DATE,
+                "china_live_date": china_live_date,
+                "source": "WGC / IMF / 中国外汇局",
+                "items": gold_items,
+            },
+            "us_treasury": us_treasury,
+            "updated_at": get_beijing_time().strftime("%Y-%m-%d %H:%M:%S"),
+        }

@@ -5923,4 +5923,158 @@ body.modal-open {
     }
 }
 
+/* 全球主权储备对照 (Gold Tab) */
+.sov-card {
+    justify-content: flex-start;
+}
+
+.sov-card .card-header {
+    gap: 8px;
+}
+
+.sov-card .card-title {
+    white-space: nowrap;
+}
+
+#tic-change-toggle span {
+    white-space: nowrap;
+}
+
+.sov-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sov-row {
+    display: grid;
+    grid-template-columns: 20px 76px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.sov-row:hover {
+    background: var(--bg-subtle);
+}
+
+#global-gold-reserves .sov-row.is-china {
+    background: rgba(234, 179, 8, 0.10);
+}
+
+#global-us-treasury .sov-row.is-china {
+    background: rgba(37, 99, 235, 0.08);
+}
+
+.sov-rank {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.sov-country {
+    font-weight: 500;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sov-live-tag {
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 0 4px;
+    line-height: 1.45;
+    border-radius: 3px;
+    background: rgba(234, 179, 8, 0.16);
+    color: #a16207;
+    flex-shrink: 0;
+}
+
+.sov-bar-track {
+    height: 6px;
+    background: var(--bg-subtle);
+    border-radius: 999px;
+    overflow: hidden;
+    min-width: 32px;
+}
+
+.sov-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+.sov-bar-fill.is-gold {
+    background: #EAB308;
+}
+
+.sov-bar-fill.is-tic {
+    background: #2563eb;
+}
+
+.sov-val-group {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 8px;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+}
+
+.sov-main-val {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.sov-delta {
+    font-size: 11px;
+    font-weight: 600;
+    min-width: 56px;
+    text-align: right;
+    color: var(--text-secondary);
+}
+
+.sov-delta.is-pos {
+    color: var(--color-up, #ef4444);
+}
+
+.sov-delta.is-neg {
+    color: var(--color-down, #22c55e);
+}
+
+.sov-footnote {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-light);
+    font-size: 11px;
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+@media (max-width: 768px) {
+    .sov-row {
+        grid-template-columns: 18px 66px 1fr auto;
+        gap: 6px;
+        padding: 5px 4px;
+        font-size: 11.5px;
+    }
+    .sov-val-group {
+        gap: 5px;
+    }
+    .sov-delta {
+        min-width: 48px;
+        font-size: 10.5px;
+    }
+}
+
 

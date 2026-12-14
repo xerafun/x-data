@@ -302,6 +302,10 @@ class API {
         return this.request('/gold/etf-holdings');
     }
 
+    async getSovereignReserves() {
+        return this.request('/gold/sovereign-reserves');
+    }
+
     // 超买超卖信号 API
     async getCNOverboughtOversold(period = 'daily') {
         return this.request(`/market-asia/signals/overbought-oversold?period=${period}`);

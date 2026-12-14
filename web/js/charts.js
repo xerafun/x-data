@@ -565,10 +565,7 @@ class Charts {
                 type: 'bar',
                 data: changes,
                 itemStyle: {
-                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                        { offset: 0, color: '#e5a93b' },
-                        { offset: 1, color: '#dfa724' }
-                    ]),
+                    color: '#EAB308',
                     borderRadius: [2, 2, 0, 0]
                 }
             }]
@@ -653,13 +650,13 @@ class Charts {
                 data: tonnes,
                 showSymbol: false,
                 lineStyle: {
-                    color: '#dfa724',
+                    color: '#EAB308',
                     width: 2
                 },
                 areaStyle: {
                     color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                        { offset: 0, color: 'rgba(223, 167, 36, 0.3)' },
-                        { offset: 1, color: 'rgba(223, 167, 36, 0.0)' }
+                        { offset: 0, color: 'rgba(234, 179, 8, 0.25)' },
+                        { offset: 1, color: 'rgba(234, 179, 8, 0.0)' }
                     ])
                 }
             }]
