@@ -349,7 +349,8 @@ class AsiaMarketController {
 class WesternMarketController {
     constructor() {
         this.calendarData = null;
-        this.calendarHighOnly = false;
+        this.calendarSelectedDate = null;
+        this.calendarExpanded = false;
         this._calendarEventsBound = false;
     }
 
@@ -375,11 +376,9 @@ class WesternMarketController {
 
     async loadEconomicCalendar() {
         this._bindCalendarEvents();
-        const container = document.getElementById('global-economic-calendar');
         try {
             const data = await api.getEconomicCalendar();
             if (data && data._warming_up) {
-                if (container) container.classList.remove('single-col');
                 utils.renderWarmingUp('global-economic-calendar');
                 this._calRetryCount = (this._calRetryCount || 0) + 1;
                 if (this._calRetryCount <= 6 && !this._calRetryTimer) {
@@ -395,7 +394,6 @@ class WesternMarketController {
             this.renderEconomicCalendar();
         } catch (error) {
             console.error('加载宏观财经日历失败:', error);
-            if (container) container.classList.remove('single-col');
             utils.renderError('global-economic-calendar', '宏观财经日历加载失败');
         }
     }
@@ -404,24 +402,171 @@ class WesternMarketController {
         if (this._calendarEventsBound) return;
         this._calendarEventsBound = true;
 
-        const highBtn = document.getElementById('calendar-high-only-btn');
-        if (highBtn) {
-            highBtn.addEventListener('click', () => {
-                this.calendarHighOnly = !this.calendarHighOnly;
-                highBtn.classList.toggle('active', this.calendarHighOnly);
+        const container = document.getElementById('global-economic-calendar');
+        if (container) {
+            container.addEventListener('click', (e) => {
+                const dayBtn = e.target.closest('.cal-a-day-btn[data-date]');
+                if (dayBtn) {
+                    this.calendarSelectedDate = dayBtn.dataset.date;
+                    this.renderEconomicCalendar();
+                    return;
+                }
+                if (e.target.closest('.cal-c-toggle')) {
+                    this.calendarExpanded = !this.calendarExpanded;
+                    this.renderEconomicCalendar();
+                }
+            });
+            container.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                if (!e.target.closest('.cal-c-toggle')) return;
+                e.preventDefault();
+                this.calendarExpanded = !this.calendarExpanded;
                 this.renderEconomicCalendar();
             });
         }
     }
 
-    _formatCalendarDayHeader(dateStr, todayDate, tomorrowDate) {
+    _formatShortDay(dateStr, todayDate, tomorrowDate) {
         const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
         const [y, m, d] = String(dateStr || '').split('-').map(Number);
         const dt = (y && m && d) ? new Date(y, m - 1, d) : null;
         const weekday = dt && !Number.isNaN(dt.getTime()) ? weekdays[dt.getDay()] : '';
-        const tag = dateStr === todayDate ? '今天' : dateStr === tomorrowDate ? '明天' : '';
-        const label = `${String(dateStr || '').slice(5)}${weekday ? ` ${weekday}` : ''}`;
-        return { tag, label };
+        const isToday = dateStr === todayDate;
+        const name = isToday ? '今天' : (dateStr === tomorrowDate ? '明天' : weekday || String(dateStr || '').slice(5));
+        const md = String(dateStr || '').slice(5);
+        return { name, md, isToday };
+    }
+
+    _shortRegion(region) {
+        const map = {
+            '美国': '美',
+            '中国': '中',
+            '欧元区': '欧',
+            '英国': '英',
+            '日本': '日',
+            '加拿大': '加',
+            '澳大利亚': '澳',
+            '新西兰': '新',
+            '瑞士': '瑞',
+        };
+        return map[region] || String(region || '全').slice(0, 2);
+    }
+
+    _regionBadgeClass(region) {
+        if (region === '美国') return 'is-us';
+        if (region === '中国') return 'is-cn';
+        return '';
+    }
+
+    _compactCalendarTitle(title, region) {
+        const raw = String(title || '').trim();
+        if (!raw) return '';
+        if (/^(欧洲央行|日本央行|美联储)/.test(raw)) return raw;
+        if (region && raw.startsWith(region)) {
+            return raw.slice(region.length).trim() || raw;
+        }
+        return raw;
+    }
+
+    _renderCalendarMetrics(item) {
+        const parts = [];
+        if (item.actual != null) {
+            parts.push(`<span class="calendar-metric cal-actual-ready">公 <b>${this._escapeHtml(item.actual)}</b></span>`);
+        }
+        if (item.forecast != null) {
+            parts.push(`<span class="calendar-metric">预 <b>${this._escapeHtml(item.forecast)}</b></span>`);
+        }
+        if (item.previous != null) {
+            parts.push(`<span class="calendar-metric">前 <b>${this._escapeHtml(item.previous)}</b></span>`);
+        }
+        return parts.length > 0
+            ? parts.join('<span class="cal-sep">·</span>')
+            : '<span class="calendar-metric cal-actual-pending">事件日程</span>';
+    }
+
+    _renderDayScheduleInner(grouped, data) {
+        if (!this.calendarSelectedDate || !grouped.has(this.calendarSelectedDate)) {
+            this.calendarSelectedDate = grouped.has(data.today_date)
+                ? data.today_date
+                : grouped.keys().next().value;
+        }
+
+        const dayButtonsHtml = [];
+        grouped.forEach((dayItems, dateStr) => {
+            const { name, md } = this._formatShortDay(dateStr, data.today_date, data.tomorrow_date);
+            const activeCls = dateStr === this.calendarSelectedDate ? ' active' : '';
+            dayButtonsHtml.push(`
+                <button type="button" class="cal-a-day-btn${activeCls}" data-date="${this._escapeHtml(dateStr)}">
+                    <span class="cal-a-day-name">${this._escapeHtml(name)}</span>
+                    <span class="cal-a-day-md">${this._escapeHtml(md)}</span>
+                    <span class="cal-a-day-count">${dayItems.length}</span>
+                </button>
+            `);
+        });
+
+        const selectedItems = grouped.get(this.calendarSelectedDate) || [];
+        const itemsHtml = selectedItems.map((item) => {
+            const fullRegion = item.region || '全球';
+            const shortRegion = this._shortRegion(fullRegion);
+            const regionCls = this._regionBadgeClass(fullRegion);
+            const fullTitle = item.title || '';
+            const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion);
+            const releasedCls = item.actual != null ? ' is-released' : '';
+
+            return `
+                <div class="cal-a-item${releasedCls}">
+                    <div class="calendar-item-top">
+                        <span class="calendar-time">${this._escapeHtml(item.time || '--:--')}</span>
+                        <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}" title="${this._escapeHtml(fullRegion)}">${this._escapeHtml(shortRegion)}</span>
+                        <span class="calendar-item-title" title="${this._escapeHtml(fullTitle)}">${this._escapeHtml(compactTitle)}</span>
+                    </div>
+                    <div class="calendar-item-metrics">${this._renderCalendarMetrics(item)}</div>
+                </div>
+            `;
+        }).join('');
+
+        return `
+            <div class="cal-a-days">${dayButtonsHtml.join('')}</div>
+            <div class="cal-a-grid">${itemsHtml}</div>
+        `;
+    }
+
+    _renderCalendarLayoutC(sorted, grouped, data) {
+        const todayItems = grouped.get(data.today_date) || [];
+        const focusLabel = todayItems.length > 0 ? '今日焦点' : '本周焦点';
+        const previewSource = todayItems.length > 0 ? todayItems : sorted;
+        const chipsHtml = previewSource.slice(0, 3).map((item) => {
+            const fullRegion = item.region || '全球';
+            const shortRegion = this._shortRegion(fullRegion);
+            const regionCls = this._regionBadgeClass(fullRegion);
+            const fullTitle = item.title || '';
+            const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion);
+            const dayTag = todayItems.length > 0 ? '' : `${this._formatShortDay(item.date, data.today_date, data.tomorrow_date).name} `;
+
+            return `
+                <span class="cal-c-chip" title="${this._escapeHtml(fullTitle)}">
+                    <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}">${this._escapeHtml(shortRegion)}</span>
+                    <span class="calendar-time">${this._escapeHtml(dayTag)}${this._escapeHtml(item.time || '--:--')}</span>
+                    <span class="cal-c-chip-title">${this._escapeHtml(compactTitle)}</span>
+                </span>
+            `;
+        }).join('');
+
+        const expandLabel = this.calendarExpanded ? '收起 ▴' : `展开本周 (${sorted.length}) ▾`;
+        const drawerHtml = this.calendarExpanded
+            ? `<div class="cal-c-drawer">${this._renderDayScheduleInner(grouped, data)}</div>`
+            : '';
+
+        return `
+            <div class="cal-c-panel">
+                <div class="cal-c-bar cal-c-toggle" role="button" tabindex="0" aria-expanded="${this.calendarExpanded}">
+                    <span class="cal-c-label">${focusLabel}</span>
+                    <div class="cal-c-digest">${chipsHtml}</div>
+                    <span class="cal-c-expand-btn">${expandLabel}</span>
+                </div>
+                ${drawerHtml}
+            </div>
+        `;
     }
 
     renderEconomicCalendar() {
@@ -431,7 +576,6 @@ class WesternMarketController {
 
         const data = this.calendarData;
         if (!data || data.error || !Array.isArray(data.events)) {
-            container.classList.remove('single-col');
             utils.renderError('global-economic-calendar', (data && (data.error || data.message)) || '暂无宏观财经日历数据');
             return;
         }
@@ -449,86 +593,24 @@ class WesternMarketController {
             badgeEl.style.display = label ? 'inline-flex' : 'none';
         }
 
-        let filtered = upcomingEvents.filter((item) => {
-            if (this.calendarHighOnly && Number(item.importance) < 3) return false;
-            return true;
-        });
-
-        if (filtered.length === 0) {
-            container.classList.remove('single-col');
-            container.innerHTML = '<div class="calendar-empty">当前筛选条件下暂无重要公开数据</div>';
+        if (upcomingEvents.length === 0) {
+            container.innerHTML = '<div class="calendar-empty">本周暂无精选重磅宏观数据</div>';
             return;
         }
 
-        filtered = [...filtered].sort((a, b) => {
+        const sorted = [...upcomingEvents].sort((a, b) => {
             if (a.date !== b.date) return a.date.localeCompare(b.date);
             if ((a.time || '') !== (b.time || '')) return (a.time || '').localeCompare(b.time || '');
-            return Number(b.importance || 0) - Number(a.importance || 0);
+            return Number(Boolean(b.is_core)) - Number(Boolean(a.is_core));
         });
 
         const grouped = new Map();
-        filtered.forEach((item) => {
+        sorted.forEach((item) => {
             if (!grouped.has(item.date)) grouped.set(item.date, []);
             grouped.get(item.date).push(item);
         });
 
-        container.classList.toggle('single-col', grouped.size === 1);
-
-        const colsHtml = [];
-        grouped.forEach((dayItems, dateStr) => {
-            const { tag, label } = this._formatCalendarDayHeader(dateStr, data.today_date, data.tomorrow_date);
-            const isToday = dateStr === data.today_date;
-            const tagHtml = tag
-                ? `<span class="calendar-day-tag${isToday ? ' is-today' : ''}">${this._escapeHtml(tag)}</span>`
-                : '';
-
-            const itemsHtml = dayItems.map((item) => {
-                const imp = Math.min(3, Math.max(1, Number(item.importance || 2)));
-                const stars = '★'.repeat(imp);
-                const starCls = imp >= 3 ? 'imp-high' : 'imp-mid';
-                const timeLabel = item.time || '--:--';
-
-                let metricsHtml = '';
-                if (item.actual == null && item.forecast == null && item.previous == null) {
-                    metricsHtml = '<span class="calendar-metric cal-actual-pending">事件 · <b>待公布</b></span>';
-                } else {
-                    const actualVal = item.actual != null ? this._escapeHtml(item.actual) : '待公布';
-                    const actualCls = item.actual != null ? 'cal-actual-ready' : 'cal-actual-pending';
-                    const forecastVal = item.forecast != null ? this._escapeHtml(item.forecast) : '--';
-                    const prevVal = item.previous != null ? this._escapeHtml(item.previous) : '--';
-                    metricsHtml = `
-                        <span class="calendar-metric ${actualCls}">公布 <b>${actualVal}</b></span>
-                        <span class="calendar-metric">预期 <b>${forecastVal}</b></span>
-                        <span class="calendar-metric">前值 <b>${prevVal}</b></span>
-                    `;
-                }
-
-                return `
-                    <div class="calendar-item">
-                        <div class="calendar-item-meta">
-                            <span class="calendar-time">${this._escapeHtml(timeLabel)}</span>
-                            <span class="calendar-region">${this._escapeHtml(item.region || '全球')}</span>
-                            <span class="calendar-stars ${starCls}" title="重要度 ${imp} 星">${stars}</span>
-                        </div>
-                        <div class="calendar-item-title">${this._escapeHtml(item.title)}</div>
-                        <div class="calendar-item-metrics">${metricsHtml}</div>
-                    </div>
-                `;
-            }).join('');
-
-            colsHtml.push(`
-                <div class="calendar-day-col${isToday ? ' is-today' : ''}">
-                    <div class="calendar-col-head">
-                        ${tagHtml}
-                        <span class="calendar-day-label">${this._escapeHtml(label)}</span>
-                        <span class="calendar-day-count">${dayItems.length} 项</span>
-                    </div>
-                    <div class="calendar-col-body">${itemsHtml}</div>
-                </div>
-            `);
-        });
-
-        container.innerHTML = colsHtml.join('');
+        container.innerHTML = this._renderCalendarLayoutC(sorted, grouped, data);
     }
 
     async loadUSPolicyRate() {
