@@ -75,7 +75,13 @@ def test_ai_overview_integrates_ntm_harmonic_pe():
     }
     cn_lines = ";".join([f'v_{t}="1~{name}~{code}~50.0~' + "~".join(["0"] * 28) + '~1.0~' + "~".join(["0"] * 6) + '~60.0~0~0~0~0~0~1000.0"' for t, code, name in AIOverview.CN_AI_LEADERS_MAPPING])
     mock_cn_resp = MagicMock(text=cn_lines)
-    mock_fwd = {"us": {sym: 20.0 for sym in AIOverview.US_AI_SYMBOLS}, "cn": {code: 25.0 for _, code, _ in AIOverview.CN_AI_LEADERS_MAPPING}}
+    mock_fwd = {
+        "status": "ok",
+        "data": {
+            "us": {sym: 20.0 for sym in AIOverview.US_AI_SYMBOLS},
+            "cn": {code: 25.0 for _, code, _ in AIOverview.CN_AI_LEADERS_MAPPING},
+        },
+    }
 
     with (
         patch("analytics.modules.ai.overview.get_us_spot_direct", return_value=spot_map),

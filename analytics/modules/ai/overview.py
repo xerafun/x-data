@@ -114,7 +114,7 @@ class AIOverview:
 
     @staticmethod
     @cached(
-        "ai:overview_v20", 
+        "ai:overview_v21", 
         ttl=settings.CACHE_TTL["ai_overview"],
         stale_ttl=settings.CACHE_TTL["ai_overview"] * settings.STALE_TTL_RATIO,
         sync_on_cold=True
@@ -136,9 +136,15 @@ class AIOverview:
             try:
                 from .forward_pe import ForwardPEProvider
                 fwd_res = ForwardPEProvider.get_ai_forward_pe()
-                if isinstance(fwd_res, dict) and not fwd_res.get("error") and not fwd_res.get("_warming_up"):
-                    us_ntm_map = fwd_res.get("us") or {}
-                    cn_ntm_map = fwd_res.get("cn") or {}
+                if (
+                    isinstance(fwd_res, dict)
+                    and fwd_res.get("status") not in ("error", "warming_up")
+                    and not fwd_res.get("error")
+                    and not fwd_res.get("_warming_up")
+                ):
+                    fwd_payload = fwd_res.get("data") if isinstance(fwd_res.get("data"), dict) else fwd_res
+                    us_ntm_map = fwd_payload.get("us") or {}
+                    cn_ntm_map = fwd_payload.get("cn") or {}
             except Exception as fwd_err:
                 logger.warning(f"⚠️ Forward PE 读取异常（降级仅 TTM）: {fwd_err}")
 
