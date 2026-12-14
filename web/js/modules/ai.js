@@ -155,7 +155,7 @@ class AIMarketController {
                                 <span style="opacity: 0.5; margin: 0 4px;">·</span>
                                 ${data.cn_session_label || `A股: ${data.cn_trade_date ? data.cn_trade_date + ' ' : ''}${data.cn_market_status || '盘中'}`}: <strong style="color: ${data.cn_momentum_1d_pct > 0 ? 'var(--color-up, #ef4444)' : (data.cn_momentum_1d_pct < 0 ? 'var(--color-down, #22c55e)' : 'inherit')};">${data.cn_momentum_1d_pct > 0 ? '+' : ''}${data.cn_momentum_1d_pct}%</strong>
                             </span>
-                            ${data.us_ai_pe ? `<span class="ai-footer-pe">美股 AI 组合 PE: <strong>${data.us_ai_pe}x</strong> <span style="font-size: 9.5px; color: var(--text-tertiary);">(调和平均)</span></span>` : ''}
+                            ${data.us_ai_pe ? `<span class="ai-footer-pe">美股 AI 组合 PE: TTM <strong>${data.us_ai_pe}x</strong>${data.us_ai_pe_ntm != null ? ` · NTM <strong>${data.us_ai_pe_ntm}x</strong>` : ''} <span style="font-size: 9.5px; color: var(--text-tertiary);">(调和平均)</span></span>` : ''}
                         </div>
                     </div>
 
@@ -428,7 +428,8 @@ class AIMarketController {
                                     statusText = bm.status_text;
                                 }
 
-                                const peStr = bm.pe_ratio ? `真实加权 PE: <strong>${bm.pe_ratio}x</strong> (标杆 ${bm.pe_benchmark || '--'}x)` : `产业价值分: <strong>${bm.value_score}</strong>`;
+                                const ntmPart = bm.pe_ntm != null ? ` · NTM <strong>${bm.pe_ntm}x</strong>` : '';
+                                const peStr = bm.pe_ratio ? `PE: TTM <strong>${bm.pe_ratio}x</strong>${ntmPart} (标杆 ${bm.pe_benchmark || '--'}x)` : `产业价值分: <strong>${bm.value_score}</strong>`;
                                 const clampedRisk = Math.max(0, Math.min(100, riskNum));
 
                                 return `
@@ -592,7 +593,10 @@ class AIMarketController {
                                         const changeStr = changeVal != null ? `${sign}${changeVal.toFixed(2)}%` : '--';
                                         const currency = isCnStock ? '¥' : '$';
                                         const priceStr = item.price != null ? `${currency}${item.price.toFixed(2)}` : '--';
-                                        const peStr = item.pe != null && item.pe > 0 ? `PE: ${item.pe.toFixed(1)}x` : '';
+                                        const peTtmPart = item.pe != null && item.pe > 0 ? `TTM ${item.pe.toFixed(1)}x` : '';
+                                        const peNtmPart = item.pe_ntm != null && item.pe_ntm > 0 ? `NTM ${item.pe_ntm.toFixed(1)}x` : '';
+                                        const peParts = [peTtmPart, peNtmPart].filter(Boolean);
+                                        const peStr = peParts.length > 0 ? `PE: ${peParts.join(' · ')}` : '';
                                         const mcapStr = item.market_cap != null && item.market_cap > 0 ? (isCnStock ? `市值: ${item.market_cap.toFixed(0)}亿` : `市值: $${(item.market_cap / 1000).toFixed(1)}B`) : '';
 
                                         // 提取精简且辨识度高的标的名称

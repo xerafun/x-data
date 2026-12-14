@@ -6,7 +6,7 @@ import math
 import requests
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Tuple, Optional
 from ...core.cache import cached
 from ...core.config import settings
 from ...core.utils import safe_float, get_beijing_time
@@ -114,14 +114,14 @@ class AIOverview:
 
     @staticmethod
     @cached(
-        "ai:overview_v19", 
+        "ai:overview_v20", 
         ttl=settings.CACHE_TTL["ai_overview"],
         stale_ttl=settings.CACHE_TTL["ai_overview"] * settings.STALE_TTL_RATIO,
         sync_on_cold=True
     )
     def get_overview() -> Dict[str, Any]:
         """
-        获取 AI 产业终端数据 (真实估值 PE + 市值加权 + 宏观折现 + 产业 CapEx 支撑)
+        获取 AI 产业终端数据 (真实估值 PE-TTM & NTM + 市值加权 + 宏观折现 + 产业 CapEx 支撑)
         """
         try:
             logger.info("🤖 开始计算 AI 产业周期终端真实严谨数据...")
@@ -129,6 +129,18 @@ class AIOverview:
             
             # 1. 批量获取美股核心标的行情与真实估值 (PE / 市值 / 涨跌)
             spot_map = get_us_spot_direct(AIOverview.US_AI_SYMBOLS)
+
+            # 1.1 读取一致预期远期 PE (NTM) 映射（12小时缓存，不阻塞主概览）
+            us_ntm_map: Dict[str, float] = {}
+            cn_ntm_map: Dict[str, float] = {}
+            try:
+                from .forward_pe import ForwardPEProvider
+                fwd_res = ForwardPEProvider.get_ai_forward_pe()
+                if isinstance(fwd_res, dict) and not fwd_res.get("error") and not fwd_res.get("_warming_up"):
+                    us_ntm_map = fwd_res.get("us") or {}
+                    cn_ntm_map = fwd_res.get("cn") or {}
+            except Exception as fwd_err:
+                logger.warning(f"⚠️ Forward PE 读取异常（降级仅 TTM）: {fwd_err}")
 
             # 提取美股最新行情实际归属的交易日 (如 "11-05")
             us_trade_date = None
@@ -148,6 +160,7 @@ class AIOverview:
                         "price": item.get("price"),
                         "change_pct": item.get("change_pct"),
                         "pe": item.get("pe"),
+                        "pe_ntm": us_ntm_map.get(symbol),
                         "market_cap": item.get("market_cap"),
                         "is_sector": False
                     }
@@ -157,6 +170,7 @@ class AIOverview:
                     "price": None,
                     "change_pct": None,
                     "pe": None,
+                    "pe_ntm": us_ntm_map.get(symbol),
                     "market_cap": None,
                     "is_sector": False
                 }
@@ -191,6 +205,20 @@ class AIOverview:
                 total_earnings = sum(it["market_cap"] / it["pe"] for it in valid_items)
                 if total_earnings <= 0:
                     return fallback_pe
+                return round(total_cap / total_earnings, 1)
+
+            def cap_weighted_optional_pe(items: List[Dict[str, Any]], field: str = "pe_ntm") -> Optional[float]:
+                """按总市值加权调和平均计算可选远期 P/E（无有效样本时返回 None）。"""
+                valid_items = [
+                    it for it in items
+                    if it.get(field) is not None and it[field] > 0 and (it.get("market_cap") or 0) > 0
+                ]
+                if not valid_items:
+                    return None
+                total_cap = sum(it["market_cap"] for it in valid_items)
+                total_earnings = sum(it["market_cap"] / it[field] for it in valid_items)
+                if total_earnings <= 0:
+                    return None
                 return round(total_cap / total_earnings, 1)
 
             def change_value(item: Dict[str, Any]) -> float:
@@ -271,7 +299,9 @@ class AIOverview:
                 
                 for t_code, code_num, def_name in AIOverview.CN_AI_LEADERS_MAPPING:
                     if t_code in cn_res_map:
-                        cn_ai_leaders.append(cn_res_map[t_code])
+                        item_cn = cn_res_map[t_code]
+                        item_cn["pe_ntm"] = cn_ntm_map.get(code_num)
+                        cn_ai_leaders.append(item_cn)
                     else:
                         cn_ai_leaders.append({
                             "name": def_name,
@@ -279,6 +309,7 @@ class AIOverview:
                             "price": None,
                             "change_pct": 0.0,
                             "pe": 80.0,
+                            "pe_ntm": cn_ntm_map.get(code_num),
                             "market_cap": 2000.0,
                             "is_sector": False
                         })
@@ -300,6 +331,7 @@ class AIOverview:
                                     "price": safe_float(r.get("最新价")),
                                     "change_pct": safe_float(r.get("涨跌幅")),
                                     "pe": 85.0,
+                                    "pe_ntm": cn_ntm_map.get(code),
                                     "market_cap": safe_float(r.get("总市值", 2000.0)),
                                     "is_sector": False
                                 })
@@ -488,6 +520,8 @@ class AIOverview:
             us_core_basket = [nvda, msft, googl, amzn, meta, mu, tsm, avgo]
             us_ai_pe = round(cap_weighted_pe(us_core_basket, fallback_pe=30.5), 1)
             cn_ai_pe = round(cap_weighted_pe(cn_ai_leaders, fallback_pe=95.0), 1)
+            us_ai_pe_ntm = cap_weighted_optional_pe(us_core_basket, "pe_ntm")
+            cn_ai_pe_ntm = cap_weighted_optional_pe(cn_ai_leaders, "pe_ntm")
 
             # 美股标杆 PE 基准为 28.0x，A股 AI 龙头标杆 PE 基准为 45.0x
             us_pe_benchmark = 28.0
@@ -685,6 +719,7 @@ class AIOverview:
                     "value_score": us_val_score,
                     "bubble_risk": us_bubble_risk,
                     "pe_ratio": us_ai_pe,
+                    "pe_ntm": us_ai_pe_ntm,
                     "pe_benchmark": us_pe_benchmark,
                     "status_text": us_status_text,
                     "status_class": us_status_class
@@ -693,6 +728,7 @@ class AIOverview:
                     "value_score": cn_val_score,
                     "bubble_risk": cn_bubble_risk,
                     "pe_ratio": cn_ai_pe,
+                    "pe_ntm": cn_ai_pe_ntm,
                     "pe_benchmark": cn_pe_benchmark,
                     "status_text": cn_status_text,
                     "status_class": cn_status_class
@@ -905,7 +941,9 @@ class AIOverview:
                 "hyperscaler_capex": hyperscaler_capex,
                 "us_10y_yield": us_10y_yield,
                 "us_ai_pe": us_ai_pe,
+                "us_ai_pe_ntm": us_ai_pe_ntm,
                 "cn_ai_pe": cn_ai_pe,
+                "cn_ai_pe_ntm": cn_ai_pe_ntm,
                 "rotation_mode": rotation_mode,
                 "rotation_class": rotation_class,
                 "rotation_desc": rotation_desc,
