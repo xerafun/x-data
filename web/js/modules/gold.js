@@ -691,14 +691,21 @@ class GoldController {
         const maxTonnes = Math.max(...items.map((x) => Number(x.tonnes) || 0), 1);
 
         let chinaMomText = '';
+        let chinaYoyText = '';
         const rowsHtml = items.map((item) => {
             const tonnes = Number(item.tonnes) || 0;
             const pct = Math.max(4, (tonnes / maxTonnes) * 100).toFixed(1);
             const chinaCls = item.is_china ? ' is-china' : '';
             const liveTag = item.is_live ? '<span class="sov-live-tag">实时</span>' : '';
-            if (item.is_china && item.mom_tonnes != null && !Number.isNaN(Number(item.mom_tonnes))) {
-                const mv = Number(item.mom_tonnes);
-                chinaMomText = ` · ${mv > 0 ? '+' : ''}${mv.toFixed(1)}t`;
+            if (item.is_china) {
+                if (item.mom_tonnes != null && !Number.isNaN(Number(item.mom_tonnes))) {
+                    const mv = Number(item.mom_tonnes);
+                    chinaMomText = ` · 近1月 ${mv > 0 ? '+' : ''}${mv.toFixed(1)}t`;
+                }
+                if (item.yoy_tonnes != null && !Number.isNaN(Number(item.yoy_tonnes))) {
+                    const yv = Number(item.yoy_tonnes);
+                    chinaYoyText = ` · 近1年 ${yv > 0 ? '+' : ''}${yv.toFixed(1)}t`;
+                }
             }
 
             return `
@@ -717,7 +724,7 @@ class GoldController {
 
         const footLeft = `基准口径：WGC/IMF (${this._escapeHtml(goldData.benchmark_date || '--')})`;
         const footRight = goldData.china_live_date
-            ? `中国实时联动外汇局 (${this._escapeHtml(goldData.china_live_date)}${chinaMomText})`
+            ? `中国实时联动外汇局 (${this._escapeHtml(goldData.china_live_date)}${chinaMomText}${chinaYoyText})`
             : '单位：公吨';
 
         container.innerHTML = `

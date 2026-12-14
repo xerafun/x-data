@@ -52,6 +52,7 @@ def test_get_sovereign_reserves_overrides_china_and_reranks():
             "date": "2026-11",
             "current_tonnes": 2440.5,
             "net_change_tonnes": 5.6,
+            "monthly_history": [{"date": f"2026-{i:02d}", "net_change_tonnes": 4.0} for i in range(1, 13)],
         },
     }
     with (
@@ -68,6 +69,7 @@ def test_get_sovereign_reserves_overrides_china_and_reranks():
     assert china["tonnes"] == 2440.5
     assert china["is_live"] is True
     assert china["mom_tonnes"] == 5.6
+    assert china["yoy_tonnes"] == 48.0
     # 2440.5t surpasses France (2437.0t), taking rank 4
     assert ranks["CN"] == 4
     assert ranks["FR"] == 5
