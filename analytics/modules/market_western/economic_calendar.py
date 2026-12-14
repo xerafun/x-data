@@ -97,7 +97,7 @@ def _fetch_baidu_day(date_str_compact: str) -> List[Dict[str, Any]]:
         ak.news_economic_baidu,
         date=date_str_compact,
         max_retries=1,
-        delay=1.0,
+        base_delay=1.0,
     )
     if df is None or df.empty:
         return []
@@ -190,7 +190,7 @@ class EconomicCalendar:
 
     @staticmethod
     @cached(
-        "market_us:economic_calendar_v1",
+        "market_us:economic_calendar_v2",
         ttl=1800,
         stale_ttl=86400 * 3,
         sync_on_cold=True,

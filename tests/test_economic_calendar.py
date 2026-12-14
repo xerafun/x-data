@@ -26,7 +26,11 @@ def test_fetch_baidu_day_filters_low_importance():
         {"日期": "2026-12-14", "时间": "07:50", "地区": "日本", "事件": "短观制造业指数", "公布": 26.0, "预期": 25.0, "前值": 24.0, "重要性": 2},
         {"日期": "2026-12-14", "时间": "09:00", "地区": "中国", "事件": "次要指标", "公布": float("nan"), "预期": None, "前值": 1.0, "重要性": 1},
     ])
-    with patch("analytics.modules.market_western.economic_calendar.akshare_call_with_retry", return_value=df):
+    def fake_baidu(date: str):
+        assert date == "20261214"
+        return df
+
+    with patch("akshare.news_economic_baidu", side_effect=fake_baidu):
         res = _fetch_baidu_day("20261214")
     assert len(res) == 1
     assert res[0]["region"] == "日本"
