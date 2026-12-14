@@ -224,7 +224,7 @@ class EconomicCalendar:
 
     @staticmethod
     @cached(
-        "market_us:economic_calendar_v3",
+        "market_us:economic_calendar_v4",
         ttl=1800,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
@@ -247,14 +247,15 @@ class EconomicCalendar:
         except Exception as exc:
             logger.warning(f"[Calendar] 百度日历区间拉取受限/跳过 ({today_str}~{end_str}): {exc}")
 
-        # 2. 兜底：ForexFactory 周度 JSON 补齐缺失日期
+        # 2. 兜底：ForexFactory 周度 JSON 补齐缺失日期（保留同日多条事件，不重复覆盖百度已有日期）
+        baidu_dates = set(events_by_date.keys())
         ff_items = _fetch_forexfactory_week()
         if ff_items:
             for item in ff_items:
                 d = item["date"]
                 if d < today_str:
                     continue
-                if d not in events_by_date:
+                if d not in baidu_dates:
                     events_by_date.setdefault(d, []).append(item)
             if any(items[0]["source"] == "forexfactory" for items in events_by_date.values() if items):
                 sources_used.append("ForexFactory")

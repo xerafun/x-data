@@ -85,6 +85,7 @@ def test_get_calendar_falls_back_to_forexfactory_on_403():
     fake_now = datetime(2026, 12, 14, 9, 0, tzinfo=ZoneInfo("Asia/Shanghai"))
     ff_events = [
         {"date": "2026-12-15", "time": "21:30", "region": "美国", "title": "美国零售销售月率", "actual": None, "forecast": "0.4%", "previous": "0.2%", "importance": 3, "source": "forexfactory"},
+        {"date": "2026-12-15", "time": "22:15", "region": "美国", "title": "美国工业产出月率", "actual": None, "forecast": "0.1%", "previous": "-0.3%", "importance": 2, "source": "forexfactory"},
     ]
     with (
         patch("analytics.modules.market_western.economic_calendar.get_beijing_time", return_value=fake_now),
@@ -94,5 +95,32 @@ def test_get_calendar_falls_back_to_forexfactory_on_403():
         res = EconomicCalendar.get_calendar.__wrapped__()
     assert res["today_date"] == "2026-12-14"
     assert res["tomorrow_date"] == "2026-12-15"
-    assert len(res["events"]) == 1
+    assert len(res["events"]) == 2
     assert res["sources"] == ["ForexFactory"]
+
+
+def test_get_calendar_merges_multiple_ff_events_only_for_missing_dates():
+    fake_now = datetime(2026, 12, 14, 9, 0, tzinfo=ZoneInfo("Asia/Shanghai"))
+    baidu_by_date = {
+        "2026-12-14": [
+            {"date": "2026-12-14", "time": "21:30", "region": "加拿大", "title": "加拿大CPI月率", "actual": None, "forecast": "-0.4%", "previous": "0.2%", "importance": 3, "source": "baidu"},
+        ],
+    }
+    ff_events = [
+        {"date": "2026-12-14", "time": "21:30", "region": "加拿大", "title": "FF duplicate CPI", "actual": None, "forecast": "-0.4%", "previous": "0.2%", "importance": 3, "source": "forexfactory"},
+        {"date": "2026-12-15", "time": "15:00", "region": "英国", "title": "英国失业率", "actual": None, "forecast": "4.6%", "previous": "4.6%", "importance": 3, "source": "forexfactory"},
+        {"date": "2026-12-15", "time": "21:30", "region": "美国", "title": "美国零售销售月率", "actual": None, "forecast": "0.4%", "previous": "0.2%", "importance": 3, "source": "forexfactory"},
+    ]
+    with (
+        patch("analytics.modules.market_western.economic_calendar.get_beijing_time", return_value=fake_now),
+        patch("analytics.modules.market_western.economic_calendar._fetch_baidu_range", return_value=baidu_by_date),
+        patch("analytics.modules.market_western.economic_calendar._fetch_forexfactory_week", return_value=ff_events),
+    ):
+        res = EconomicCalendar.get_calendar.__wrapped__()
+    day14 = [e for e in res["events"] if e["date"] == "2026-12-14"]
+    day15 = [e for e in res["events"] if e["date"] == "2026-12-15"]
+    assert len(day14) == 1
+    assert day14[0]["source"] == "baidu"
+    assert len(day15) == 2
+    assert all(e["source"] == "forexfactory" for e in day15)
+    assert res["sources"] == ["百度财经日历", "ForexFactory"]
