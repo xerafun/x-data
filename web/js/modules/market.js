@@ -352,11 +352,15 @@ class WesternMarketController {
         this.calendarSelectedDate = null;
         this.calendarExpanded = false;
         this._calendarEventsBound = false;
+        this._fxRetryCount = 0;
+        this._fxRetryTimer = null;
     }
 
     async loadData() {
+        this._bindFXInfo();
         const promises = [
             this.loadEconomicCalendar(),
+            this.loadFXRates(),
             this.loadUSFearGreed(),
             this.loadUSOverboughtOversold(),
             this.loadUSLeaders(),
@@ -611,6 +615,95 @@ class WesternMarketController {
         });
 
         container.innerHTML = this._renderCalendarLayoutC(sorted, grouped, data);
+    }
+
+    _bindFXInfo() {
+        const btn = document.getElementById('info-global-fx');
+        if (!btn) return;
+        btn.onclick = () => {
+            utils.showInfoModal('全球主要汇率说明', `
+<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
+    <p style="font-size: 14px; margin-bottom: 8px;">汇总全球核心外汇锚与常用人民币交叉汇率（数据源：新浪外汇，约每 3–5 分钟刷新）：</p>
+    <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
+        <li style="margin-bottom: 4px;"><b>美元指数 (DXY)</b>：衡量美元相对一篮子主要发达货币的强弱，是全球大类资产定价总锚。</li>
+        <li style="margin-bottom: 4px;"><b>离岸 / 在岸人民币 (USD/CNH, USD/CNY)</b>：离岸反映海外市场对人民币的即时定价与情绪，在岸反映境内银行间官方即期汇率；数字下降代表人民币升值。</li>
+        <li style="margin-bottom: 4px;"><b>美元 / 日元 (USD/JPY)</b>：全球套息交易（Carry Trade）核心风向标。</li>
+        <li style="margin-bottom: 4px;"><b>100日元 / 人民币 (100JPY/CNY)</b>：按中国银行常见外汇牌价惯例，统一按每 100 日元兑人民币展示。</li>
+    </ul>
+    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：悬停卡片可查看当日最高、最低及昨收参考价。</p>
+</div>
+            `);
+        };
+        btn.style.display = 'flex';
+    }
+
+    async loadFXRates() {
+        try {
+            const data = await api.getFXRates();
+            if (data && data._warming_up) {
+                utils.renderWarmingUp('global-fx-rates');
+                this._fxRetryCount += 1;
+                if (this._fxRetryCount <= 6 && !this._fxRetryTimer) {
+                    this._fxRetryTimer = setTimeout(() => {
+                        this._fxRetryTimer = null;
+                        this.loadFXRates();
+                    }, 5000);
+                }
+                return;
+            }
+            this._fxRetryCount = 0;
+            this.renderFXRates(data);
+        } catch (error) {
+            console.error('加载全球主要汇率失败:', error);
+            utils.renderError('global-fx-rates', '全球主要汇率加载失败');
+        }
+    }
+
+    renderFXRates(data) {
+        const container = document.getElementById('global-fx-rates');
+        const badgeEl = document.getElementById('fx-update-badge');
+        if (!container) return;
+
+        if (!data || data.error || data._error || !Array.isArray(data.items) || data.items.length === 0) {
+            utils.renderError('global-fx-rates', (data && (data.message || data.error)) || '暂无外汇汇率数据');
+            return;
+        }
+
+        const firstTime = data.items.find((x) => x.quote_time)?.quote_time;
+        if (badgeEl && firstTime) {
+            badgeEl.textContent = `${firstTime.slice(0, 5)} 更新`;
+            badgeEl.style.display = 'inline-flex';
+        }
+
+        container.innerHTML = data.items.map((item) => {
+            const decimals = Number(item.decimals ?? 4);
+            const priceText = item.price != null ? Number(item.price).toFixed(decimals) : '--';
+            const pct = item.change_pct != null ? Number(item.change_pct) : null;
+            let pctHtml = '<span class="fx-change">--</span>';
+            if (pct != null && !Number.isNaN(pct)) {
+                const sign = pct > 0 ? '+' : '';
+                const cls = pct > 0 ? 'text-up' : pct < 0 ? 'text-down' : '';
+                pctHtml = `<span class="fx-change ${cls}">${sign}${pct.toFixed(2)}%</span>`;
+            }
+            const tipParts = [];
+            if (item.high != null) tipParts.push(`高 ${Number(item.high).toFixed(decimals)}`);
+            if (item.low != null) tipParts.push(`低 ${Number(item.low).toFixed(decimals)}`);
+            if (item.prev_close != null) tipParts.push(`昨收 ${Number(item.prev_close).toFixed(decimals)}`);
+            if (item.quote_time) tipParts.push(item.quote_time);
+
+            return `
+                <div class="fx-card" title="${this._escapeHtml(tipParts.join(' · '))}">
+                    <div class="fx-card-top">
+                        <span class="fx-name">${this._escapeHtml(item.name)}</span>
+                        <span class="fx-pair">${this._escapeHtml(item.pair)}</span>
+                    </div>
+                    <div class="fx-card-bottom">
+                        <span class="fx-price">${this._escapeHtml(priceText)}</span>
+                        ${pctHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
     }
 
     async loadUSPolicyRate() {

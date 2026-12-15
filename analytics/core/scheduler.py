@@ -424,6 +424,12 @@ def setup_default_jobs():
         func=lambda: warmup_cache(GlobalLiquidity.get_liquidity_overview),
         interval_minutes=120
     )
+    from ..modules.market_western.fx_rates import FXRates
+    scheduler.add_simple_job(
+        job_id="warmup:western:fx_rates",
+        func=lambda: warmup_cache(FXRates.get_fx_rates),
+        interval_minutes=5
+    )
 
     # 5. AI 产业链
     from ..modules.ai.forward_pe import ForwardPEProvider
@@ -730,6 +736,8 @@ def initial_warmup():
         warmup_cache(EconomicCalendar.get_calendar)
         from ..modules.market_western import GlobalLiquidity
         warmup_cache(GlobalLiquidity.get_liquidity_overview)
+        from ..modules.market_western.fx_rates import FXRates
+        warmup_cache(FXRates.get_fx_rates)
 
         # 全球主要指数走势对比预热
         from ..modules.chart import get_indices_comparison

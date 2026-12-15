@@ -344,6 +344,10 @@ class API {
         return this.request('/market-western/economic-calendar');
     }
 
+    async getFXRates() {
+        return this.request('/market-western/fx-rates');
+    }
+
 
     // AI 产业链 API
     async getAIOverview() {

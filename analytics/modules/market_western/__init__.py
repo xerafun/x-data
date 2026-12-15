@@ -10,5 +10,6 @@ from .leaders import USMarketLeaders
 from .liquidity import GlobalLiquidity
 from .dot_plot import DotPlot
 from .economic_calendar import EconomicCalendar
+from .fx_rates import FXRates
 
-__all__ = ["USFearGreedIndex", "USMarketHeat", "USTreasury", "USMarketLeaders", "GlobalLiquidity", "DotPlot", "EconomicCalendar"]
+__all__ = ["USFearGreedIndex", "USMarketHeat", "USTreasury", "USMarketLeaders", "GlobalLiquidity", "DotPlot", "EconomicCalendar", "FXRates"]
