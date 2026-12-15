@@ -16,7 +16,6 @@ class App {
         // Controllers
         this.modules = {
             'global': new MarketController(),
-            'chart': new ChartController(),
             'ai': new AIMarketController(),
             'gold': new GoldController(),
             'qdii': new QDIIController(),
@@ -84,17 +83,13 @@ class App {
                         break;
                     case '3':
                         event.preventDefault();
-                        this.switchTab('chart');
+                        this.switchTab('ai');
                         break;
                     case '4':
                         event.preventDefault();
-                        this.switchTab('ai');
-                        break;
-                    case '5':
-                        event.preventDefault();
                         this.switchTab('gold');
                         break;
-                    case '6':
+                    case '5':
                         event.preventDefault();
                         this.switchTab('qdii');
                         break;
@@ -134,7 +129,7 @@ class App {
         // 监听浏览器前进/后退
         window.addEventListener('popstate', () => {
             const urlTab = utils.getUrlParam('tab') || 'global';
-            const validTabs = ['holdings', 'chart', 'global', 'ai', 'gold', 'qdii'];
+            const validTabs = ['holdings', 'global', 'ai', 'gold', 'qdii'];
             const targetTab = validTabs.includes(urlTab) ? urlTab : 'global';
             if (this.currentTab !== targetTab) {
                 this.switchTab(targetTab, false);
@@ -294,11 +289,12 @@ class App {
             'market': 'global',
             'metals': 'gold',
             'etf': 'global',
-            'valuation': 'chart',
-            'index-valuation': 'chart',
-            'charts': 'chart'
+            'valuation': 'global',
+            'index-valuation': 'global',
+            'chart': 'global',
+            'charts': 'global'
         };
-        const validTabs = ['holdings', 'chart', 'global', 'ai', 'gold', 'qdii'];
+        const validTabs = ['holdings', 'global', 'ai', 'gold', 'qdii'];
         const targetTab = legacyMap[urlTab] || urlTab;
 
         if (targetTab && validTabs.includes(targetTab)) {

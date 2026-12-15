@@ -50,7 +50,7 @@
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <script src="js/lucide.min.js?v=33"></script>
-    <link rel="stylesheet" href="css/styles.css?v=100">
+    <link rel="stylesheet" href="css/styles.css?v=101">
 </head>
 
 <body>
@@ -88,9 +88,6 @@
             <button class="tab-btn" data-tab="holdings">
                 Holdings
             </button>
-            <button class="tab-btn" data-tab="chart">
-                Chart
-            </button>
             <button class="tab-btn" data-tab="ai">
                 AI
             </button>
@@ -119,32 +116,40 @@
             </div>
         </section>
 
-        <!-- Chart / Valuation -->
-        <section class="tab-content" id="chart">
+        <!-- Global Market -->
+        <section class="tab-content active" id="global">
             <div class="section-header">
-                <h2 class="section-title">Chart</h2>
+                <h2 class="section-title">Global</h2>
                 <button class="refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="点击刷新"><i
                         data-lucide="refresh-cw" width="14"></i> 刷新</button>
             </div>
 
+            <!-- 全球宏观财经日历 (无标题直接展示) -->
+            <div class="market-section" style="margin-bottom: 18px;">
+                <div id="global-economic-calendar" class="calendar-stage">
+                    <div class="loading">Loading...</div>
+                </div>
+            </div>
+
             <!-- 全球主要指数走势对比 -->
-            <div class="market-section">
-                <h3 class="subsection-title">全球主要指数对比</h3>
+            <div class="market-section" style="margin-bottom: 24px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                    <div class="comparison-header-info">
+                        <h3 class="subsection-title" style="margin: 0;">全球主要指数对比</h3>
+                        <span class="comparison-date-badge" id="indices-latest-date" style="display:none;"></span>
+                        <button class="info-btn" id="info-indices-comparison" title="说明"><i data-lucide="help-circle" width="14"></i></button>
+                    </div>
+                    <div class="period-pills" id="indices-period-pills">
+                        <button class="period-pill" data-period="6m">近半年</button>
+                        <button class="period-pill" data-period="ytd">今年以来</button>
+                        <button class="period-pill active" data-period="1y">近1年</button>
+                        <button class="period-pill" data-period="3y">近3年</button>
+                    </div>
+                </div>
                 <div class="grid">
                     <div class="card comparison-card" style="grid-column: 1 / -1;">
-                        <div class="card-header comparison-header">
-                            <div class="comparison-header-info">
-                                <span class="comparison-header-title">全球主要指数走势对比</span>
-                                <span class="comparison-date-badge" id="indices-latest-date" style="display:none;"></span>
-                                <button class="info-btn" id="info-indices-comparison" title="说明"><i data-lucide="help-circle" width="14"></i></button>
-                            </div>
-                            <div class="period-pills" id="indices-period-pills">
-                                <button class="period-pill" data-period="6m">近半年</button>
-                                <button class="period-pill" data-period="ytd">今年以来</button>
-                                <button class="period-pill active" data-period="1y">近1年</button>
-                                <button class="period-pill" data-period="3y">近3年</button>
-                            </div>
-                        </div>
+                        <!-- 美元指数强弱宏观结论条 -->
+                        <div id="indices-dxy-banner" class="dxy-impact-banner" style="display:none;"></div>
 
                         <!-- 指数选择切换 Chips -->
                         <div class="index-chips-wrap">
@@ -164,14 +169,12 @@
                         <div id="indices-comparison-chart" style="width: 100%; height: 460px;">
                             <div class="loading">Loading...</div>
                         </div>
-
-
                     </div>
                 </div>
             </div>
 
             <!-- 指数估值温度计 -->
-            <div class="market-section" style="margin-top: 36px;">
+            <div class="market-section" style="margin-bottom: 24px;">
                 <h3 class="subsection-title">指数估值温度计</h3>
                 <div class="grid">
                     <div class="card" style="grid-column: 1 / -1;">
@@ -201,94 +204,12 @@
                     </div>
                 </div>
             </div>
-        </section>
 
-        <!-- Global Market -->
-        <section class="tab-content active" id="global">
-            <div class="section-header">
-                <h2 class="section-title">Global</h2>
-                <button class="refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="点击刷新"><i
-                        data-lucide="refresh-cw" width="14"></i> 刷新</button>
-            </div>
-
-            <!-- 全球宏观财经日历 -->
-            <div class="market-section" style="margin-bottom: 24px;">
-                <div class="calendar-section-head">
-                    <div class="calendar-head-title">
-                        <h3 class="subsection-title" style="margin: 0;">宏观财经日历</h3>
-                        <span class="comparison-date-badge" id="calendar-date-badge" style="display:none;"></span>
-                    </div>
-                    <div class="calendar-head-controls">
-                        <span class="calendar-scope-tag">精选 3★ 大事</span>
-                    </div>
-                </div>
-                <div id="global-economic-calendar" class="calendar-stage">
-                    <div class="loading">Loading...</div>
-                </div>
-            </div>
-
-            <!-- 全球宏观大类资产与资金风向 -->
-            <div class="market-section" style="margin-bottom: 24px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <h3 class="subsection-title" style="margin: 0; display: flex; align-items: center; gap: 6px;">
-                            全球资金风向与大类资产
-                        </h3>
-                        <div id="liquidity-regime-badge" class="liquidity-badge regime-info">
-                            <span class="pulse-dot"></span>
-                            <span id="liquidity-regime-text">计算中...</span>
-                        </div>
-                    </div>
-                    <div class="period-pills" id="macro-asset-period-pills">
-                        <button class="period-pill" data-period="5d">5日</button>
-                        <button class="period-pill active" data-period="20d">20日</button>
-                        <button class="period-pill" data-period="60d">60日</button>
-                    </div>
-                </div>
-
-                <div class="card" style="padding: 16px 18px;">
-                    <!-- 1. 资产走势图头部与即时表现条 -->
-                    <div class="macro-chart-header">
-                        <div class="macro-chart-chips" id="macro-chart-legend">
-                            <!-- JS 动态渲染各资产颜色点、名称、最新收益率 -->
-                        </div>
-                        <span class="macro-chart-subtitle" id="macro-chart-baseline">基准: 0.00% 归一化累计收益率</span>
-                    </div>
-
-                    <!-- 2. ECharts 跨资产归一化走势图 -->
-                    <div id="macro-assets-chart" style="width: 100%; height: 260px;"></div>
-
-                    <!-- 3. 资金流动管道 (Capital Flow Pipeline) -->
-                    <div class="capital-flow-pipeline" id="capital-flow-pipeline">
-                        <!-- JS 动态渲染流出资产、中间动态流动管道、流入蓄水池 -->
-                    </div>
-
-                    <!-- 4. 底座微型宏观流动性指标行 -->
-                    <div class="liquidity-metrics-row" id="liquidity-metrics-row">
-                        <div class="micro-metric-item">
-                            <span class="micro-metric-label">美元指数 (DXY)</span>
-                            <span class="micro-metric-val" id="liq-dxy-val">--</span>
-                            <span class="micro-metric-sub" id="liq-dxy-status">现金相对强弱</span>
-                        </div>
-                        <div class="micro-metric-item">
-                            <span class="micro-metric-label">10Y TIPS 实际利率</span>
-                            <span class="micro-metric-val" id="liq-tips-val">--</span>
-                            <span class="micro-metric-sub" id="liq-tips-status">无风险贴现率真锚</span>
-                        </div>
-                        <div class="micro-metric-item">
-                            <span class="micro-metric-label">美联储净流动性</span>
-                            <span class="micro-metric-val" id="liq-net-val">--</span>
-                            <span class="micro-metric-sub" id="liq-net-status">总资产 - TGA - 逆回购</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 全球主要汇率 -->
+            <!-- 全球汇率与利率 -->
             <div class="market-section" style="margin-bottom: 24px;">
                 <div class="fx-section-head">
                     <div class="fx-head-title">
-                        <h3 class="subsection-title" style="margin: 0;">全球主要汇率</h3>
+                        <h3 class="subsection-title" style="margin: 0;">全球汇率与利率</h3>
                         <span class="comparison-date-badge" id="fx-update-badge" style="display:none;"></span>
                     </div>
                     <button class="info-btn" id="info-global-fx" title="全球主要汇率说明"><i data-lucide="help-circle" width="16"></i></button>
@@ -296,95 +217,33 @@
                 <div id="global-fx-rates" class="fx-grid">
                     <div class="loading">Loading...</div>
                 </div>
-            </div>
 
-            <!-- 亚洲市场子区域 -->
-            <div class="market-section">
-                <h3 class="subsection-title">亚洲市场</h3>
-                <div class="grid">
-                    <!-- 亚洲指数 -->
-                    <div class="card">
-                        <div class="card-header">
-                            <div class="card-title">亚洲指数</div>
-                        </div>
-                        <div id="asia-indices" class="heat-grid" style="grid-template-columns: repeat(2, 1fr);">
-                            <div class="loading">Loading...</div>
-                        </div>
-                    </div>
-
-                    <!-- 亚洲恐慌贪婪 -->
-                    <div class="card hero">
-                        <div class="card-header">
-                            <div class="card-title">恐慌贪婪(上证指数)</div>
-                            <button class="info-btn" id="info-asia-fear" title="说明"><i data-lucide="help-circle"
-                                    width="16"></i></button>
-                        </div>
-                        <div id="asia-fear-greed" class="fg-container">
-                            <div class="loading">Loading...</div>
-                        </div>
-                        <!-- 超买超卖信号 -->
-                        <div id="asia-obo-signal" class="obo-container"></div>
-                    </div>
-
-                    <!-- LPR + 国债 -->
-                    <div class="card">
-                        <div class="card-header" style="margin-bottom: 12px; padding-bottom: 0; border-bottom: none;">
-                            <div class="card-title">LPR 利率</div>
-                            <button class="info-btn" id="info-lpr" title="说明"><i data-lucide="help-circle"
-                                    width="14"></i></button>
+                <!-- 中美基准利率与国债收益率并排对照 -->
+                <div class="rates-grid">
+                    <!-- 中国利率 · LPR 与国债 -->
+                    <div class="card rates-card">
+                        <div class="card-header rates-card-header">
+                            <div class="card-title">中国利率 · LPR 与国债</div>
+                            <button class="info-btn" id="info-lpr" title="说明"><i data-lucide="help-circle" width="14"></i></button>
                         </div>
                         <div id="macro-lpr">
                             <div class="loading">Loading...</div>
                         </div>
-
-                        <div class="divider"></div>
-
-                        <div class="card-header" style="margin-bottom: 12px; padding-bottom: 0; border-bottom: none;">
-                            <div class="card-title">国债收益率</div>
-                        </div>
                         <div id="asia-deposit-rates"></div>
+                        <div class="rates-subhead">中国国债收益率</div>
                         <div id="asia-bonds">
                             <div class="loading">Loading...</div>
                         </div>
                     </div>
-                </div>
 
-            <!-- 欧美市场子区域 -->
-            <div class="market-section" style="margin-top: 28px;">
-                <h3 class="subsection-title">欧美市场</h3>
-                <div class="grid">
-                    <!-- Western Gainers (Indices) -->
-                    <div class="card">
-                        <div class="card-header">
-                            <div class="card-title">欧美指数</div>
-                        </div>
-                        <div id="western-indices" class="list-container">
-                            <div class="loading">Loading...</div>
-                        </div>
-                    </div>
-
-                    <!-- Western Fear & Greed -->
-                    <div class="card hero">
-                        <div class="card-header">
-                            <div class="card-title">恐慌贪婪(标普500)</div>
-                            <button class="info-btn" id="info-western-fear" title="说明"><i data-lucide="help-circle"
-                                    width="16"></i></button>
-                        </div>
-                        <div id="western-fear-greed" class="fg-container">
-                            <div class="loading">Loading...</div>
-                        </div>
-                        <!-- 超买超卖信号 -->
-                        <div id="western-obo-signal" class="obo-container"></div>
-                    </div>
-
-                    <!-- Western Bonds -->
-                    <div class="card">
-                        <div class="card-header">
-                            <div class="card-title">美债收益率</div>
-                            <button class="info-btn" id="info-western-treasury" title="说明"><i data-lucide="help-circle"
-                                    width="16"></i></button>
+                    <!-- 美国利率 · 联邦基金与美债 -->
+                    <div class="card rates-card">
+                        <div class="card-header rates-card-header">
+                            <div class="card-title">美国利率 · 联邦基金与美债</div>
+                            <button class="info-btn" id="info-western-treasury" title="说明"><i data-lucide="help-circle" width="16"></i></button>
                         </div>
                         <div id="western-policy-rate"></div>
+                        <div class="rates-subhead">美债收益率</div>
                         <div id="western-treasury">
                             <div class="loading">Loading...</div>
                         </div>
@@ -684,16 +543,16 @@
 
     <script src="js/config.js?v=1"></script>
     <script src="js/echarts.min.js?v=33"></script>
-    <script src="js/api.js?v=43"></script>
+    <script src="js/api.js?v=44"></script>
     <script src="js/charts.js?v=52"></script>
     <script src="js/utils.js?v=36"></script>
-    <script src="js/modules/market.js?v=48"></script>
-    <script src="js/modules/chart.js?v=9"></script>
+    <script src="js/modules/market.js?v=51"></script>
+    <script src="js/modules/chart.js?v=10"></script>
     <script src="js/modules/ai.js?v=64"></script>
     <script src="js/modules/gold.js?v=56"></script>
     <script src="js/modules/qdii.js?v=84"></script>
     <script src="js/modules/holdings.js?v=38"></script>
-    <script src="js/main.js?v=46"></script>
+    <script src="js/main.js?v=47"></script>
     <script>lucide.createIcons();</script>
 </body>
 

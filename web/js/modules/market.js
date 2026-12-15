@@ -7,9 +7,6 @@ class AsiaMarketController {
 
     async loadData() {
         const promises = [
-            this.loadCNFearGreed(),
-            this.loadCNOverboughtOversold(),
-            this.loadCNIndices(),
             this.loadCNBonds(),
             this.loadLPR(),
             this.loadCNDepositRates()
@@ -150,30 +147,47 @@ class AsiaMarketController {
         const infoBtn = document.getElementById('info-lpr');
         if (infoBtn) {
             infoBtn.onclick = () => utils.showInfoModal('LPR 利率', data.description || 'LPR 贷款市场报价利率，每月 20 日公布');
+            infoBtn.style.display = 'flex';
         }
 
         const { current } = data;
         const change1y = current.lpr_1y_change;
         const change5y = current.lpr_5y_change;
 
-        const html = `
-            <div class="heat-grid" style="grid-template-columns: 1fr 1fr;">
-                <div class="heat-cell">
-                    <div class="item-sub">1年期 LPR</div>
-                    <div class="fg-score" style="font-size: 28px;">${current.lpr_1y}%</div>
-                    ${change1y !== 0 ? `<div class="item-sub ${change1y < 0 ? 'text-down' : 'text-up'}">${change1y > 0 ? '+' : ''}${change1y}bp</div>` : '<div class="item-sub">持平</div>'}
+        const fmtChg = (chg) => {
+            const num = Number(chg);
+            if (!Number.isFinite(num) || num === 0) {
+                return '<span class="lpr-rate-chg">持平</span>';
+            }
+            const sign = num > 0 ? '+' : '';
+            const cls = num > 0 ? 'text-up' : 'text-down';
+            return `<span class="lpr-rate-chg ${cls}">${sign}${num}bp</span>`;
+        };
+
+        container.innerHTML = `
+            <div class="policy-rate-block lpr-rate-block">
+                <div class="policy-rate-head">
+                    <span class="policy-rate-title">LPR 贷款市场报价利率</span>
+                    <span class="policy-rate-date">报价日期 ${current.date}</span>
                 </div>
-                <div class="heat-cell">
-                    <div class="item-sub">5年期 LPR</div>
-                    <div class="fg-score" style="font-size: 28px;">${current.lpr_5y}%</div>
-                    ${change5y !== 0 ? `<div class="item-sub ${change5y < 0 ? 'text-down' : 'text-up'}">${change5y > 0 ? '+' : ''}${change5y}bp</div>` : '<div class="item-sub">持平</div>'}
+                <div class="lpr-rate-grid">
+                    <div class="lpr-rate-item">
+                        <span class="lpr-rate-label">1年期 LPR</span>
+                        <div class="lpr-rate-val-row">
+                            <span class="lpr-rate-val">${current.lpr_1y}%</span>
+                            ${fmtChg(change1y)}
+                        </div>
+                    </div>
+                    <div class="lpr-rate-item">
+                        <span class="lpr-rate-label">5年期 LPR</span>
+                        <div class="lpr-rate-val-row">
+                            <span class="lpr-rate-val">${current.lpr_5y}%</span>
+                            ${fmtChg(change5y)}
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <div style="text-align: center; font-size: 11px; color: var(--text-tertiary); margin-top: 8px;">
-                最新报价日期: ${current.date}
             </div>
         `;
-        container.innerHTML = html;
     }
 
     async loadCNFearGreed() {
@@ -361,9 +375,6 @@ class WesternMarketController {
         const promises = [
             this.loadEconomicCalendar(),
             this.loadFXRates(),
-            this.loadUSFearGreed(),
-            this.loadUSOverboughtOversold(),
-            this.loadUSLeaders(),
             this.loadUSBondYields(),
             this.loadUSPolicyRate()
         ];
@@ -704,6 +715,48 @@ class WesternMarketController {
                 </div>
             `;
         }).join('');
+
+        this.renderDXYImpactBanner(data.items);
+    }
+
+    renderDXYImpactBanner(items) {
+        const banner = document.getElementById('indices-dxy-banner');
+        if (!banner || !Array.isArray(items)) return;
+
+        const dxy = items.find((x) => x.pair === 'DXY');
+        if (!dxy || dxy.price == null || Number.isNaN(Number(dxy.price))) {
+            banner.style.display = 'none';
+            return;
+        }
+
+        const price = Number(dxy.price);
+        let level = 'weak';
+        let status = '美元走弱';
+        let impact = '弱势美元释放全球流动性，通常利好新兴市场、港股、非美资产与黄金表现';
+        if (price >= 104) {
+            level = 'strong';
+            status = '美元偏强';
+            impact = '强势美元抽紧全球流动性，压制非美股市、港股及黄金估值，资金偏向美元资产';
+        } else if (price >= 101) {
+            level = 'neutral';
+            status = '美元中性';
+            impact = '汇率扰动温和，全球主要指数回归各自基本面与盈利周期定价';
+        }
+
+        const pct = dxy.change_pct != null ? Number(dxy.change_pct) : null;
+        let pctHtml = '';
+        if (pct != null && !Number.isNaN(pct)) {
+            const sign = pct > 0 ? '+' : '';
+            const cls = pct > 0 ? 'text-up' : pct < 0 ? 'text-down' : '';
+            pctHtml = ` <span class="${cls}">(${sign}${pct.toFixed(2)}%)</span>`;
+        }
+
+        banner.innerHTML = `
+            <span class="dxy-impact-badge is-${level}"><span class="dxy-dot"></span>${status}</span>
+            <span class="dxy-impact-val">DXY <b>${price.toFixed(2)}</b>${pctHtml}</span>
+            <span class="dxy-impact-text">${impact}</span>
+        `;
+        banner.style.display = 'flex';
     }
 
     async loadUSPolicyRate() {
@@ -1139,6 +1192,7 @@ class MarketController {
     constructor() {
         this.asiaController = new AsiaMarketController();
         this.westernController = new WesternMarketController();
+        this.chartController = typeof ChartController !== 'undefined' ? new ChartController() : null;
         this.macroAssetsData = null;
         this.currentMacroPeriod = '20d';
         this.macroPeriodEventsBound = false;
@@ -1147,10 +1201,12 @@ class MarketController {
 
     async loadData() {
         await Promise.allSettled([
-            this.loadLiquidity(),
             this.asiaController.loadData(),
             this.westernController.loadData()
         ]);
+        if (this.chartController) {
+            await this.chartController.loadData();
+        }
     }
 
     async loadLiquidity() {
