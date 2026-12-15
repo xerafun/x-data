@@ -5556,7 +5556,7 @@ body.modal-open {
 /* 美联储 FOMC 点阵图 */
 .dot-plot-summary {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
     gap: 8px;
     margin-bottom: 12px;
 }
@@ -5603,7 +5603,7 @@ body.modal-open {
 
 .dot-plot-chart {
     width: 100%;
-    height: 300px;
+    height: 250px;
 }
 
 @media (max-width: 640px) {
@@ -6271,6 +6271,23 @@ body.modal-open {
     font-weight: 600;
     color: var(--text-secondary);
     margin: 4px 0 8px;
+}
+
+.rates-subhead-split {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-light);
+}
+
+.rates-subhead-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
 .lpr-rate-block {

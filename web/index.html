@@ -50,7 +50,7 @@
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <script src="js/lucide.min.js?v=33"></script>
-    <link rel="stylesheet" href="css/styles.css?v=101">
+    <link rel="stylesheet" href="css/styles.css?v=102">
 </head>
 
 <body>
@@ -247,6 +247,17 @@
                         <div id="western-treasury">
                             <div class="loading">Loading...</div>
                         </div>
+                        <div class="rates-subhead rates-subhead-split">
+                            <div class="rates-subhead-title">
+                                <span>美联储利率预测点阵图</span>
+                                <span class="comparison-date-badge" id="dot-plot-date-badge" style="display:none;"></span>
+                            </div>
+                            <button class="info-btn" id="info-western-dot-plot" title="说明"><i data-lucide="help-circle" width="14"></i></button>
+                        </div>
+                        <div id="western-dot-plot-summary" class="dot-plot-summary"></div>
+                        <div id="western-dot-plot-chart" class="dot-plot-chart">
+                            <div class="loading">Loading...</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -310,23 +321,6 @@
                                 width="16"></i></button>
                     </div>
                     <div id="gold-silver-ratio" class="fg-container">
-                        <div class="loading">Loading...</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sub-section: 美联储利率预测点阵图 -->
-            <div class="market-section" style="margin-top: 28px;">
-                <div class="card">
-                    <div class="card-header">
-                        <div class="comparison-header-info">
-                            <div class="card-title">美联储利率预测点阵图</div>
-                            <span class="comparison-date-badge" id="dot-plot-date-badge" style="display:none;"></span>
-                            <button class="info-btn" id="info-western-dot-plot" title="说明"><i data-lucide="help-circle" width="16"></i></button>
-                        </div>
-                    </div>
-                    <div id="western-dot-plot-summary" class="dot-plot-summary"></div>
-                    <div id="western-dot-plot-chart" class="dot-plot-chart">
                         <div class="loading">Loading...</div>
                     </div>
                 </div>
@@ -546,10 +540,10 @@
     <script src="js/api.js?v=44"></script>
     <script src="js/charts.js?v=52"></script>
     <script src="js/utils.js?v=36"></script>
-    <script src="js/modules/market.js?v=51"></script>
+    <script src="js/modules/market.js?v=52"></script>
     <script src="js/modules/chart.js?v=10"></script>
     <script src="js/modules/ai.js?v=64"></script>
-    <script src="js/modules/gold.js?v=56"></script>
+    <script src="js/modules/gold.js?v=57"></script>
     <script src="js/modules/qdii.js?v=84"></script>
     <script src="js/modules/holdings.js?v=38"></script>
     <script src="js/main.js?v=47"></script>
