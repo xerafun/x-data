@@ -6189,4 +6189,138 @@ body.modal-open {
     }
 }
 
+/* 美元指数强弱宏观结论条 (Global 指数对比卡片顶部) */
+.dxy-impact-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    font-size: 12.5px;
+}
+
+.dxy-impact-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dxy-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.dxy-impact-badge.is-strong {
+    background: rgba(239, 68, 68, 0.1);
+    color: #dc2626;
+}
+
+.dxy-impact-badge.is-neutral {
+    background: rgba(59, 130, 246, 0.1);
+    color: #2563eb;
+}
+
+.dxy-impact-badge.is-weak {
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+}
+
+.dxy-impact-val {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.dxy-impact-text {
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+/* 中美基准利率与国债收益率并排区 (全球汇率与利率) */
+.rates-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.rates-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rates-card-header {
+    margin-bottom: 12px;
+}
+
+.rates-subhead {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin: 4px 0 8px;
+}
+
+.lpr-rate-block {
+    margin-bottom: 12px;
+}
+
+.lpr-rate-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.lpr-rate-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: var(--bg-card, var(--bg-primary));
+    border-radius: 4px;
+    padding: 8px 10px;
+}
+
+.lpr-rate-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.lpr-rate-val-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.lpr-rate-val {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.lpr-rate-chg {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+    .rates-grid {
+        grid-template-columns: 1fr;
+    }
+}
 

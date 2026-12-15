@@ -95,7 +95,7 @@ class RedisCache:
                             max_connections=50,
                             decode_responses=True,
                             socket_connect_timeout=3,
-                            socket_timeout=3,
+                            socket_timeout=6,
                             retry_on_timeout=True,
                             health_check_interval=30,
                         )

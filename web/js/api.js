@@ -365,12 +365,12 @@ class API {
 
     // 指数估值 API
     async getIndexValuation(indexCode) {
-        return this.request(`/index-valuation/valuation/${indexCode}`);
+        return this.request(`/index-valuation/valuation/${indexCode}`, { timeout: 30000 });
     }
 
     // 全球主要指数对比 API
     async getIndicesComparison() {
-        return this.request('/chart/indices-comparison');
+        return this.request('/chart/indices-comparison', { timeout: 30000 });
     }
 
     // 顶级机构持仓 13F API

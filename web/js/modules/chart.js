@@ -20,7 +20,7 @@ class ChartController {
     }
 
     async loadData() {
-        // 清理 URL 中可能残留的 index / code 参数，保持纯净的 ?tab=chart
+        // 清理 URL 中可能残留的 index / code 参数，保持纯净的 ?tab=global
         const url = new URL(window.location.href);
         if (url.searchParams.has('index') || url.searchParams.has('code') || url.searchParams.has('symbol')) {
             url.searchParams.delete('index');
@@ -368,7 +368,7 @@ class ChartController {
     // =========================================================================
 
     syncActiveTabButton() {
-        const tabs = document.querySelectorAll('#chart .val-tab, .valuation-tabs .val-tab');
+        const tabs = document.querySelectorAll('.valuation-tabs .val-tab');
         tabs.forEach(tab => {
             const code = (tab.dataset.code || '').toUpperCase();
             tab.classList.toggle('active', code === this.currentValuationIndex);
@@ -376,7 +376,7 @@ class ChartController {
     }
 
     bindValuationTabs() {
-        const tabs = document.querySelectorAll('#chart .val-tab, .valuation-tabs .val-tab');
+        const tabs = document.querySelectorAll('.valuation-tabs .val-tab');
         
         // 初始高亮检查
         tabs.forEach(tab => {
@@ -388,7 +388,7 @@ class ChartController {
                 tab.classList.add('active');
                 this.currentValuationIndex = (tab.dataset.code || 'NDX').toUpperCase();
 
-                // 清理可能残留的 index 参数，保持纯净的 ?tab=chart
+                // 清理可能残留的 index 参数，保持纯净的 ?tab=global
                 const url = new URL(window.location.href);
                 if (url.searchParams.has('index')) {
                     url.searchParams.delete('index');
