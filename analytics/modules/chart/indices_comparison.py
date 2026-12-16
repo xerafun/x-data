@@ -22,7 +22,7 @@ _EM_KLINE_LOCK = threading.Lock()
 _EM_KLINE_COOLDOWN_UNTIL = 0.0
 _EM_KLINE_COOLDOWN_SECONDS = 1800
 
-# 17 大核心指数与资产元数据配置
+# 16 大核心指数与资产元数据配置
 INDEX_CONFIGS = [
     {
         "code": "NDX",
@@ -199,17 +199,6 @@ INDEX_CONFIGS = [
         "default_selected": False,
         "type": "global",
         "symbol": "印度孟买SENSEX指数",
-    },
-    {
-        "code": "VNINDEX",
-        "name": "越南胡志明",
-        "full_name": "越南胡志明综合指数",
-        "region": "VN",
-        "flag": "",
-        "color": "#10B981",  # 新兴东盟-翡翠绿
-        "default_selected": False,
-        "type": "em",
-        "symbol": "100.VNINDEX",
     },
 ]
 
