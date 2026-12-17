@@ -273,13 +273,102 @@ def _fetch_forexfactory_week() -> List[Dict[str, Any]]:
     return items
 
 
+def _normalize_calendar_title(title: str, region: str) -> str:
+    text = (title or "").strip()
+    if region and text.startswith(region):
+        text = text[len(region):]
+    text = re.sub(r"第[一二三四]季度|\d+月|Q[1-4]|季调后|生产法|未季调", "", text)
+    text = re.sub(r"[()\（\）%\s\-_/·]+", "", text)
+    return text.upper()
+
+
+def _match_baidu_score(ff_title: str, bd_title: str, region: str) -> int:
+    ff_norm = _normalize_calendar_title(ff_title, region)
+    bd_norm = _normalize_calendar_title(bd_title, region)
+    if not ff_norm or not bd_norm:
+        return -1
+
+    for pt in ("季率", "年率", "月率"):
+        if pt in ff_norm:
+            other_pts = [p for p in ("季率", "年率", "月率") if p != pt]
+            if any(op in bd_norm for op in other_pts) and pt not in bd_norm:
+                return -1
+
+    score = 0
+    keywords = (
+        ("非农", 6), ("失业率", 6), ("初请", 6), ("PCE", 6),
+        ("GDP", 5), ("CPI", 5), ("PPI", 5), ("PMI", 5),
+        ("零售", 5), ("利率决议", 5), ("就业", 5), ("利率", 4),
+        ("贸易", 4), ("耐用品", 4), ("通胀", 4), ("核心", 3),
+        ("季率", 3), ("年率", 3), ("月率", 3), ("消费", 3), ("央行", 3),
+    )
+    for kw, w in keywords:
+        if kw in ff_norm and kw in bd_norm:
+            score += w
+
+    overlap = len(set(ff_norm) & set(bd_norm))
+    score += overlap
+    return score if (score >= 4 and overlap >= 2) else -1
+
+
+def _format_baidu_actual(raw_actual: str, bd_title: str, ref_val: Optional[str]) -> str:
+    val = str(raw_actual or "").strip()
+    if not val:
+        return val
+    ref = str(ref_val or "").strip()
+    if ref.endswith("%") and not val.endswith("%"):
+        return f"{val}%"
+    if ref.upper().endswith("K") and "万人" in (bd_title or "") and re.fullmatch(r"[+-]?\d+(?:\.\d+)?", val):
+        k_val = float(val) * 10.0
+        k_str = f"{k_val:.1f}".rstrip("0").rstrip(".")
+        return f"{k_str}K"
+    return val
+
+
+def _backfill_actuals_from_baidu(
+    events_by_date: Dict[str, List[Dict[str, Any]]],
+    baidu_by_date: Dict[str, List[Dict[str, Any]]],
+) -> bool:
+    """将百度日历已公布的 actual 值按 (date, time, region, 标题相似度) 回填到 ForexFactory 事件"""
+    backfilled = False
+    for d, events in events_by_date.items():
+        bd_items = [x for x in baidu_by_date.get(d, []) if x.get("actual") is not None]
+        if not bd_items:
+            continue
+        used_indices = set()
+        for ev in events:
+            if ev.get("actual") is not None:
+                continue
+            best_idx = None
+            best_score = -1
+            for idx, bd in enumerate(bd_items):
+                if idx in used_indices:
+                    continue
+                if bd.get("region") != ev.get("region") or bd.get("time") != ev.get("time"):
+                    continue
+                sc = _match_baidu_score(ev.get("title", ""), bd.get("title", ""), ev.get("region", ""))
+                if sc > best_score:
+                    best_score = sc
+                    best_idx = idx
+            if best_idx is not None and best_score >= 4:
+                used_indices.add(best_idx)
+                matched = bd_items[best_idx]
+                ev["actual"] = _format_baidu_actual(
+                    matched["actual"],
+                    matched.get("title", ""),
+                    ev.get("forecast") or ev.get("previous"),
+                )
+                backfilled = True
+    return backfilled
+
+
 class EconomicCalendar:
     """全球宏观财经日历服务"""
 
     @staticmethod
     @cached(
-        "market_us:economic_calendar_v5",
-        ttl=1800,
+        "market_us:economic_calendar_v6",
+        ttl=600,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
     )
@@ -338,6 +427,9 @@ class EconomicCalendar:
                         "is_core": _is_core_event(raw_item.get("region", ""), raw_item.get("title", "")),
                     })
                     baidu_used = True
+
+        if _backfill_actuals_from_baidu(events_by_date, baidu_by_date):
+            baidu_used = True
 
         if baidu_used:
             sources_used.append("百度财经日历")
