@@ -105,7 +105,7 @@ body {
 }
 
 .market-section + .market-section {
-    margin-top: 36px;
+    margin-top: 20px;
 }
 
 .card-subtitle {
@@ -287,19 +287,56 @@ a.brand-by:active {
 /* Tabs */
 .tabs {
     display: flex;
-    overflow-x: auto;
+    align-items: center;
+    justify-content: space-between;
     border-bottom: 2px solid var(--primary);
-    margin-bottom: 24px;
+    margin-bottom: 16px;
+    gap: 12px;
+}
+
+.tabs-list {
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
     gap: 24px;
     white-space: nowrap;
     -webkit-overflow-scrolling: touch;
-    /* Smooth scroll on iOS */
     scrollbar-width: none;
-    /* Firefox */
+    min-width: 0;
+    flex: 1;
 }
 
-.tabs::-webkit-scrollbar {
+.tabs-list::-webkit-scrollbar {
     display: none;
+}
+
+.global-refresh-btn {
+    flex-shrink: 0;
+    padding: 6px 8px;
+    border-radius: 6px;
+}
+
+.section-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.section-pill-tag {
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: var(--bg-subtle);
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border-light);
+}
+
+@media (max-width: 768px) {
+    .tabs-list {
+        gap: 18px;
+    }
 }
 
 .tab-btn {

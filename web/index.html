@@ -50,7 +50,7 @@
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <script src="js/lucide.min.js?v=33"></script>
-    <link rel="stylesheet" href="css/styles.css?v=104">
+    <link rel="stylesheet" href="css/styles.css?v=105">
 </head>
 
 <body>
@@ -80,35 +80,32 @@
 
     <main class="main-container">
         <h1 class="sr-only">X-Data | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII折溢价</h1>
-        <!-- Tabs -->
-        <nav class="tabs">
-            <button class="tab-btn active" data-tab="global">
-                Global
-            </button>
-            <button class="tab-btn" data-tab="holdings">
-                Holdings
-            </button>
-            <button class="tab-btn" data-tab="ai">
-                AI
-            </button>
-            <button class="tab-btn" data-tab="gold">
-                Gold
-            </button>
-            <button class="tab-btn" data-tab="qdii">
-                QDII
-            </button>
+        <!-- Tabs + Global Refresh -->
+        <nav class="tabs" aria-label="主导航">
+            <div class="tabs-list">
+                <button class="tab-btn active" data-tab="global">
+                    Global
+                </button>
+                <button class="tab-btn" data-tab="holdings">
+                    Holdings
+                </button>
+                <button class="tab-btn" data-tab="ai">
+                    AI
+                </button>
+                <button class="tab-btn" data-tab="gold">
+                    Gold
+                </button>
+                <button class="tab-btn" data-tab="qdii">
+                    QDII
+                </button>
+            </div>
+            <button class="refresh-btn global-refresh-btn" id="global-refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="刷新当前页数据"><i
+                    data-lucide="refresh-cw" width="14"></i> <span>刷新</span></button>
         </nav>
 
         <!-- 顶级机构持仓 (13F Whale Holdings) -->
         <section class="tab-content" id="holdings">
-            <div class="section-header">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <h2 class="section-title" style="margin: 0; white-space: nowrap;">Holdings</h2>
-                    <span style="font-size: 11px; color: var(--text-secondary); background: var(--bg-subtle); padding: 2px 8px; border-radius: 4px; border: 1px solid var(--border-light);">美股 13F 顶级舵手收益榜</span>
-                    <button class="info-btn" id="info-holdings-overview" title="说明" style="display: inline-flex; align-items: center;"><i data-lucide="help-circle" width="14"></i></button>
-                </div>
-                <button class="refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="点击刷新"><i data-lucide="refresh-cw" width="14"></i> 刷新</button>
-            </div>
+            <h2 class="sr-only">Holdings · 美股 13F 顶级机构持仓与收益榜</h2>
 
             <!-- 持仓模块主容器 -->
             <div id="holdings-container">
@@ -118,11 +115,7 @@
 
         <!-- Global Market -->
         <section class="tab-content active" id="global">
-            <div class="section-header">
-                <h2 class="section-title">Global</h2>
-                <button class="refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="点击刷新"><i
-                        data-lucide="refresh-cw" width="14"></i> 刷新</button>
-            </div>
+            <h2 class="sr-only">Global · 全球宏观财经日历、主要指数对比与汇率利率</h2>
 
             <!-- 全球宏观财经日历 (无标题直接展示) -->
             <div class="market-section" style="margin-bottom: 18px;">
@@ -266,24 +259,16 @@
 
         <!-- AI Industry -->
         <section class="tab-content" id="ai">
-            <div class="section-header">
-                <h2 class="section-title">AI</h2>
-                <button class="refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="点击刷新"><i
-                        data-lucide="refresh-cw" width="14"></i> 刷新</button>
-            </div>
+            <h2 class="sr-only">AI · AI 产业链算力与估值全景</h2>
             <div id="ai-container" class="loading">Loading...</div>
         </section>
 
         <!-- Gold -->
         <section class="tab-content" id="gold">
-            <div class="section-header">
-                <h2 class="section-title">Gold</h2>
-                <button class="refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="点击刷新"><i
-                        data-lucide="refresh-cw" width="14"></i> 刷新</button>
-            </div>
+            <h2 class="sr-only">Gold · 黄金价格、技术热度与央行储备</h2>
 
             <!-- Sub-section: 价格与技术面 -->
-            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 16px 0 12px 0; display: flex; align-items: center; gap: 8px;">
+            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
                 价格与技术面
             </div>
@@ -497,17 +482,13 @@
 
         <!-- QDII Funds -->
         <section class="tab-content" id="qdii">
-            <div class="section-header" style="flex-wrap: wrap; gap: 12px;">
-                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1;">
-                    <h2 class="section-title" style="margin: 0; white-space: nowrap;">QDII</h2>
-                    <div class="qdii-filter-group">
-                        <button class="qdii-filter-btn active" data-filter="active">主动型</button>
-                        <button class="qdii-filter-btn" data-filter="nasdaq100">纳斯达克</button>
-                        <button class="qdii-filter-btn" data-filter="sp500">标普</button>
-                    </div>
+            <h2 class="sr-only">QDII · 跨境 ETF 折溢价监控</h2>
+            <div class="section-toolbar">
+                <div class="qdii-filter-group">
+                    <button class="qdii-filter-btn active" data-filter="active">主动型</button>
+                    <button class="qdii-filter-btn" data-filter="nasdaq100">纳斯达克</button>
+                    <button class="qdii-filter-btn" data-filter="sp500">标普</button>
                 </div>
-                <button class="refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="点击刷新"><i
-                        data-lucide="refresh-cw" width="14"></i> 刷新</button>
             </div>
 
             <!-- 数据表格 -->
@@ -545,8 +526,8 @@
     <script src="js/modules/ai.js?v=64"></script>
     <script src="js/modules/gold.js?v=57"></script>
     <script src="js/modules/qdii.js?v=84"></script>
-    <script src="js/modules/holdings.js?v=38"></script>
-    <script src="js/main.js?v=47"></script>
+    <script src="js/modules/holdings.js?v=39"></script>
+    <script src="js/main.js?v=48"></script>
     <script>lucide.createIcons();</script>
 </body>
 
