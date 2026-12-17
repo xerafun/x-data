@@ -417,7 +417,7 @@ def setup_default_jobs():
     scheduler.add_simple_job(
         job_id="warmup:western:economic_calendar",
         func=lambda: warmup_cache(EconomicCalendar.get_calendar),
-        interval_minutes=60
+        interval_minutes=15
     )
     scheduler.add_simple_job(
         job_id="warmup:global:liquidity",

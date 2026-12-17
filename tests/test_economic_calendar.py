@@ -132,3 +132,31 @@ def test_get_calendar_falls_back_to_baidu_major_when_ff_empty():
         res = EconomicCalendar.get_calendar.__wrapped__()
     assert [e["title"] for e in res["events"]] == ["美国11月零售销售月率"]
     assert res["sources"] == ["百度财经日历"]
+
+
+def test_get_calendar_backfills_actuals_from_baidu_with_unit_alignment():
+    fake_now = datetime(2026, 12, 17, 9, 30, tzinfo=ZoneInfo("Asia/Shanghai"))
+    ff_events = [
+        {"date": "2026-12-17", "time": "05:45", "region": "新西兰", "title": "新西兰GDP 季率", "actual": None, "forecast": "0.5%", "previous": "0.2%", "importance": 3, "source": "forexfactory"},
+        {"date": "2026-12-17", "time": "08:30", "region": "澳大利亚", "title": "澳大利亚失业率", "actual": None, "forecast": "4.9%", "previous": "4.9%", "importance": 3, "source": "forexfactory"},
+        {"date": "2026-12-17", "time": "08:30", "region": "澳大利亚", "title": "澳大利亚就业人数变动", "actual": None, "forecast": "21.5K", "previous": "-43.5K", "importance": 3, "source": "forexfactory"},
+    ]
+    baidu_by_date = {
+        "2026-12-17": [
+            {"date": "2026-12-17", "time": "05:45", "region": "新西兰", "title": "新西兰第三季度GDP季率-生产法季调后(%)", "actual": "0.3", "forecast": "0.5", "previous": "0.2", "importance": 3, "source": "baidu"},
+            {"date": "2026-12-17", "time": "05:45", "region": "新西兰", "title": "新西兰第三季度GDP年率-生产法季调后(%)", "actual": "1.7", "forecast": "1.9", "previous": "1.5", "importance": 3, "source": "baidu"},
+            {"date": "2026-12-17", "time": "08:30", "region": "澳大利亚", "title": "澳大利亚11月季调后失业率(%)", "actual": "4.8", "forecast": "4.9", "previous": "4.9", "importance": 3, "source": "baidu"},
+            {"date": "2026-12-17", "time": "08:30", "region": "澳大利亚", "title": "澳大利亚11月就业人口变动(万人)", "actual": "1.79", "forecast": "2.15", "previous": "-4.35", "importance": 3, "source": "baidu"},
+        ],
+    }
+    with (
+        patch("analytics.modules.market_western.economic_calendar.get_beijing_time", return_value=fake_now),
+        patch("analytics.modules.market_western.economic_calendar._fetch_forexfactory_week", return_value=ff_events),
+        patch("analytics.modules.market_western.economic_calendar._fetch_baidu_range", return_value=baidu_by_date),
+    ):
+        res = EconomicCalendar.get_calendar.__wrapped__()
+    by_title = {e["title"]: e for e in res["events"]}
+    assert by_title["新西兰GDP 季率"]["actual"] == "0.3%"
+    assert by_title["澳大利亚失业率"]["actual"] == "4.8%"
+    assert by_title["澳大利亚就业人数变动"]["actual"] == "17.9K"
+    assert res["sources"] == ["ForexFactory", "百度财经日历"]
