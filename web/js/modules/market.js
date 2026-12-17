@@ -453,19 +453,30 @@ class WesternMarketController {
         return { name, md, isToday };
     }
 
-    _shortRegion(region) {
-        const map = {
-            '美国': '美',
-            '中国': '中',
-            '欧元区': '欧',
-            '英国': '英',
-            '日本': '日',
-            '加拿大': '加',
-            '澳大利亚': '澳',
-            '新西兰': '新',
-            '瑞士': '瑞',
+    _formatRegionLabel(region) {
+        const raw = String(region || '全球').trim();
+        const complianceMap = {
+            '台湾': '中国台湾',
+            '中国台湾': '中国台湾',
+            '香港': '中国香港',
+            '中国香港': '中国香港',
+            '澳门': '中国澳门',
+            '中国澳门': '中国澳门',
         };
-        return map[region] || String(region || '全').slice(0, 2);
+        if (complianceMap[raw]) return complianceMap[raw];
+
+        const flagMap = {
+            '美国': '🇺🇸 美国',
+            '中国': '🇨🇳 中国',
+            '欧元区': '🇪🇺 欧元区',
+            '英国': '🇬🇧 英国',
+            '日本': '🇯🇵 日本',
+            '加拿大': '🇨🇦 加拿大',
+            '澳大利亚': '🇦🇺 澳大利亚',
+            '新西兰': '🇳🇿 新西兰',
+            '瑞士': '🇨🇭 瑞士',
+        };
+        return flagMap[raw] || raw;
     }
 
     _regionBadgeClass(region) {
@@ -523,7 +534,7 @@ class WesternMarketController {
         const selectedItems = grouped.get(this.calendarSelectedDate) || [];
         const itemsHtml = selectedItems.map((item) => {
             const fullRegion = item.region || '全球';
-            const shortRegion = this._shortRegion(fullRegion);
+            const regionLabel = this._formatRegionLabel(fullRegion);
             const regionCls = this._regionBadgeClass(fullRegion);
             const fullTitle = item.title || '';
             const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion);
@@ -533,7 +544,7 @@ class WesternMarketController {
                 <div class="cal-a-item${releasedCls}">
                     <div class="calendar-item-top">
                         <span class="calendar-time">${this._escapeHtml(item.time || '--:--')}</span>
-                        <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}" title="${this._escapeHtml(fullRegion)}">${this._escapeHtml(shortRegion)}</span>
+                        <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}" title="${this._escapeHtml(fullRegion)}">${this._escapeHtml(regionLabel)}</span>
                         <span class="calendar-item-title" title="${this._escapeHtml(fullTitle)}">${this._escapeHtml(compactTitle)}</span>
                     </div>
                     <div class="calendar-item-metrics">${this._renderCalendarMetrics(item)}</div>
@@ -553,7 +564,7 @@ class WesternMarketController {
         const previewSource = todayItems.length > 0 ? todayItems : sorted;
         const chipsHtml = previewSource.slice(0, 3).map((item) => {
             const fullRegion = item.region || '全球';
-            const shortRegion = this._shortRegion(fullRegion);
+            const regionLabel = this._formatRegionLabel(fullRegion);
             const regionCls = this._regionBadgeClass(fullRegion);
             const fullTitle = item.title || '';
             const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion);
@@ -561,7 +572,7 @@ class WesternMarketController {
 
             return `
                 <span class="cal-c-chip" title="${this._escapeHtml(fullTitle)}">
-                    <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}">${this._escapeHtml(shortRegion)}</span>
+                    <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}">${this._escapeHtml(regionLabel)}</span>
                     <span class="calendar-time">${this._escapeHtml(dayTag)}${this._escapeHtml(item.time || '--:--')}</span>
                     <span class="cal-c-chip-title">${this._escapeHtml(compactTitle)}</span>
                 </span>
