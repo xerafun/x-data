@@ -5711,15 +5711,34 @@ body.modal-open {
 }
 
 .calendar-item-metrics {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding-left: 38px;
+    gap: 8px;
+    margin-top: 2px;
+    padding-left: 0;
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 11px;
     color: var(--text-secondary);
-    line-height: 1.3;
+    line-height: 1.35;
+}
+
+.calendar-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.cal-metric-label {
+    font-family: var(--font-sans, inherit);
+    font-size: 10.5px;
+    color: var(--text-tertiary, var(--text-secondary));
+}
+
+.cal-actual-pending {
+    grid-column: 1 / -1;
 }
 
 .is-released .calendar-item-title {

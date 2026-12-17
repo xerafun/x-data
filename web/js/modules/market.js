@@ -497,17 +497,17 @@ class WesternMarketController {
 
     _renderCalendarMetrics(item) {
         const parts = [];
-        if (item.actual != null) {
-            parts.push(`<span class="calendar-metric cal-actual-ready">公 <b>${this._escapeHtml(item.actual)}</b></span>`);
+        if (item.previous != null) {
+            parts.push(`<span class="calendar-metric"><span class="cal-metric-label">前值</span> <b>${this._escapeHtml(item.previous)}</b></span>`);
         }
         if (item.forecast != null) {
-            parts.push(`<span class="calendar-metric">预 <b>${this._escapeHtml(item.forecast)}</b></span>`);
+            parts.push(`<span class="calendar-metric"><span class="cal-metric-label">预期</span> <b>${this._escapeHtml(item.forecast)}</b></span>`);
         }
-        if (item.previous != null) {
-            parts.push(`<span class="calendar-metric">前 <b>${this._escapeHtml(item.previous)}</b></span>`);
+        if (item.actual != null) {
+            parts.push(`<span class="calendar-metric cal-actual-ready"><span class="cal-metric-label">公布</span> <b>${this._escapeHtml(item.actual)}</b></span>`);
         }
         return parts.length > 0
-            ? parts.join('<span class="cal-sep">·</span>')
+            ? parts.join('')
             : '<span class="calendar-metric cal-actual-pending">事件日程</span>';
     }
 
