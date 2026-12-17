@@ -1283,12 +1283,18 @@ class WesternMarketController {
         }
 
         if (typeof echarts === 'undefined') return;
-        chartEl.innerHTML = '';
-
         let chart = echarts.getInstanceByDom(chartEl);
         if (!chart) {
+            chartEl.innerHTML = '';
             chart = echarts.init(chartEl);
-            window.addEventListener('resize', () => chart && chart.resize());
+            if (!this._dotPlotResizeBound) {
+                this._dotPlotResizeBound = true;
+                window.addEventListener('resize', () => {
+                    const el = document.getElementById('western-dot-plot-chart');
+                    const inst = el ? echarts.getInstanceByDom(el) : null;
+                    if (inst) inst.resize();
+                });
+            }
         }
 
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
