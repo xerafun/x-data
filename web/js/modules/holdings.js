@@ -288,17 +288,20 @@ class HoldingsController {
         const spxReturn = this.benchmarks.SPX?.return_1y || 19.23;
         const ndxReturn = this.benchmarks.NDX?.return_1y || 24.69;
 
-        // 1. 基准参考通知栏 (精简极简版，去除冗余分类标签)
+        // 1. 基准参考通知栏 (桌面单行，移动紧凑双行无孤儿标签)
         const benchmarkNotice = `
             <div class="holdings-benchmark-bar">
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <strong>标普500 (SPX)：<span class="text-up">+${utils.formatPercentage(spxReturn)}</span></strong>
                     <span style="color: var(--border-light);">·</span>
                     <strong>纳指100 (NDX)：<span class="text-up">+${utils.formatPercentage(ndxReturn)}</span></strong>
-                    <span style="font-size: 10px; color: var(--text-tertiary); background: var(--bg-card); border: 1px solid var(--border-light); padding: 1px 5px; border-radius: 3px;">近1年基准</span>
                 </div>
-                <div class="holdings-benchmark-sub">
-                    基于各实体最新 SEC 13F-HR 法定持仓加权核算 · 点击任一舵手查看持仓明细
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <span class="section-pill-tag">美股 13F 顶级舵手收益榜</span>
+                        <span style="font-size: 10px; color: var(--text-tertiary); background: var(--bg-card); border: 1px solid var(--border-light); padding: 1px 6px; border-radius: 3px; white-space: nowrap;">近1年基准</span>
+                    </div>
+                    <button class="info-btn" id="info-holdings-overview" title="说明" style="display: inline-flex; align-items: center;"><i data-lucide="help-circle" width="14"></i></button>
                 </div>
             </div>
         `;

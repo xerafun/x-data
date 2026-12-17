@@ -305,8 +305,10 @@ class App {
     }
 
     getActiveRefreshButton() {
-        const activeTab = document.querySelector('.tab-content.active');
-        return activeTab ? activeTab.querySelector('.refresh-btn') : null;
+        return document.getElementById('global-refresh-btn') || (() => {
+            const activeTab = document.querySelector('.tab-content.active');
+            return activeTab ? activeTab.querySelector('.refresh-btn') : null;
+        })();
     }
 
     updateRefreshButtonState() {
