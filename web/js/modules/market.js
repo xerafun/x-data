@@ -814,6 +814,54 @@ class WesternMarketController {
             ? '<div class="policy-rate-stale">数据可能已过期，请以美联储官方公告为准</div>'
             : '';
 
+        const fmtChg = (chg) => {
+            const num = Number(chg);
+            if (!Number.isFinite(num) || num === 0) {
+                return '<span class="lpr-rate-chg">持平</span>';
+            }
+            const sign = num > 0 ? '+' : '';
+            const cls = num > 0 ? 'text-up' : 'text-down';
+            return `<span class="lpr-rate-chg ${cls}">${sign}${num}bp</span>`;
+        };
+
+        const lending = data.lending_rates || {};
+        const prime = lending.prime;
+        const mortgage30y = lending.mortgage_30y;
+        let lendingHtml = '';
+        if (prime || mortgage30y) {
+            const latestLendingDate = [mortgage30y?.date, prime?.date].filter(Boolean).sort().pop() || '--';
+            const primeItemHtml = prime ? `
+                <div class="lpr-rate-item">
+                    <span class="lpr-rate-label">最优惠贷款 (Prime)</span>
+                    <div class="lpr-rate-val-row">
+                        <span class="lpr-rate-val">${fmt(prime.rate)}%</span>
+                        ${fmtChg(prime.change_bp)}
+                    </div>
+                </div>
+            ` : '';
+            const mortgageItemHtml = mortgage30y ? `
+                <div class="lpr-rate-item">
+                    <span class="lpr-rate-label">30年固定房贷</span>
+                    <div class="lpr-rate-val-row">
+                        <span class="lpr-rate-val">${fmt(mortgage30y.rate)}%</span>
+                        ${fmtChg(mortgage30y.change_bp)}
+                    </div>
+                </div>
+            ` : '';
+            lendingHtml = `
+                <div class="policy-rate-block lpr-rate-block">
+                    <div class="policy-rate-head">
+                        <span class="policy-rate-title">美国贷款基准利率</span>
+                        <span class="policy-rate-date">最新 ${latestLendingDate}</span>
+                    </div>
+                    <div class="lpr-rate-grid">
+                        ${primeItemHtml}
+                        ${mortgageItemHtml}
+                    </div>
+                </div>
+            `;
+        }
+
         container.innerHTML = `
             <div class="policy-rate-block">
                 <div class="policy-rate-head">
@@ -824,6 +872,7 @@ class WesternMarketController {
                 <div class="policy-rate-note">${changeText} · 美联储设定的银行间隔夜拆借利率目标，非存款利率</div>
                 ${staleNote}
             </div>
+            ${lendingHtml}
         `;
     }
 
