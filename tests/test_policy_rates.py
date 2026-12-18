@@ -21,6 +21,7 @@ from analytics.modules.market_asia.deposit_rates import (
 from analytics.modules.market_western.policy_rates import (
     PolicyRates,
     _fetch_fred_target_bounds,
+    _fetch_us_lending_rates,
     _parse_fomc_statement,
     _pick_fresher_result,
 )
@@ -200,9 +201,10 @@ def test_fred_series_keeps_zero_rate_periods(mock_fetch):
     assert result["change_bp"] == -25
 
 
+@patch("analytics.modules.market_western.policy_rates._fetch_us_lending_rates", return_value={})
 @patch("analytics.modules.market_western.policy_rates._fetch_fomc_statement")
 @patch("analytics.modules.market_western.policy_rates._fetch_fred_target_bounds")
-def test_policy_rate_uses_fomc_when_fred_lags(mock_fred, mock_fomc):
+def test_policy_rate_uses_fomc_when_fred_lags(mock_fred, mock_fomc, _mock_lending):
     """FRED 尚未反映新决议时，采用 FOMC 声明公布的区间"""
     mock_fomc.return_value = {
         "target_upper": 4.25,
@@ -233,10 +235,11 @@ def test_policy_rate_uses_fomc_when_fred_lags(mock_fred, mock_fomc):
     assert result["is_stale"] is False
 
 
+@patch("analytics.modules.market_western.policy_rates._fetch_us_lending_rates", return_value={})
 @patch("analytics.modules.market_western.policy_rates._fetch_fomc_statement")
 @patch("analytics.modules.market_western.policy_rates._fetch_fred_target_bounds")
 @patch("analytics.modules.market_western.policy_rates._fetch_jin10_decision")
-def test_policy_rate_falls_back_to_jin10(mock_jin10, mock_fred, mock_fomc):
+def test_policy_rate_falls_back_to_jin10(mock_jin10, mock_fred, mock_fomc, _mock_lending):
     """FOMC 声明与 FRED 均不可用时回退到金十决议数据"""
     mock_fomc.return_value = None
     mock_fred.return_value = None
@@ -257,9 +260,10 @@ def test_policy_rate_falls_back_to_jin10(mock_jin10, mock_fred, mock_fomc):
     assert result["is_stale"] is False
 
 
+@patch("analytics.modules.market_western.policy_rates._fetch_us_lending_rates", return_value={})
 @patch("analytics.modules.market_western.policy_rates._fetch_fomc_statement")
 @patch("analytics.modules.market_western.policy_rates._fetch_fred_target_bounds")
-def test_policy_rate_marks_stale_data(mock_fred, mock_fomc):
+def test_policy_rate_marks_stale_data(mock_fred, mock_fomc, _mock_lending):
     """数据超过 45 天未更新时标记过期"""
     old_date = (get_beijing_time().date() - timedelta(days=60)).isoformat()
     stale = {
@@ -279,10 +283,11 @@ def test_policy_rate_marks_stale_data(mock_fred, mock_fomc):
     assert result["is_stale"] is True
 
 
+@patch("analytics.modules.market_western.policy_rates._fetch_us_lending_rates", return_value={})
 @patch("analytics.modules.market_western.policy_rates._fetch_fomc_statement")
 @patch("analytics.modules.market_western.policy_rates._fetch_fred_target_bounds")
 @patch("analytics.modules.market_western.policy_rates._fetch_jin10_decision")
-def test_policy_rate_returns_error_when_all_sources_fail(mock_jin10, mock_fred, mock_fomc):
+def test_policy_rate_returns_error_when_all_sources_fail(mock_jin10, mock_fred, mock_fomc, _mock_lending):
     """所有数据源失败时返回错误而非过期的编造值"""
     mock_fomc.return_value = None
     mock_fred.return_value = None
@@ -291,3 +296,49 @@ def test_policy_rate_returns_error_when_all_sources_fail(mock_jin10, mock_fred, 
     result = _raw()()
 
     assert "error" in result
+
+
+@patch("analytics.modules.market_western.policy_rates._fetch_fred_series")
+def test_fetch_us_lending_rates_parses_prime_and_mortgage(mock_fetch):
+    """验证 DPRIME 与 MORTGAGE30US 的最新值与 bp 变动计算"""
+    def side_effect(series_id):
+        if series_id == "DPRIME":
+            return _make_frame([7.25, 7.25])
+        if series_id == "MORTGAGE30US":
+            return _make_frame([7.23, 7.15])
+        return None
+
+    mock_fetch.side_effect = side_effect
+    lending = _fetch_us_lending_rates()
+
+    assert lending["prime"]["rate"] == 7.25
+    assert lending["prime"]["change_bp"] == 0
+    assert lending["mortgage_30y"]["rate"] == 7.15
+    assert lending["mortgage_30y"]["change_bp"] == -8
+
+
+@patch("analytics.modules.market_western.policy_rates._fetch_us_lending_rates")
+@patch("analytics.modules.market_western.policy_rates._fetch_fomc_statement")
+@patch("analytics.modules.market_western.policy_rates._fetch_fred_target_bounds")
+def test_policy_rate_includes_lending_rates(mock_fred, mock_fomc, mock_lending):
+    """政策利率返回中应附带美国贷款基准利率"""
+    today = get_beijing_time().date().isoformat()
+    mock_fomc.return_value = None
+    mock_fred.return_value = {
+        "target_upper": 4.25,
+        "target_lower": 4.00,
+        "change_bp": -25,
+        "effective_date": today,
+        "latest_observation_date": today,
+        "source": "FRED · DFEDTARU / DFEDTARL",
+        "history": [],
+    }
+    mock_lending.return_value = {
+        "prime": {"rate": 7.25, "change_bp": 0, "date": today},
+        "mortgage_30y": {"rate": 7.15, "change_bp": -8, "date": today},
+    }
+
+    result = _raw()()
+
+    assert result["lending_rates"]["prime"]["rate"] == 7.25
+    assert result["lending_rates"]["mortgage_30y"]["change_bp"] == -8

@@ -271,24 +271,65 @@ def _fetch_jin10_decision() -> Optional[Dict[str, Any]]:
         logger.debug(f"[PolicyRates] 金十决议兜底跳过: {e}")
         return None
 
+def _extract_latest_rate_point(frame: Optional[pd.DataFrame]) -> Optional[Dict[str, Any]]:
+    """提取最新一期利率与较上一期 bp 变动"""
+    if frame is None or frame.empty:
+        return None
+    latest = frame.iloc[-1]
+    rate = round(float(latest["value"]), 2)
+    date_str = str(latest["date"])[:10]
+    change_bp = 0
+    if len(frame) >= 2:
+        prev_rate = float(frame.iloc[-2]["value"])
+        change_bp = round((float(latest["value"]) - prev_rate) * 100)
+    return {
+        "rate": rate,
+        "change_bp": change_bp,
+        "date": date_str,
+    }
+
+
+def _fetch_us_lending_rates() -> Dict[str, Any]:
+    """从 FRED 并行拉取美国最优惠贷款利率 (DPRIME) 与 30 年固定房贷利率 (MORTGAGE30US)"""
+    lending: Dict[str, Any] = {}
+    try:
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="fred-lending") as pool:
+            prime_future = pool.submit(_fetch_fred_series, "DPRIME")
+            mortgage_future = pool.submit(_fetch_fred_series, "MORTGAGE30US")
+            prime_point = _extract_latest_rate_point(prime_future.result(timeout=20))
+            mortgage_point = _extract_latest_rate_point(mortgage_future.result(timeout=20))
+        if prime_point:
+            lending["prime"] = prime_point
+        if mortgage_point:
+            lending["mortgage_30y"] = mortgage_point
+    except Exception as e:
+        logger.debug(f"[PolicyRates] 美国贷款基准利率拉取跳过: {e}")
+    return lending
+
+
 class PolicyRates:
     """美国联邦基金目标利率"""
 
     @staticmethod
     @cached(
-        "market_us:policy_rates_v2",
+        "market_us:policy_rates_v3",
         ttl=settings.CACHE_TTL["market_overview"],
         stale_ttl=86400 * 7,
         sync_on_cold=True,
     )
     def get_us_policy_rate() -> Dict[str, Any]:
-        """获取联邦基金目标区间，并校验数据新鲜度"""
+        """获取联邦基金目标区间与美国贷款基准利率，并校验数据新鲜度"""
         try:
-            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="policy-rate") as pool:
+            with ThreadPoolExecutor(max_workers=3, thread_name_prefix="policy-rate") as pool:
                 fomc_future = pool.submit(_fetch_fomc_statement)
                 fred_future = pool.submit(_fetch_fred_target_bounds)
+                lending_future = pool.submit(_fetch_us_lending_rates)
                 fomc_result = fomc_future.result()
                 fred_result = fred_future.result()
+                try:
+                    lending_rates = lending_future.result() or {}
+                except Exception:
+                    lending_rates = {}
                 result = _pick_fresher_result(fomc_result, fred_result)
                 if result is fomc_result and fred_result:
                     result["history"] = [
@@ -316,6 +357,7 @@ class PolicyRates:
                 is_stale = True
 
             result["is_stale"] = is_stale
+            result["lending_rates"] = lending_rates
             result["update_time"] = get_beijing_time().strftime("%Y-%m-%d %H:%M:%S")
             return result
 
