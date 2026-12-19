@@ -558,10 +558,34 @@ class WesternMarketController {
         `;
     }
 
+    _getWeekKey(dateStr) {
+        const [y, m, d] = String(dateStr || '').split('-').map(Number);
+        if (!y || !m || !d) return null;
+        const dt = new Date(y, m - 1, d);
+        if (Number.isNaN(dt.getTime())) return null;
+        // 以周一为一周起点，生成可按字典序比较的 YYYY-MM-DD 周标识
+        const offset = (dt.getDay() + 6) % 7;
+        dt.setDate(dt.getDate() - offset);
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
     _renderCalendarLayoutC(sorted, grouped, data) {
         const todayItems = grouped.get(data.today_date) || [];
-        const focusLabel = todayItems.length > 0 ? '今日焦点' : '本周焦点';
         const previewSource = todayItems.length > 0 ? todayItems : sorted;
+        const todayWeek = this._getWeekKey(data.today_date);
+        const firstItemWeek = previewSource.length > 0 ? this._getWeekKey(previewSource[0].date) : todayWeek;
+        const hasNextWeek = Boolean(todayWeek && sorted.some((item) => {
+            const w = this._getWeekKey(item.date);
+            return w && w > todayWeek;
+        }));
+        const allNextWeek = Boolean(todayWeek && sorted.length > 0 && sorted.every((item) => {
+            const w = this._getWeekKey(item.date);
+            return w && w > todayWeek;
+        }));
+        const focusLabel = todayItems.length > 0
+            ? '今日焦点'
+            : (firstItemWeek && todayWeek && firstItemWeek > todayWeek ? '下周焦点' : '本周焦点');
+        const expandPrefix = allNextWeek ? '展开下周' : (hasNextWeek ? '展开日程' : '展开本周');
         const chipsHtml = previewSource.slice(0, 3).map((item) => {
             const fullRegion = item.region || '全球';
             const regionLabel = this._formatRegionLabel(fullRegion);
@@ -579,7 +603,7 @@ class WesternMarketController {
             `;
         }).join('');
 
-        const expandLabel = this.calendarExpanded ? '收起 ▴' : `展开本周 (${sorted.length}) ▾`;
+        const expandLabel = this.calendarExpanded ? '收起 ▴' : `${expandPrefix} (${sorted.length}) ▾`;
         const drawerHtml = this.calendarExpanded
             ? `<div class="cal-c-drawer">${this._renderDayScheduleInner(grouped, data)}</div>`
             : '';
