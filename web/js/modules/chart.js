@@ -193,8 +193,13 @@ class ChartController {
         if (!container || !this.indicesRawData) return;
 
         const currentPeriodKey = (this.currentPeriod || '1y').toUpperCase();
+        const sortedItems = [...this.indicesRawData].sort((a, b) => {
+            const va = a.returns?.[currentPeriodKey] ?? -Infinity;
+            const vb = b.returns?.[currentPeriodKey] ?? -Infinity;
+            return vb - va;
+        });
 
-        container.innerHTML = this.indicesRawData.map(item => {
+        container.innerHTML = sortedItems.map(item => {
             const isSelected = this.selectedIndices.has(item.code);
             const activeStyle = isSelected
                 ? `background-color: ${item.color}; border-color: ${item.color}; color: #ffffff; font-weight: 600; box-shadow: 0 2px 6px ${item.color}45;`
