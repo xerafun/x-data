@@ -89,6 +89,22 @@ class TestHoldingsModule(unittest.TestCase):
         self.assertGreaterEqual(len(wood_holdings), 10)
         self.assertEqual(wood_holdings[0]["symbol"], "TSLA")
 
+    def test_manager_detail_aschenbrenner(self):
+        """Verify detail and overview inclusion for Leopold Aschenbrenner (Situational Awareness LP)"""
+        detail = HoldingsService.get_manager_detail("aschenbrenner")
+        self.assertIsNotNone(detail)
+        self.assertEqual(detail["status"], "ok")
+        mgr = detail["data"]["manager"]
+        self.assertEqual(mgr["name"], "利奥波德·阿申布伦纳")
+        self.assertEqual(mgr["cik"], "0002045724")
+        holdings = detail["data"]["holdings"]
+        self.assertEqual(len(holdings), 9)
+        self.assertEqual(holdings[0]["symbol"], "SHAZ")
+
+        overview = HoldingsService.get_overview()
+        ids = [m["id"] for m in overview["data"]["managers"]]
+        self.assertIn("aschenbrenner", ids)
+
 
 if __name__ == "__main__":
     unittest.main()

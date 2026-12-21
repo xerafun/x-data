@@ -1190,6 +1190,7 @@ class HoldingsController {
         };
 
         const managerConfigs = [
+            { code: "aschenbrenner", name: "利奥波德·阿申布伦纳", full_name: "Situational Awareness LP", color: "#6366f1", beta: 1.85, ndx_w: 0.85, t1y: 88.50, t3y: 185.00, seed: 109, default_selected: false },
             { code: "burry", name: "迈克尔·伯里", full_name: "Scion Asset Management", color: "#ef4444", beta: 1.30, ndx_w: 0.35, t1y: 38.60, t3y: 52.40, seed: 101, default_selected: true },
             { code: "ackman", name: "比尔·阿克曼", full_name: "潘兴广场 (Pershing Square)", color: "#10b981", beta: 1.10, ndx_w: 0.10, t1y: 29.50, t3y: 48.20, seed: 107, default_selected: false },
             { code: "duan", name: "段永平", full_name: "H&H International", color: "#f59e0b", beta: 1.15, ndx_w: 0.30, t1y: 28.40, t3y: 46.80, seed: 102, default_selected: true },

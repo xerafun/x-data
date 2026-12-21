@@ -57,7 +57,16 @@ CUSIP_MAP: Dict[str, Tuple[str, str, str]] = {
     "833445109": ("SNOW", "Snowflake", "云数据仓库"),
     "871607107": ("SNPS", "新思科技", "EDA软件"),
     "88023B103": ("TEM", "Tempus AI", "精准医疗AI"),
-    "172573107": ("CRCL", "Circle Internet", "加密金融基础设施")
+    "172573107": ("CRCL", "Circle Internet", "加密金融基础设施"),
+    "778920306": ("SHAZ", "SharonAI", "AI算力云"),
+    "093712107": ("BE", "Bloom Energy", "AI数据中心电力"),
+    "N97284108": ("NBIS", "Nebius", "AI算力云"),
+    "80004C200": ("SNDK", "闪迪", "AI存储芯片"),
+    "77926X320": ("DRAM", "Roundhill 存储ETF", "AI存储ETF"),
+    "18452B209": ("CLSK", "CleanSpark", "算力与电力基建"),
+    "Q4982L109": ("IREN", "IREN", "AI数据中心"),
+    "G11448100": ("BTDR", "比特小鹿", "算力与矿机"),
+    "314911108": ("FRMI", "Fermi", "AI能源基建")
 }
 
 # Mapping from common name keywords to (Ticker, Chinese Name, Sector)
@@ -99,7 +108,16 @@ NAME_KEYWORD_MAP: Dict[str, Tuple[str, str, str]] = {
     "VIPSHOP": ("VIPS", "唯品会", "特卖电商"),
     "ALIBABA": ("BABA", "阿里巴巴", "电商与云计算"),
     "SPDR S&P 500": ("SPY", "标普500 ETF", "宽基指数"),
-    "PG&E": ("PCG", "太平洋煤气电力", "公共事业")
+    "PG&E": ("PCG", "太平洋煤气电力", "公共事业"),
+    "SHARONAI": ("SHAZ", "SharonAI", "AI算力云"),
+    "BLOOM ENERGY": ("BE", "Bloom Energy", "AI数据中心电力"),
+    "NEBIUS": ("NBIS", "Nebius", "AI算力云"),
+    "SANDISK": ("SNDK", "闪迪", "AI存储芯片"),
+    "ROUNDHILL": ("DRAM", "Roundhill 存储ETF", "AI存储ETF"),
+    "CLEANSPARK": ("CLSK", "CleanSpark", "算力与电力基建"),
+    "IREN": ("IREN", "IREN", "AI数据中心"),
+    "BITDEER": ("BTDR", "比特小鹿", "算力与矿机"),
+    "FERMI": ("FRMI", "Fermi", "AI能源基建")
 }
 
 def resolve_ticker(cusip: str, name: str) -> Tuple[str, str, str]:

@@ -141,5 +141,21 @@ TRACKED_MANAGERS: Dict[str, Dict[str, Any]] = {
         "return_1y": 26.2,
         "return_3y": 18.5,
         "alpha_1y": 6.97,
+    },
+    "aschenbrenner": {
+        "id": "aschenbrenner",
+        "name": "利奥波德·阿申布伦纳",
+        "en_name": "Leopold Aschenbrenner",
+        "institution": "Situational Awareness LP",
+        "cik": "0002045724",
+        "style": "AI基建极度集中 · 算力电力存储 · 高杠杆高波动",
+        "style_tags": ["AI基建", "算力与电力", "极度集中"],
+        "category": "growth",
+        "avatar_icon": "cpu",
+        "description": "前 OpenAI 研究员、《Situational Awareness》作者，聚焦 AI 算力、数据中心电力与存储全链条极度集中押注，2026 Q3 经历去杠杆后保留 9 只核心美股及看涨期权持仓。",
+        "return_1y": 88.5,
+        "return_3y": 185.0,
+        "alpha_1y": 69.27,
+        "filing_note": "SEC 2026 Q3 在册 (含看涨期权，不含未上市/Q4 IPO 一级持仓)",
     }
 }
