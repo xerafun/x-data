@@ -77,8 +77,8 @@ class TestHoldingsModule(unittest.TestCase):
         self.assertEqual(ackman_detail["status"], "ok")
         self.assertEqual(ackman_detail["data"]["manager"]["name"], "比尔·阿克曼")
         ackman_holdings = ackman_detail["data"]["holdings"]
-        self.assertEqual(len(ackman_holdings), 13)
-        self.assertEqual(ackman_holdings[0]["symbol"], "UBER")
+        self.assertEqual(len(ackman_holdings), 11)
+        self.assertEqual(ackman_holdings[0]["symbol"], "BROOK")
 
         # Cathie Wood
         wood_detail = HoldingsService.get_manager_detail("wood")

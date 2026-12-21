@@ -132,7 +132,7 @@ TRACKED_MANAGERS: Dict[str, Dict[str, Any]] = {
         "name": "木头姐",
         "en_name": "Cathie Wood",
         "institution": "方舟投资 (ARK Invest)",
-        "cik": "0001605941",
+        "cik": "0001697748",
         "style": "颠覆性创新 · AI与硬科技 · 极左侧成长",
         "style_tags": ["颠覆性创新", "AI算力与前沿", "高弹性成长"],
         "category": "growth",
