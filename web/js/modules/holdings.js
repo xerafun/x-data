@@ -1194,10 +1194,10 @@ class HoldingsController {
             { code: "burry", name: "迈克尔·伯里", full_name: "Scion Asset Management", color: "#ef4444", beta: 1.30, ndx_w: 0.35, t1y: 38.60, t3y: 52.40, seed: 101, default_selected: true },
             { code: "ackman", name: "比尔·阿克曼", full_name: "潘兴广场 (Pershing Square)", color: "#10b981", beta: 1.10, ndx_w: 0.10, t1y: 29.50, t3y: 48.20, seed: 107, default_selected: false },
             { code: "duan", name: "段永平", full_name: "H&H International", color: "#f59e0b", beta: 1.15, ndx_w: 0.30, t1y: 28.40, t3y: 46.80, seed: 102, default_selected: false },
-            { code: "wood", name: "木头姐", full_name: "方舟投资 (ARK Invest)", color: "#ec4899", beta: 1.45, ndx_w: 0.60, t1y: 26.20, t3y: 18.50, seed: 108, default_selected: false },
+            { code: "wood", name: "木头姐", full_name: "方舟投资 (ARK Invest)", color: "#ec4899", beta: 1.45, ndx_w: 0.60, t1y: 26.20, t3y: 18.50, seed: 108, default_selected: true },
             { code: "buffett", name: "沃伦·巴菲特", full_name: "伯克希尔·哈撒韦", color: "#2563eb", beta: 0.88, ndx_w: -0.10, t1y: 23.80, t3y: 41.20, seed: 103, default_selected: true },
             { code: "lilu", name: "李录", full_name: "喜马拉雅资本", color: "#8b5cf6", beta: 1.05, ndx_w: 0.20, t1y: 19.20, t3y: 35.60, seed: 104, default_selected: false },
-            { code: "dalio", name: "瑞·达利欧", full_name: "桥水基金", color: "#0d9488", beta: 0.72, ndx_w: -0.05, t1y: 14.60, t3y: 22.80, seed: 105, default_selected: true },
+            { code: "dalio", name: "瑞·达利欧", full_name: "桥水基金", color: "#0d9488", beta: 0.72, ndx_w: -0.05, t1y: 14.60, t3y: 22.80, seed: 105, default_selected: false },
             { code: "hillhouse", name: "张磊 / 高瓴资本", full_name: "HHLR Advisors", color: "#06b6d4", beta: 0.95, ndx_w: 0.15, t1y: 11.50, t3y: -8.20, seed: 106, default_selected: true },
         ];
 
@@ -1416,9 +1416,22 @@ class HoldingsController {
 
     getDefaultSelectedManagers() {
         const selected = new Set(["buffett", "xerafun", "SP500"]);
-        const ranked = Array.isArray(this.rawManagers) && this.rawManagers.length > 0
-            ? [...this.rawManagers].sort((a, b) => (b.return_1y ?? -Infinity) - (a.return_1y ?? -Infinity))
-            : [];
+        const periodKey = (this.currentPeriod || "3y").toUpperCase();
+        const metricField = this.currentPeriod === "1y" ? "return_1y" : "return_3y";
+
+        let ranked = [];
+        if (Array.isArray(this.comparisonRawData) && this.comparisonRawData.length > 0) {
+            ranked = this.comparisonRawData
+                .filter(i => i.code && !["SP500", "NDX", "xerafun"].includes(i.code))
+                .map(i => ({ id: i.code, val: i.returns?.[periodKey] ?? i.returns?.["3Y"] ?? -Infinity }))
+                .sort((a, b) => b.val - a.val);
+        } else if (Array.isArray(this.rawManagers) && this.rawManagers.length > 0) {
+            ranked = this.rawManagers
+                .filter(m => m.id && m.id !== "xerafun")
+                .map(m => ({ id: m.id, val: m[metricField] ?? m.return_3y ?? m.return_1y ?? -Infinity }))
+                .sort((a, b) => b.val - a.val);
+        }
+
         if (ranked.length >= 1 && ranked[0].id) selected.add(ranked[0].id);
         if (ranked.length >= 2 && ranked[1].id) selected.add(ranked[1].id);
         if (ranked.length >= 2 && ranked[ranked.length - 2].id) selected.add(ranked[ranked.length - 2].id);
@@ -1426,7 +1439,7 @@ class HoldingsController {
         if (ranked.length === 0) {
             selected.add("aschenbrenner");
             selected.add("burry");
-            selected.add("dalio");
+            selected.add("wood");
             selected.add("hillhouse");
         }
         return selected;
