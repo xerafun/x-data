@@ -959,11 +959,23 @@ class HoldingsController {
                         <span>持股 <b>${manager.holding_count}只</b></span>
                         <span style="color: var(--border-light);">·</span>
                         <span><b>${manager.filing_date}</b></span>
-                        ${(manager.filing_note || manager.id === 'burry') ? `
+                        ${/^\d+$/.test(String(manager.cik || '')) ? (() => {
+                            const cikInt = parseInt(manager.cik, 10);
+                            const acc = String(manager.accession || '').trim();
+                            const secUrl = acc && /^[\d-]+$/.test(acc)
+                                ? `https://www.sec.gov/Archives/edgar/data/${cikInt}/${acc.replace(/-/g, '')}/${acc}-index.htm`
+                                : `https://www.sec.gov/edgar/browse/?CIK=${String(manager.cik).padStart(10, '0')}`;
+                            return `<a href="${secUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue, #2563eb); text-decoration: none; font-weight: 600; font-size: 11.5px; display: inline-flex; align-items: center; gap: 2px;">SEC 原文 ↗</a>`;
+                        })() : ''}
+                        ${manager.filing_note ? `
+                            <span style="color: var(--text-secondary); font-size: 11px; font-family: var(--font-sans); margin-left: 2px;">
+                                (${manager.filing_note})
+                            </span>
+                        ` : (manager.id === 'burry' ? `
                             <span style="color: var(--text-secondary); font-size: 11px; font-family: var(--font-sans); margin-left: 2px;">
                                 (SEC官方最新在册 · 该机构2026年未达1亿美元法定申报门槛或已清仓美股多头)
                             </span>
-                        ` : ''}
+                        ` : '')}
                     </div>
                 </div>
 
