@@ -1197,7 +1197,7 @@ class HoldingsController {
             { code: "wood", name: "木头姐", full_name: "方舟投资 (ARK Invest)", color: "#ec4899", beta: 1.45, ndx_w: 0.60, t1y: 26.20, t3y: 18.50, seed: 108, default_selected: false },
             { code: "buffett", name: "沃伦·巴菲特", full_name: "伯克希尔·哈撒韦", color: "#2563eb", beta: 0.88, ndx_w: -0.10, t1y: 23.80, t3y: 41.20, seed: 103, default_selected: true },
             { code: "lilu", name: "李录", full_name: "喜马拉雅资本", color: "#8b5cf6", beta: 1.05, ndx_w: 0.20, t1y: 19.20, t3y: 35.60, seed: 104, default_selected: false },
-            { code: "dalio", name: "瑞·达利欧", full_name: "桥水基金", color: "#0d9488", beta: 0.72, ndx_w: -0.05, t1y: 14.60, t3y: 22.80, seed: 105, default_selected: false },
+            { code: "dalio", name: "瑞·达利欧", full_name: "桥水基金", color: "#0d9488", beta: 0.72, ndx_w: -0.05, t1y: 14.60, t3y: 22.80, seed: 105, default_selected: true },
             { code: "hillhouse", name: "张磊 / 高瓴资本", full_name: "HHLR Advisors", color: "#06b6d4", beta: 0.95, ndx_w: 0.15, t1y: 11.50, t3y: -8.20, seed: 106, default_selected: true },
         ];
 
@@ -1421,10 +1421,12 @@ class HoldingsController {
             : [];
         if (ranked.length >= 1 && ranked[0].id) selected.add(ranked[0].id);
         if (ranked.length >= 2 && ranked[1].id) selected.add(ranked[1].id);
+        if (ranked.length >= 2 && ranked[ranked.length - 2].id) selected.add(ranked[ranked.length - 2].id);
         if (ranked.length >= 1 && ranked[ranked.length - 1].id) selected.add(ranked[ranked.length - 1].id);
         if (ranked.length === 0) {
             selected.add("aschenbrenner");
             selected.add("burry");
+            selected.add("dalio");
             selected.add("hillhouse");
         }
         return selected;
