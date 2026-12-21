@@ -32,7 +32,7 @@ class HoldingsService:
 
     @staticmethod
     @cached(
-        "holdings:overview_v11",
+        "holdings:overview_v12",
         ttl=86400,
         stale_ttl=86400 * 7,
         sync_on_cold=True
