@@ -4867,6 +4867,39 @@ body.modal-open {
     flex-shrink: 0;
 }
 
+/* 13F 机构主行 / 舵手副行与像素化头像 */
+.holdings-entity-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.holdings-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border-light);
+    background: #f3f4f6;
+    object-fit: cover;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    flex-shrink: 0;
+    display: block;
+}
+
+.holdings-avatar--mobile {
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
+}
+
+.holdings-avatar--modal {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+}
+
 /* 持仓详情弹窗 (Holdings Modal 对标 QDII Holdings Modal) */
 .holdings-modal-card {
     max-width: 640px !important;

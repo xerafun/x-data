@@ -252,6 +252,69 @@ class HoldingsController {
         return `$${Number(num).toLocaleString()}`;
     }
 
+    getEntityDisplay(item) {
+        const id = item?.id || '';
+        const map = {
+            xerafun: {
+                institution: '五等分全天候策略',
+                shortInstitution: '五等分全天候策略',
+                manager: '5×20% 美元多资产对照模型'
+            },
+            buffett: {
+                institution: '伯克希尔·哈撒韦 (Berkshire Hathaway)',
+                shortInstitution: '伯克希尔·哈撒韦',
+                manager: '沃伦·巴菲特'
+            },
+            burry: {
+                institution: 'Scion Asset Management',
+                shortInstitution: 'Scion Asset Management',
+                manager: '迈克尔·伯里'
+            },
+            duan: {
+                institution: 'H&H International Investment',
+                shortInstitution: 'H&H International',
+                manager: '段永平'
+            },
+            ackman: {
+                institution: '潘兴广场 (Pershing Square)',
+                shortInstitution: '潘兴广场',
+                manager: '比尔·阿克曼'
+            },
+            wood: {
+                institution: '方舟投资 (ARK Invest)',
+                shortInstitution: '方舟投资 (ARK)',
+                manager: '木头姐 · Cathie Wood'
+            },
+            lilu: {
+                institution: '喜马拉雅资本 (Himalaya Capital)',
+                shortInstitution: '喜马拉雅资本',
+                manager: '李录'
+            },
+            dalio: {
+                institution: '桥水基金 (Bridgewater)',
+                shortInstitution: '桥水基金',
+                manager: '瑞·达利欧'
+            },
+            hillhouse: {
+                institution: 'HHLR Advisors (高瓴)',
+                shortInstitution: 'HHLR Advisors (高瓴)',
+                manager: '张磊'
+            },
+            aschenbrenner: {
+                institution: 'Situational Awareness LP',
+                shortInstitution: 'Situational Awareness LP',
+                manager: '利奥波德·阿申布伦纳'
+            }
+        };
+        const preset = map[id];
+        return {
+            institution: preset?.institution || item?.institution || item?.name || '--',
+            shortInstitution: preset?.shortInstitution || (item?.institution || '').split('(')[0].trim() || item?.name || '--',
+            manager: preset?.manager || item?.name || '--',
+            avatarUrl: `img/avatars/${id}.png`
+        };
+    }
+
     renderActionBadge(action, label) {
         if (action === 'new' || label === '新进' || label === '新进建仓') {
             return `<span style="font-size: 0.68rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; background: rgba(59, 130, 246, 0.1); color: var(--accent-blue, #2563eb); border: 1px solid rgba(59, 130, 246, 0.25); display: inline-flex; align-items: center;">新进</span>`;
@@ -346,16 +409,24 @@ class HoldingsController {
                 ? 'CR3 <b style="color: var(--text-primary); font-weight: 700;">60%</b>'
                 : `CR10 <b style="color: var(--text-primary); font-weight: 700;">${item.cr10}%</b>`;
 
+            const disp = this.getEntityDisplay(item);
+            const filingTooltip = item.filing_note || (item.id === 'burry'
+                ? 'SEC官方最新在册记录。该机构2026年未达1亿美元法定申报门槛或已清仓美股多头'
+                : '');
+
             return `
-                <tr class="qdii-clickable" data-manager-id="${item.id}" title="点击查看 ${item.name} 完整持仓明细">
+                <tr class="qdii-clickable" data-manager-id="${item.id}" title="点击查看 ${disp.shortInstitution} 完整持仓明细">
                     <td class="col-rank" style="width: 48px; text-align: center;"><span class="rank-badge ${rankBadgeClass}">${rank}</span></td>
                     <td class="col-name">
-                        <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">${item.name}</span>
-                                <span style="font-size: 10px; background: var(--bg-subtle); border: 1px solid var(--border-light); padding: 1px 5px; border-radius: 3px; color: var(--text-secondary);">${item.style_tags ? item.style_tags[0] : item.style}</span>
+                        <div class="holdings-entity-cell">
+                            <img class="holdings-avatar" src="${disp.avatarUrl}" alt="${disp.manager}" loading="lazy" onerror="this.style.display='none'">
+                            <div style="display: flex; flex-direction: column; align-items: flex-start; min-width: 0;">
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">${disp.institution}</span>
+                                    <span style="font-size: 10px; background: var(--bg-subtle); border: 1px solid var(--border-light); padding: 1px 5px; border-radius: 3px; color: var(--text-secondary);">${item.style_tags ? item.style_tags[0] : item.style}</span>
+                                </div>
+                                <span style="font-size: 11.5px; color: var(--text-secondary); margin-top: 2px;">${disp.manager}</span>
                             </div>
-                            <span style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">${item.institution}</span>
                         </div>
                     </td>
                     <td class="col-return" style="width: 120px; text-align: left;">
@@ -374,8 +445,8 @@ class HoldingsController {
                     <td style="text-align: center; width: 105px; font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary); white-space: nowrap;">
                         <div style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
                             <span>${item.filing_date || '--'}</span>
-                            ${(item.filing_note || item.id === 'burry') ? `
-                                <span title="SEC官方最新在册记录。该机构2026年未达1亿美元法定申报门槛或已清仓美股多头" style="display: inline-flex; align-items: center; cursor: help; color: var(--text-secondary);">
+                            ${filingTooltip ? `
+                                <span title="${filingTooltip}" style="display: inline-flex; align-items: center; cursor: help; color: var(--text-secondary);">
                                     <i data-lucide="help-circle" width="13" height="13"></i>
                                 </span>
                             ` : ''}
@@ -398,18 +469,19 @@ class HoldingsController {
             const r1y = item.return_1y;
             const r1yStr = r1y != null ? `${r1y > 0 ? '+' : ''}${utils.formatPercentage(r1y)}` : '--';
             const r1yClass = r1y > 0 ? 'text-up' : (r1y < 0 ? 'text-down' : '');
-            const shortInst = item.id === 'xerafun' ? '5×20% 美元多资产配置' : (item.institution || '').split('(')[0].trim();
+            const disp = this.getEntityDisplay(item);
 
             return `
                 <div class="holdings-mcard-item qdii-clickable" data-manager-id="${item.id}">
                     <div class="holdings-mcard-left">
                         <span class="rank-badge ${rankBadgeClass}">${rank}</span>
+                        <img class="holdings-avatar holdings-avatar--mobile" src="${disp.avatarUrl}" alt="${disp.manager}" loading="lazy" onerror="this.style.display='none'">
                         <div class="holdings-mcard-info">
                             <div class="holdings-mcard-title-row">
-                                <span class="holdings-mcard-title">${item.name}</span>
+                                <span class="holdings-mcard-title">${disp.shortInstitution}</span>
                                 <span class="holdings-mcard-tag">${item.style_tags ? item.style_tags[0] : item.style}</span>
                             </div>
-                            <div class="holdings-mcard-inst">${shortInst}</div>
+                            <div class="holdings-mcard-inst">${disp.manager}</div>
                         </div>
                     </div>
                     <div class="holdings-mcard-right">
@@ -565,7 +637,7 @@ class HoldingsController {
                     <thead>
                         <tr>
                             <th class="col-rank" style="width: 48px; text-align: center;">排名</th>
-                            <th class="col-name" style="text-align: left;">投资舵手 / 机构</th>
+                            <th class="col-name" style="text-align: left;">机构 / 投资舵手</th>
                             <th class="col-return" style="width: 120px; text-align: left;">近1年收益</th>
                             <th style="text-align: left; min-width: 170px;">第一重仓标的 (占比)</th>
                             <th style="text-align: right; width: 110px;">披露规模</th>
@@ -833,10 +905,15 @@ class HoldingsController {
             overlay.innerHTML = `
                 <div class="qdii-modal-card holdings-modal-card">
                     <div class="qdii-modal-header" style="padding: 12px 16px;">
-                        <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
-                            <span style="font-size: 16px; font-weight: 800; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.3px;">五等分全天候策略</span>
-                            <span style="font-size: 11px; background: rgba(37,99,235,0.12); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37,99,235,0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">USD 纯美元持仓</span>
-                            <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">五等分大类资产跨市场对冲</span>
+                        <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+                            <img class="holdings-avatar holdings-avatar--modal" src="img/avatars/xerafun.png" alt="五等分全天候策略" onerror="this.style.display='none'">
+                            <div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <span style="font-size: 15px; font-weight: 800; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.3px;">五等分全天候策略</span>
+                                    <span style="font-size: 10px; background: rgba(37,99,235,0.12); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37,99,235,0.25); padding: 1px 6px; border-radius: 4px; font-weight: 700;">USD 纯美元持仓</span>
+                                </div>
+                                <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">5×20% 美元多资产对照模型</span>
+                            </div>
                         </div>
                         <button class="qdii-modal-close" aria-label="关闭">&times;</button>
                     </div>
@@ -940,12 +1017,16 @@ class HoldingsController {
                 </div>
             `;
         } else {
+            const disp = this.getEntityDisplay(manager);
             overlay.innerHTML = `
             <div class="qdii-modal-card holdings-modal-card">
                 <div class="qdii-modal-header" style="padding: 12px 16px;">
-                    <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
-                        <span style="font-size: 15px; font-weight: 700; color: var(--text-primary); white-space: nowrap;">${manager.name}</span>
-                        <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${shortInst}</span>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+                        <img class="holdings-avatar holdings-avatar--modal" src="${disp.avatarUrl}" alt="${disp.manager}" onerror="this.style.display='none'">
+                        <div style="display: flex; flex-direction: column; min-width: 0; gap: 1px;">
+                            <span style="font-size: 15px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${disp.shortInstitution}</span>
+                            <span style="font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${disp.manager}</span>
+                        </div>
                     </div>
                     <button class="qdii-modal-close" aria-label="关闭">&times;</button>
                 </div>
