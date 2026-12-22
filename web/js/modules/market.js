@@ -1651,7 +1651,7 @@ class MarketController {
     onLangChange() {
         try {
             if (this.asiaController?._lastLPRData) this.asiaController.renderLPR(this.asiaController._lastLPRData);
-            if (this.asiaController?._lastDepositData) this.asiaController.renderDepositRates(this.asiaController._lastDepositData);
+            if (this.asiaController?._lastDepositData) this.asiaController.renderCNDepositRates(this.asiaController._lastDepositData);
             if (this.asiaController?._lastCNBondsData) this.asiaController.renderCNBonds(this.asiaController._lastCNBondsData);
         } catch (e) {}
         try {
@@ -1660,7 +1660,7 @@ class MarketController {
             if (this.westernController?._lastFXData) this.westernController.renderFXRates(this.westernController._lastFXData);
             if (this.westernController?._lastUSTreasuryData) this.westernController.renderUSBondYields(this.westernController._lastUSTreasuryData);
             if (this.westernController?._lastUSPolicyData) this.westernController.renderUSPolicyRate(this.westernController._lastUSPolicyData);
-            if (this.westernController?._lastDotPlotData) this.westernController.renderFOMCDotPlot(this.westernController._lastDotPlotData);
+            if (this.westernController?._lastDotPlotData) this.westernController.renderUSDotPlot(this.westernController._lastDotPlotData);
         } catch (e) {}
         try {
             if (this.chartController) this.chartController.onLangChange();

@@ -517,10 +517,6 @@
                 localStorage.setItem(STORAGE_KEY, normalized);
             } catch (e) {}
 
-            if (window.APP_CONFIG && typeof window.APP_CONFIG.setColorMode === 'function') {
-                window.APP_CONFIG.setColorMode(normalized === 'zh' ? 'red-up-green-down' : 'green-up-red-down');
-            }
-
             try {
                 const url = new URL(window.location.href);
                 if (normalized === 'en') {
@@ -528,11 +524,18 @@
                 } else {
                     url.searchParams.set('lang', normalized);
                 }
-                window.history.replaceState({}, '', url.toString());
-            } catch (e) {}
-
-            this.applyDom();
-            window.dispatchEvent(new CustomEvent('xdata:langchange', { detail: { lang: normalized } }));
+                if (normalized !== 'zh' && (url.searchParams.get('tab') || '').toLowerCase() === 'qdii') {
+                    url.searchParams.delete('tab');
+                }
+                const targetHref = url.toString();
+                if (targetHref !== window.location.href) {
+                    window.location.assign(targetHref);
+                } else {
+                    window.location.reload();
+                }
+            } catch (e) {
+                window.location.reload();
+            }
         }
     };
 
