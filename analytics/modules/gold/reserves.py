@@ -55,6 +55,13 @@ TIC_COUNTRY_CN_MAP: Dict[str, str] = {
     "Germany": "德国",
 }
 
+TIC_COUNTRY_EN_MAP: Dict[str, str] = {
+    "Taiwan": "Taiwan, China",
+    "Hong Kong": "Hong Kong, China",
+    "Macao": "Macao, China",
+    "Macau": "Macao, China",
+}
+
 
 def _parse_tic_num(raw: str) -> Optional[float]:
     text = str(raw or "").strip().replace(",", "")
@@ -134,7 +141,7 @@ def parse_tic_table5(raw_text: str, top_n: int = 10) -> Dict[str, Any]:
 
         holders.append({
             "country": TIC_COUNTRY_CN_MAP.get(name, name),
-            "en": name,
+            "en": TIC_COUNTRY_EN_MAP.get(name, name),
             "holdings_b": latest_val,
             "mom_b": mom_b,
             "yoy_b": yoy_b,

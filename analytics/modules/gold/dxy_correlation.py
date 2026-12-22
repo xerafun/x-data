@@ -202,32 +202,44 @@ def _classify_regime(gold_ret: float, dxy_ret: float) -> Dict[str, str]:
         return {
             "code": "classic_tailwind",
             "badge": "经典顺风 · 弱美元助推",
+            "badge_en": "Classic Tailwind · Weak USD",
             "badge_class": "regime-success",
             "title": "美元走弱 · 经典跷跷板顺风",
+            "title_en": "Weak USD · Classic Seesaw Tailwind",
             "desc": "美元指数回落释放汇率与流动性顺风，黄金按传统定价逻辑稳步走强",
+            "desc_en": "A softer US Dollar eases FX and liquidity conditions, supporting gold under its classic inverse pricing regime.",
         }
     if dxy_ret > 0 and gold_ret > 0:
         return {
             "code": "decoupled_rally",
             "badge": "脱锚同涨 · 避险共振",
+            "badge_en": "Decoupled Rally · Safe-Haven Bid",
             "badge_class": "regime-warning",
             "title": "金元同涨 · 主权避险脱锚",
+            "title_en": "Gold & USD Up · Safe-Haven Decoupling",
             "desc": "打破传统负相关规律，强美元环境下黄金依然上行，反映避险与去美元化买盘强劲",
+            "desc_en": "Gold rises alongside a stronger USD, signaling sovereign reserve diversification and safe-haven demand.",
         }
     if dxy_ret > 0 and gold_ret <= 0:
         return {
             "code": "dxy_headwind",
             "badge": "美元虹吸 · 强美元压制",
+            "badge_en": "USD Headwind · Liquidity Drain",
             "badge_class": "regime-danger",
             "title": "强美元压制 · 流动性虹吸",
+            "title_en": "Strong USD · Liquidity Headwind",
             "desc": "美元走强推高持有无息黄金的机会成本，黄金短期面临计价与资金分流压制",
+            "desc_en": "Dollar strength raises the opportunity cost of non-yielding gold, weighing on short-term momentum.",
         }
     return {
         "code": "dual_pullback",
         "badge": "双双承压 · 资金轮动",
+        "badge_en": "Dual Pullback · Risk Rotation",
         "badge_class": "regime-info",
         "title": "金元同弱 · 资金转向风险资产",
+        "title_en": "Gold & USD Down · Rotation to Risk",
         "desc": "避险需求降温，资金同时撤离美元与黄金，流向权益或其他高弹性资产",
+        "desc_en": "Defensive demand cools as capital rotates out of both USD and gold toward equities and risk assets.",
     }
 
 
@@ -239,41 +251,56 @@ def _classify_us10y_regime(
 ) -> Dict[str, str]:
     """US10Y & CPI 实际利率四象限联动定性"""
     macro_note = ""
+    macro_note_en = ""
     if real_rate_end is not None and cpi_end is not None:
         macro_note = f"（CPI {cpi_end:.1f}% / 实际利率 {real_rate_end:+.2f}%）"
+        macro_note_en = f" (CPI {cpi_end:.1f}% / Real {real_rate_end:+.2f}%)"
     elif real_rate_end is not None:
         macro_note = f"（实际利率 {real_rate_end:+.2f}%）"
+        macro_note_en = f" (Real {real_rate_end:+.2f}%)"
 
     if change_bp <= 0 and gold_ret > 0:
         return {
             "code": "rate_tailwind",
             "badge": "降息顺风 · 利率下行助推",
+            "badge_en": "Rate Tailwind · Falling Yields",
             "badge_class": "regime-success",
             "title": "美债利率回落 · 实际利率走低" if real_rate_end is not None else "美债利率回落 · 机会成本下降",
+            "title_en": "Lower Treasury Yields · Easing Real Rates" if real_rate_end is not None else "Lower Treasury Yields · Lower Opportunity Cost",
             "desc": f"10Y 美债回落压低持有黄金的机会成本{macro_note}，黄金按传统利率锚顺风走强",
+            "desc_en": f"Falling 10Y yields reduce the opportunity cost of holding gold{macro_note_en}, supporting bullion.",
         }
     if change_bp > 0 and gold_ret > 0:
         return {
             "code": "credit_decoupling",
             "badge": "脱锚同涨 · 抗通胀/信用重定价",
+            "badge_en": "Decoupled Rally · Inflation / Fiscal Hedge",
             "badge_class": "regime-warning",
             "title": "金债同涨 · 通胀黏性与信用脱锚",
+            "title_en": "Gold & Yields Up · Credit Decoupling",
             "desc": f"名义利率上行仍压不住金价{macro_note}，市场正在定价通胀黏性、主权债务或去美元化买盘",
+            "desc_en": f"Gold climbs despite rising nominal yields{macro_note_en}, reflecting sticky inflation and fiscal hedging.",
         }
     if change_bp > 0 and gold_ret <= 0:
         return {
             "code": "rate_headwind",
             "badge": "高息压制 · 正实际利率抽水",
+            "badge_en": "Rate Headwind · High Real Yields",
             "badge_class": "regime-danger",
             "title": "实际利率走高 · 固收抽水压制" if (real_rate_end is not None and real_rate_end > 0) else "美债利率走高 · 高息压制金价",
+            "title_en": "Higher Real Yields · Fixed-Income Pull" if (real_rate_end is not None and real_rate_end > 0) else "Higher Yields · Gold Headwind",
             "desc": f"美债收益率走高推升无风险持有门槛{macro_note}，资金阶段性偏向高息固收资产",
+            "desc_en": f"Rising Treasury yields lift the risk-free hurdle rate{macro_note_en}, favoring fixed income near term.",
         }
     return {
         "code": "dual_pullback",
         "badge": "双双回落 · 避险与通胀降温",
+        "badge_en": "Dual Pullback · Cooling Hedge Bid",
         "badge_class": "regime-info",
         "title": "利率与金价同落 · 避险降温",
+        "title_en": "Yields & Gold Down · Cooling Risk Hedge",
         "desc": f"长端利率与金价同步回落{macro_note}，避险情绪与再通胀交易阶段性降温",
+        "desc_en": f"Long-end yields and gold ease together{macro_note_en} as inflation and safe-haven trades cool.",
     }
 
 

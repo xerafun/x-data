@@ -42,18 +42,20 @@ class AsiaMarketController {
         this._depositRetryCount = 0;
 
         const items = (data && !data.error && Array.isArray(data.items)) ? data.items : [];
-        if (items.length === 0) {
+        if (!items.length) {
             container.innerHTML = '';
             return;
         }
+        this._lastDepositData = data;
 
         const fmt = (value) => Number(value).toFixed(2);
         const oneYear = items.find(item => item.tenor === '1年') || items[items.length - 1];
         const effectiveDate = data.effective_date || oneYear.effective_date || '--';
+        const tenorMap = { '活期': 'Demand', '3个月': '3M', '6个月': '6M', '1年': '1Y', '2年': '2Y', '3年': '3Y', '5年': '5Y' };
 
         const rowsHtml = items.map(item => `
             <div class="deposit-rate-item">
-                <span class="deposit-rate-name">${item.tenor}</span>
+                <span class="deposit-rate-name">${i18n.isEn() ? (tenorMap[item.tenor] || item.tenor) : item.tenor}</span>
                 <span class="deposit-rate-value">${fmt(item.rate)}%</span>
             </div>
         `).join('');
@@ -61,11 +63,11 @@ class AsiaMarketController {
         container.innerHTML = `
             <div class="deposit-rate-block">
                 <div class="deposit-rate-head">
-                    <span class="deposit-rate-title">国有大行存款挂牌利率</span>
-                    <span class="deposit-rate-date">自 ${effectiveDate} 起执行</span>
+                    <span class="deposit-rate-title">${i18n.pick('国有大行存款挂牌利率', 'China Major Bank Deposit Rates')}</span>
+                    <span class="deposit-rate-date">${i18n.pick(`自 ${effectiveDate} 起执行`, `Effective ${effectiveDate}`)}</span>
                 </div>
                 <div class="deposit-rate-grid">${rowsHtml}</div>
-                <div class="deposit-rate-note">${data.note || ''}</div>
+                <div class="deposit-rate-note">${i18n.isEn() ? 'Benchmark posted rates at major state banks' : (data.note || '')}</div>
             </div>
         `;
     }
@@ -143,10 +145,16 @@ class AsiaMarketController {
             return;
         }
 
+        this._lastLPRData = data;
         // Bind info button
         const infoBtn = document.getElementById('info-lpr');
         if (infoBtn) {
-            infoBtn.onclick = () => utils.showInfoModal('LPR 利率', data.description || 'LPR 贷款市场报价利率，每月 20 日公布');
+            infoBtn.onclick = () => utils.showInfoModal(
+                i18n.pick('LPR 利率', 'China LPR (Loan Prime Rate)'),
+                i18n.isEn()
+                    ? 'Loan Prime Rate (LPR) published on the 20th of each month by the National Interbank Funding Center.'
+                    : (data.description || 'LPR 贷款市场报价利率，每月 20 日公布')
+            );
             infoBtn.style.display = 'flex';
         }
 
@@ -157,7 +165,7 @@ class AsiaMarketController {
         const fmtChg = (chg) => {
             const num = Number(chg);
             if (!Number.isFinite(num) || num === 0) {
-                return '<span class="lpr-rate-chg">持平</span>';
+                return `<span class="lpr-rate-chg">${i18n.pick('持平', 'Unch')}</span>`;
             }
             const sign = num > 0 ? '+' : '';
             const cls = num > 0 ? 'text-up' : 'text-down';
@@ -167,19 +175,19 @@ class AsiaMarketController {
         container.innerHTML = `
             <div class="policy-rate-block lpr-rate-block">
                 <div class="policy-rate-head">
-                    <span class="policy-rate-title">LPR 贷款市场报价利率</span>
-                    <span class="policy-rate-date">报价日期 ${current.date}</span>
+                    <span class="policy-rate-title">${i18n.pick('LPR 贷款市场报价利率', 'Loan Prime Rate (LPR)')}</span>
+                    <span class="policy-rate-date">${i18n.pick(`报价日期 ${current.date}`, `As of ${current.date}`)}</span>
                 </div>
                 <div class="lpr-rate-grid">
                     <div class="lpr-rate-item">
-                        <span class="lpr-rate-label">1年期 LPR</span>
+                        <span class="lpr-rate-label">${i18n.pick('1年期 LPR', '1Y LPR')}</span>
                         <div class="lpr-rate-val-row">
                             <span class="lpr-rate-val">${current.lpr_1y}%</span>
                             ${fmtChg(change1y)}
                         </div>
                     </div>
                     <div class="lpr-rate-item">
-                        <span class="lpr-rate-label">5年期 LPR</span>
+                        <span class="lpr-rate-label">${i18n.pick('5年期 LPR', '5Y LPR')}</span>
                         <div class="lpr-rate-val-row">
                             <span class="lpr-rate-val">${current.lpr_5y}%</span>
                             ${fmtChg(change5y)}
@@ -300,11 +308,12 @@ class AsiaMarketController {
     }
 
     renderCNBonds(data) {
+        this._lastCNBondsData = data;
         const container = document.getElementById('asia-bonds');
         if (!container) return;
 
         if (!data || data.error) {
-            utils.renderError('asia-bonds', data && data.error ? data.error : '暂无数据');
+            utils.renderError('asia-bonds', data && data.error ? data.error : i18n.pick('暂无数据', 'No data available'));
             return;
         }
 
@@ -328,6 +337,15 @@ class AsiaMarketController {
         }
 
         if (keyRates) {
+            const rawComment = data.curve_analysis?.comment || '';
+            const mapCNBondComment = (txt) => {
+                if (!txt || !i18n.isEn()) return txt;
+                if (txt.includes('倒挂')) return 'Yield curve inverted';
+                if (txt.includes('陡峭')) return 'Steep upward-sloping yield curve';
+                if (txt.includes('平坦') || txt.includes('趋平')) return 'Flattening yield curve';
+                if (txt.includes('正常') || txt.includes('正斜率')) return 'Normal upward-sloping yield curve';
+                return txt;
+            };
             const html = `
                 <div class="bond-scroll">
                     ${curveItems.map(item => `
@@ -341,9 +359,9 @@ class AsiaMarketController {
                     `).join('')}
                 </div>
                 <div style="font-size: 12px; padding: 8px; color: var(--text-secondary); border-top: 1px solid var(--border-light); text-align: center;">
-                    <div>10年期-2年期 = 期限利差: <span style="font-weight: 600;">${utils.formatNumber(keyRates.spread_10y_2y, 3)}%</span></div>
+                    <div>${i18n.pick('10年期-2年期 = 期限利差:', '10Y–2Y Term Spread:')} <span style="font-weight: 600;">${utils.formatNumber(keyRates.spread_10y_2y, 3)}%</span></div>
                     <div style="margin-top: 4px; color: ${keyRates.spread_10y_2y < 0 ? 'var(--accent-red)' : 'var(--text-primary)'}">
-                        ${data.curve_analysis?.comment || ''}
+                        ${mapCNBondComment(rawComment)}
                     </div>
                 </div>
             `;
@@ -443,12 +461,15 @@ class WesternMarketController {
     }
 
     _formatShortDay(dateStr, todayDate, tomorrowDate) {
-        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const weekdaysZh = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const weekdaysEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         const [y, m, d] = String(dateStr || '').split('-').map(Number);
         const dt = (y && m && d) ? new Date(y, m - 1, d) : null;
-        const weekday = dt && !Number.isNaN(dt.getTime()) ? weekdays[dt.getDay()] : '';
+        const weekday = dt && !Number.isNaN(dt.getTime()) ? (i18n.isEn() ? weekdaysEn[dt.getDay()] : weekdaysZh[dt.getDay()]) : '';
         const isToday = dateStr === todayDate;
-        const name = isToday ? '今天' : (dateStr === tomorrowDate ? '明天' : weekday || String(dateStr || '').slice(5));
+        const name = isToday
+            ? i18n.pick('今天', 'Today')
+            : (dateStr === tomorrowDate ? i18n.pick('明天', 'Tomorrow') : weekday || String(dateStr || '').slice(5));
         const md = String(dateStr || '').slice(5);
         return { name, md, isToday };
     }
@@ -463,20 +484,22 @@ class WesternMarketController {
             '澳门': '中国澳门',
             '中国澳门': '中国澳门',
         };
-        if (complianceMap[raw]) return complianceMap[raw];
+        if (complianceMap[raw]) {
+            return i18n.isEn() ? i18n.translateRegion(complianceMap[raw]) : complianceMap[raw];
+        }
 
         const flagMap = {
-            '美国': '🇺🇸 美国',
-            '中国': '🇨🇳 中国',
-            '欧元区': '🇪🇺 欧元区',
-            '英国': '🇬🇧 英国',
-            '日本': '🇯🇵 日本',
-            '加拿大': '🇨🇦 加拿大',
-            '澳大利亚': '🇦🇺 澳大利亚',
-            '新西兰': '🇳🇿 新西兰',
-            '瑞士': '🇨🇭 瑞士',
+            '美国': i18n.pick('🇺🇸 美国', '🇺🇸 US'),
+            '中国': i18n.pick('🇨🇳 中国', '🇨🇳 China'),
+            '欧元区': i18n.pick('🇪🇺 欧元区', '🇪🇺 Eurozone'),
+            '英国': i18n.pick('🇬🇧 英国', '🇬🇧 UK'),
+            '日本': i18n.pick('🇯🇵 日本', '🇯🇵 Japan'),
+            '加拿大': i18n.pick('🇨🇦 加拿大', '🇨🇦 Canada'),
+            '澳大利亚': i18n.pick('🇦🇺 澳大利亚', '🇦🇺 Australia'),
+            '新西兰': i18n.pick('🇳🇿 新西兰', '🇳🇿 New Zealand'),
+            '瑞士': i18n.pick('🇨🇭 瑞士', '🇨🇭 Switzerland'),
         };
-        return flagMap[raw] || raw;
+        return flagMap[raw] || (i18n.isEn() ? i18n.translateRegion(raw) : raw);
     }
 
     _regionBadgeClass(region) {
@@ -488,27 +511,27 @@ class WesternMarketController {
     _compactCalendarTitle(title, region) {
         const raw = String(title || '').trim();
         if (!raw) return '';
-        if (/^(欧洲央行|日本央行|美联储)/.test(raw)) return raw;
-        if (region && raw.startsWith(region)) {
-            return raw.slice(region.length).trim() || raw;
+        let base = raw;
+        if (!/^(欧洲央行|日本央行|美联储)/.test(raw) && region && raw.startsWith(region)) {
+            base = raw.slice(region.length).trim() || raw;
         }
-        return raw;
+        return i18n.isEn() ? i18n.translateCalendarEvent(base) : base;
     }
 
     _renderCalendarMetrics(item) {
         const parts = [];
         if (item.previous != null) {
-            parts.push(`<span class="calendar-metric"><span class="cal-metric-label">前值</span> <b>${this._escapeHtml(item.previous)}</b></span>`);
+            parts.push(`<span class="calendar-metric"><span class="cal-metric-label">${i18n.pick('前值', 'Prior')}</span> <b>${this._escapeHtml(item.previous)}</b></span>`);
         }
         if (item.forecast != null) {
-            parts.push(`<span class="calendar-metric"><span class="cal-metric-label">预期</span> <b>${this._escapeHtml(item.forecast)}</b></span>`);
+            parts.push(`<span class="calendar-metric"><span class="cal-metric-label">${i18n.pick('预期', 'Fcst')}</span> <b>${this._escapeHtml(item.forecast)}</b></span>`);
         }
         if (item.actual != null) {
-            parts.push(`<span class="calendar-metric cal-actual-ready"><span class="cal-metric-label">公布</span> <b>${this._escapeHtml(item.actual)}</b></span>`);
+            parts.push(`<span class="calendar-metric cal-actual-ready"><span class="cal-metric-label">${i18n.pick('公布', 'Actual')}</span> <b>${this._escapeHtml(item.actual)}</b></span>`);
         }
         return parts.length > 0
             ? parts.join('')
-            : '<span class="calendar-metric cal-actual-pending">事件日程</span>';
+            : `<span class="calendar-metric cal-actual-pending">${i18n.pick('事件日程', 'Scheduled')}</span>`;
     }
 
     _renderDayScheduleInner(grouped, data) {
@@ -535,17 +558,19 @@ class WesternMarketController {
         const itemsHtml = selectedItems.map((item) => {
             const fullRegion = item.region || '全球';
             const regionLabel = this._formatRegionLabel(fullRegion);
+            const regionTooltip = i18n.translateRegion(fullRegion);
             const regionCls = this._regionBadgeClass(fullRegion);
             const fullTitle = item.title || '';
             const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion);
+            const titleTooltip = i18n.isEn() ? i18n.translateCalendarEvent(fullTitle) : fullTitle;
             const releasedCls = item.actual != null ? ' is-released' : '';
 
             return `
                 <div class="cal-a-item${releasedCls}">
                     <div class="calendar-item-top">
                         <span class="calendar-time">${this._escapeHtml(item.time || '--:--')}</span>
-                        <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}" title="${this._escapeHtml(fullRegion)}">${this._escapeHtml(regionLabel)}</span>
-                        <span class="calendar-item-title" title="${this._escapeHtml(fullTitle)}">${this._escapeHtml(compactTitle)}</span>
+                        <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}" title="${this._escapeHtml(regionTooltip)}">${this._escapeHtml(regionLabel)}</span>
+                        <span class="calendar-item-title" title="${this._escapeHtml(titleTooltip)}">${this._escapeHtml(compactTitle)}</span>
                     </div>
                     <div class="calendar-item-metrics">${this._renderCalendarMetrics(item)}</div>
                 </div>
@@ -583,19 +608,22 @@ class WesternMarketController {
             return w && w > todayWeek;
         }));
         const focusLabel = todayItems.length > 0
-            ? '今日焦点'
-            : (firstItemWeek && todayWeek && firstItemWeek > todayWeek ? '下周焦点' : '本周焦点');
-        const expandPrefix = allNextWeek ? '展开下周' : (hasNextWeek ? '展开日程' : '展开本周');
+            ? i18n.pick('今日焦点', "Today's Focus")
+            : (firstItemWeek && todayWeek && firstItemWeek > todayWeek ? i18n.pick('下周焦点', 'Next Week') : i18n.pick('本周焦点', 'This Week'));
+        const expandPrefix = allNextWeek
+            ? i18n.pick('展开下周', 'Show Next Week')
+            : (hasNextWeek ? i18n.pick('展开日程', 'Show Schedule') : i18n.pick('展开本周', 'Show Week'));
         const chipsHtml = previewSource.slice(0, 3).map((item) => {
             const fullRegion = item.region || '全球';
             const regionLabel = this._formatRegionLabel(fullRegion);
             const regionCls = this._regionBadgeClass(fullRegion);
             const fullTitle = item.title || '';
             const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion);
+            const titleTooltip = i18n.isEn() ? i18n.translateCalendarEvent(fullTitle) : fullTitle;
             const dayTag = todayItems.length > 0 ? '' : `${this._formatShortDay(item.date, data.today_date, data.tomorrow_date).name} `;
 
             return `
-                <span class="cal-c-chip" title="${this._escapeHtml(fullTitle)}">
+                <span class="cal-c-chip" title="${this._escapeHtml(titleTooltip)}">
                     <span class="calendar-region${regionCls ? ` ${regionCls}` : ''}">${this._escapeHtml(regionLabel)}</span>
                     <span class="calendar-time">${this._escapeHtml(dayTag)}${this._escapeHtml(item.time || '--:--')}</span>
                     <span class="cal-c-chip-title">${this._escapeHtml(compactTitle)}</span>
@@ -603,7 +631,7 @@ class WesternMarketController {
             `;
         }).join('');
 
-        const expandLabel = this.calendarExpanded ? '收起 ▴' : `${expandPrefix} (${sorted.length}) ▾`;
+        const expandLabel = this.calendarExpanded ? i18n.pick('收起 ▴', 'Hide ▴') : `${expandPrefix} (${sorted.length}) ▾`;
         const drawerHtml = this.calendarExpanded
             ? `<div class="cal-c-drawer">${this._renderDayScheduleInner(grouped, data)}</div>`
             : '';
@@ -645,7 +673,7 @@ class WesternMarketController {
         }
 
         if (upcomingEvents.length === 0) {
-            container.innerHTML = '<div class="calendar-empty">本周暂无精选重磅宏观数据</div>';
+            container.innerHTML = `<div class="calendar-empty">${i18n.pick('本周暂无精选重磅宏观数据', 'No major macro releases scheduled this week')}</div>`;
             return;
         }
 
@@ -668,9 +696,9 @@ class WesternMarketController {
         const btn = document.getElementById('info-global-fx');
         if (!btn) return;
         btn.onclick = () => {
-            utils.showInfoModal('全球主要汇率说明', `
+            utils.showInfoModal(i18n.pick('全球主要汇率说明', 'Global FX Rates Notes'), i18n.pick(`
 <div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;">汇总全球核心外汇锚与常用人民币交叉汇率（数据源：新浪外汇，约每 3–5 分钟刷新）：</p>
+    <p style="font-size: 14px; margin-bottom: 8px;">汇总全球核心外汇锚与常用人民币交叉汇率（数据源：公开外汇行情，约每 3–5 分钟刷新）：</p>
     <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
         <li style="margin-bottom: 4px;"><b>美元指数 (DXY)</b>：衡量美元相对一篮子主要发达货币的强弱，是全球大类资产定价总锚。</li>
         <li style="margin-bottom: 4px;"><b>离岸 / 在岸人民币 (USD/CNH, USD/CNY)</b>：离岸反映海外市场对人民币的即时定价与情绪，在岸反映境内银行间官方即期汇率；数字下降代表人民币升值。</li>
@@ -678,8 +706,17 @@ class WesternMarketController {
         <li style="margin-bottom: 4px;"><b>100日元 / 人民币 (100JPY/CNY)</b>：按中国银行常见外汇牌价惯例，统一按每 100 日元兑人民币展示。</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：悬停卡片可查看当日最高、最低及昨收参考价。</p>
-</div>
-            `);
+</div>`, `
+<div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
+    <p style="font-size: 14px; margin-bottom: 8px;">Core global FX anchors and key RMB crosses (refreshed every ~3–5 min):</p>
+    <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
+        <li style="margin-bottom: 4px;"><b>US Dollar Index (DXY)</b>: Measures USD strength against major developed currencies.</li>
+        <li style="margin-bottom: 4px;"><b>USD/CNH &amp; USD/CNY</b>: Offshore and onshore RMB spot rates; lower values indicate RMB appreciation.</li>
+        <li style="margin-bottom: 4px;"><b>USD/JPY</b>: Key barometer for global carry trades.</li>
+        <li style="margin-bottom: 4px;"><b>100JPY/CNY</b>: Quoted per 100 JPY in RMB per standard convention.</li>
+    </ul>
+    <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">Tip: Hover any card to view intraday high, low, and previous close.</p>
+</div>`));
         };
         btn.style.display = 'flex';
     }
@@ -716,11 +753,26 @@ class WesternMarketController {
             return;
         }
 
+        this._lastFXData = data;
         const firstTime = data.items.find((x) => x.quote_time)?.quote_time;
         if (badgeEl && firstTime) {
-            badgeEl.textContent = `${firstTime.slice(0, 5)} 更新`;
+            badgeEl.textContent = i18n.pick(`${firstTime.slice(0, 5)} 更新`, `Updated ${firstTime.slice(0, 5)}`);
             badgeEl.style.display = 'inline-flex';
         }
+
+        const fxNameEn = {
+            'DXY': 'US Dollar Index',
+            'USD/CNH': 'USD / CNH (Offshore)',
+            'USD/CNY': 'USD / CNY (Onshore)',
+            'EUR/USD': 'EUR / USD',
+            'USD/JPY': 'USD / JPY',
+            'GBP/USD': 'GBP / USD',
+            '100JPY/CNY': '100 JPY / CNY',
+            'HKD/CNY': 'HKD / CNY',
+            'AUD/USD': 'AUD / USD',
+            'USD/CAD': 'USD / CAD',
+            'USD/CHF': 'USD / CHF'
+        };
 
         container.innerHTML = data.items.map((item) => {
             const decimals = Number(item.decimals ?? 4);
@@ -733,15 +785,17 @@ class WesternMarketController {
                 pctHtml = `<span class="fx-change ${cls}">${sign}${pct.toFixed(2)}%</span>`;
             }
             const tipParts = [];
-            if (item.high != null) tipParts.push(`高 ${Number(item.high).toFixed(decimals)}`);
-            if (item.low != null) tipParts.push(`低 ${Number(item.low).toFixed(decimals)}`);
-            if (item.prev_close != null) tipParts.push(`昨收 ${Number(item.prev_close).toFixed(decimals)}`);
+            if (item.high != null) tipParts.push(`${i18n.pick('高', 'H')} ${Number(item.high).toFixed(decimals)}`);
+            if (item.low != null) tipParts.push(`${i18n.pick('低', 'L')} ${Number(item.low).toFixed(decimals)}`);
+            if (item.prev_close != null) tipParts.push(`${i18n.pick('昨收', 'Prev')} ${Number(item.prev_close).toFixed(decimals)}`);
             if (item.quote_time) tipParts.push(item.quote_time);
+
+            const displayName = i18n.isEn() ? (fxNameEn[item.pair] || item.pair || item.name) : item.name;
 
             return `
                 <div class="fx-card" title="${this._escapeHtml(tipParts.join(' · '))}">
                     <div class="fx-card-top">
-                        <span class="fx-name">${this._escapeHtml(item.name)}</span>
+                        <span class="fx-name">${this._escapeHtml(displayName)}</span>
                         <span class="fx-pair">${this._escapeHtml(item.pair)}</span>
                     </div>
                     <div class="fx-card-bottom">
@@ -767,16 +821,25 @@ class WesternMarketController {
 
         const price = Number(dxy.price);
         let level = 'weak';
-        let status = '美元走弱';
-        let impact = '弱势美元释放全球流动性，通常利好新兴市场、港股、非美资产与黄金表现';
+        let status = i18n.pick('美元走弱', 'Weak USD');
+        let impact = i18n.pick(
+            '弱势美元释放全球流动性，通常利好新兴市场、港股、非美资产与黄金表现',
+            'Weaker USD eases global liquidity, typically supporting EM, non-US equities, and gold'
+        );
         if (price >= 104) {
             level = 'strong';
-            status = '美元偏强';
-            impact = '强势美元抽紧全球流动性，压制非美股市、港股及黄金估值，资金偏向美元资产';
+            status = i18n.pick('美元偏强', 'Strong USD');
+            impact = i18n.pick(
+                '强势美元抽紧全球流动性，压制非美股市、港股及黄金估值，资金偏向美元资产',
+                'Stronger USD tightens global liquidity and pressures non-US equities and gold'
+            );
         } else if (price >= 101) {
             level = 'neutral';
-            status = '美元中性';
-            impact = '汇率扰动温和，全球主要指数回归各自基本面与盈利周期定价';
+            status = i18n.pick('美元中性', 'Neutral USD');
+            impact = i18n.pick(
+                '汇率扰动温和，全球主要指数回归各自基本面与盈利周期定价',
+                'FX headwinds are modest; global indices trade mainly on earnings fundamentals'
+            );
         }
 
         const pct = dxy.change_pct != null ? Number(dxy.change_pct) : null;
@@ -827,21 +890,25 @@ class WesternMarketController {
             return;
         }
 
+        this._lastUSPolicyData = data;
         const fmt = (value) => Number(value).toFixed(2);
         const lower = data.target_lower != null ? fmt(data.target_lower) : '--';
         const upper = fmt(data.target_upper);
         const change = Number(data.change_bp);
         const changeText = !isFinite(change) || change === 0
-            ? '本次决议维持不变'
-            : `本次决议${change > 0 ? '上调' : '下调'} ${Math.abs(change).toFixed(0)}bp`;
+            ? i18n.pick('本次决议维持不变', 'Held steady at last FOMC meeting')
+            : i18n.pick(
+                `本次决议${change > 0 ? '上调' : '下调'} ${Math.abs(change).toFixed(0)}bp`,
+                `${change > 0 ? 'Raised' : 'Cut'} by ${Math.abs(change).toFixed(0)}bp at last FOMC`
+            );
         const staleNote = data.is_stale
-            ? '<div class="policy-rate-stale">数据可能已过期，请以美联储官方公告为准</div>'
+            ? `<div class="policy-rate-stale">${i18n.pick('数据可能已过期，请以美联储官方公告为准', 'Data may be stale; refer to official Federal Reserve releases')}</div>`
             : '';
 
         const fmtChg = (chg) => {
             const num = Number(chg);
             if (!Number.isFinite(num) || num === 0) {
-                return '<span class="lpr-rate-chg">持平</span>';
+                return `<span class="lpr-rate-chg">${i18n.pick('持平', 'Unch')}</span>`;
             }
             const sign = num > 0 ? '+' : '';
             const cls = num > 0 ? 'text-up' : 'text-down';
@@ -856,7 +923,7 @@ class WesternMarketController {
             const latestLendingDate = [mortgage30y?.date, prime?.date].filter(Boolean).sort().pop() || '--';
             const primeItemHtml = prime ? `
                 <div class="lpr-rate-item">
-                    <span class="lpr-rate-label">最优惠贷款 (Prime)</span>
+                    <span class="lpr-rate-label">${i18n.pick('最优惠贷款 (Prime)', 'Bank Prime Rate')}</span>
                     <div class="lpr-rate-val-row">
                         <span class="lpr-rate-val">${fmt(prime.rate)}%</span>
                         ${fmtChg(prime.change_bp)}
@@ -865,7 +932,7 @@ class WesternMarketController {
             ` : '';
             const mortgageItemHtml = mortgage30y ? `
                 <div class="lpr-rate-item">
-                    <span class="lpr-rate-label">30年固定房贷</span>
+                    <span class="lpr-rate-label">${i18n.pick('30年固定房贷', '30Y Fixed Mortgage')}</span>
                     <div class="lpr-rate-val-row">
                         <span class="lpr-rate-val">${fmt(mortgage30y.rate)}%</span>
                         ${fmtChg(mortgage30y.change_bp)}
@@ -875,8 +942,8 @@ class WesternMarketController {
             lendingHtml = `
                 <div class="policy-rate-block lpr-rate-block">
                     <div class="policy-rate-head">
-                        <span class="policy-rate-title">美国贷款基准利率</span>
-                        <span class="policy-rate-date">最新 ${latestLendingDate}</span>
+                        <span class="policy-rate-title">${i18n.pick('美国贷款基准利率', 'US Lending Benchmarks')}</span>
+                        <span class="policy-rate-date">${i18n.pick(`最新 ${latestLendingDate}`, `Latest ${latestLendingDate}`)}</span>
                     </div>
                     <div class="lpr-rate-grid">
                         ${primeItemHtml}
@@ -889,11 +956,11 @@ class WesternMarketController {
         container.innerHTML = `
             <div class="policy-rate-block">
                 <div class="policy-rate-head">
-                    <span class="policy-rate-title">联邦基金目标区间</span>
-                    <span class="policy-rate-date">${data.effective_date || ''} 起 · 截至 ${data.latest_observation_date || data.effective_date || '--'}</span>
+                    <span class="policy-rate-title">${i18n.pick('联邦基金目标区间', 'Fed Funds Target Range')}</span>
+                    <span class="policy-rate-date">${i18n.pick(`${data.effective_date || ''} 起 · 截至 ${data.latest_observation_date || data.effective_date || '--'}`, `Since ${data.effective_date || ''} · As of ${data.latest_observation_date || data.effective_date || '--'}`)}</span>
                 </div>
                 <div class="policy-rate-value">${lower}%–${upper}%</div>
-                <div class="policy-rate-note">${changeText} · 美联储设定的银行间隔夜拆借利率目标，非存款利率</div>
+                <div class="policy-rate-note">${changeText} · ${i18n.pick('美联储设定的银行间隔夜拆借利率目标，非存款利率', 'Overnight interbank target rate set by the Federal Reserve')}</div>
                 ${staleNote}
             </div>
             ${lendingHtml}
@@ -1039,7 +1106,7 @@ class WesternMarketController {
         const renderFallback = (message) => {
             let displayMsg = message;
             if (message === 'warming_up' || message === 'warming up') {
-                displayMsg = '<i data-lucide="clock" width="14" style="vertical-align: middle; margin-right: 4px;"></i> 数据预热中，请稍后刷新';
+                displayMsg = `<i data-lucide="clock" width="14" style="vertical-align: middle; margin-right: 4px;"></i> ${i18n.pick('数据预热中，请稍后刷新', 'Warming up, please refresh shortly')}`;
             }
             container.innerHTML = `
                 <div style="text-align: center; padding: 20px;">
@@ -1140,6 +1207,7 @@ class WesternMarketController {
     }
 
     renderUSBondYields(data) {
+        this._lastUSTreasuryData = data;
         const container = document.getElementById('western-treasury');
         if (!container) return;
 
@@ -1149,14 +1217,16 @@ class WesternMarketController {
         }
 
         if (!data) {
-            utils.renderError('western-treasury', '暂无数据');
+            utils.renderError('western-treasury', i18n.pick('暂无数据', 'No data available'));
             return;
         }
 
         const infoBtn = document.getElementById('info-western-treasury');
         if (infoBtn) {
-            infoBtn.onclick = () => utils.showInfoModal('美债收益率指标说明',
-                `1. 10Y-2Y 利差 (衰退预警)
+            infoBtn.onclick = () => utils.showInfoModal(
+                i18n.pick('美债收益率指标说明', 'US Treasury Yields Guide'),
+                i18n.pick(
+`1. 10Y-2Y 利差 (衰退预警)
 关注倒挂（负值）。当短期收益率高于长期时，是历史上预测衰退最准确的信号。
 
 2. 2年期美债 (政策风向)
@@ -1166,7 +1236,20 @@ class WesternMarketController {
 全球风险资产的定价基准。收益率过高(>4.5%)会显著抽走股市流动性，压低资产估值。
 
 4. 30年期美债 (长期预期)
-反映由于对长期通胀失控或国家债务规模担忧而要求的额外补偿（期限溢价）。`);
+反映由于对长期通胀失控或国家债务规模担忧而要求的额外补偿（期限溢价）。`,
+`1. 10Y–2Y Spread (Recession Gauge)
+Watch for inversions (<0). Historically, short-term yields exceeding long-term yields precedes economic slowdowns.
+
+2. 2Y Treasury (Policy Anchor)
+Most sensitive to Federal Reserve policy expectations and near-term rate moves.
+
+3. 10Y Treasury (Global Valuation Anchor)
+Benchmark discount rate for global risk assets; elevated levels (>4.5%) tend to compress equity multiples.
+
+4. 30Y Treasury (Long-Term Expectations)
+Reflects long-run inflation expectations and term premium for sovereign debt supply.`
+                )
+            );
             infoBtn.style.display = 'flex';
         }
 
@@ -1176,14 +1259,38 @@ class WesternMarketController {
         } else if (data.metrics) {
             metrics = data.metrics;
         } else {
-            utils.renderError('western-treasury', '数据格式错误');
+            utils.renderError('western-treasury', i18n.pick('数据格式错误', 'Invalid data format'));
             return;
         }
 
         if (metrics.length === 0) {
-            utils.renderError('western-treasury', '暂无数据');
+            utils.renderError('western-treasury', i18n.pick('暂无数据', 'No data available'));
             return;
         }
+
+        const mapUSMetricName = (name) => {
+            if (!i18n.isEn() || !name) return name;
+            return String(name)
+                .replace(/10Y-2Y\s*利差/i, '10Y–2Y Spread')
+                .replace(/2年期美债/i, '2Y Treasury')
+                .replace(/10年期美债/i, '10Y Treasury')
+                .replace(/30年期美债/i, '30Y Treasury')
+                .replace(/5年期美债/i, '5Y Treasury');
+        };
+        const mapUSAnalysisText = (text) => {
+            if (!i18n.isEn() || !text) return text;
+            const s = String(text);
+            if (s.includes('倒挂')) return 'Inverted curve: recession watch';
+            if (s.includes('收窄')) return 'Narrow spread: softer growth outlook';
+            if (s.includes('正常') && s.includes('利差')) return 'Positive spread: normal slope';
+            if (s.includes('跟随政策利率')) return 'Tracks Fed policy expectations';
+            if (s.includes('利率高企') || s.includes('压制')) return 'Elevated: valuation headwind';
+            if (s.includes('脱锚') || s.includes('通胀预期')) return 'Long-term inflation & fiscal premium';
+            if (s.includes('温和') || s.includes('可控')) return 'Moderate yield level';
+            if (s.includes('债务')) return 'Reflecting term premium & debt supply';
+            if (s.includes('宽松')) return 'Lower rates: supportive for risk assets';
+            return s;
+        };
 
         let html = `<div class="bond-scroll" style="flex-wrap: wrap;">`;
 
@@ -1202,7 +1309,7 @@ class WesternMarketController {
                 if (item.analysis.level === 'warning') color = '#f59e0b';
                 if (item.analysis.level === 'good') color = 'var(--color-down, var(--accent-green))';
 
-                analysisHtml = `<div style="font-size: 11px; margin-top: 6px; color: ${color}; line-height: 1.3;">${item.analysis.text}</div>`;
+                analysisHtml = `<div style="font-size: 11px; margin-top: 6px; color: ${color}; line-height: 1.3;">${mapUSAnalysisText(item.analysis.text)}</div>`;
             }
 
             let valClass = '';
@@ -1213,7 +1320,7 @@ class WesternMarketController {
             html += `
                 <div class="bond-item" style="flex: 1 0 140px; text-align: left; padding: 12px; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
-                        <div class="bond-name">${item.name}</div>
+                        <div class="bond-name">${mapUSMetricName(item.name)}</div>
                         <div style="display: flex; align-items: baseline;">
                             <span class="bond-rate ${valClass}" style="font-size: 18px;">${item.value}${item.suffix || ''}</span>
                             ${changeHtml}
@@ -1312,21 +1419,29 @@ class WesternMarketController {
             badgeEl.style.display = 'inline-flex';
         }
 
+        this._lastDotPlotData = data;
         const infoBtn = document.getElementById('info-western-dot-plot');
         if (infoBtn) {
             infoBtn.onclick = () => utils.showInfoModal(
-                '美联储利率预测点阵图 (FOMC Dot Plot)',
-                `<p>点阵图来自美联储每季度公布一次的《经济预测摘要》(SEP, Figure 2)。</p>
+                i18n.pick('美联储利率预测点阵图 (FOMC Dot Plot)', 'FOMC Rate Projection Dot Plot'),
+                i18n.pick(
+                    `<p>点阵图来自美联储每季度公布一次的《经济预测摘要》(SEP, Figure 2)。</p>
                  <ul style="margin:8px 0 0 18px; line-height:1.7;">
                    <li><strong>每个圆点</strong>代表 1 位 FOMC 与会委员对该年底联邦基金利率目标区间<strong>中值</strong>的预测。</li>
                    <li><strong>蓝色实线</strong>为最新议息会议 (${data.meeting_date || '--'}) 各期预测中位数，<strong>橙色虚线</strong>为上次会议 (${data.previous_meeting_date || '--'}) 中位数，便于直观判断政策路径偏鹰或偏鸽变化。</li>
+                 </ul>`,
+                    `<p>Sourced from the quarterly Federal Reserve Summary of Economic Projections (SEP, Figure 2).</p>
+                 <ul style="margin:8px 0 0 18px; line-height:1.7;">
+                   <li><strong>Each dot</strong> represents one FOMC participant's year-end midpoint projection for the federal funds rate.</li>
+                   <li><strong>Solid blue line</strong>: latest meeting median (${data.meeting_date || '--'}). <strong>Dashed orange line</strong>: prior meeting median (${data.previous_meeting_date || '--'}).</li>
                  </ul>`
+                )
             );
             infoBtn.style.display = 'flex';
         }
 
         const columns = data.columns;
-        const formatCol = (col) => (col.toLowerCase() === 'longer run' ? '长期中性' : col);
+        const formatCol = (col) => (col.toLowerCase() === 'longer run' ? i18n.pick('长期中性', 'Longer Run') : col);
 
         if (summaryEl) {
             const medians = data.medians || {};
@@ -1343,12 +1458,12 @@ class WesternMarketController {
                         const sign = diffBp > 0 ? '+' : '';
                         diffHtml = `<span class="dot-plot-shift ${cls}">${sign}${diffBp}bp</span>`;
                     } else {
-                        diffHtml = `<span class="dot-plot-shift">持平</span>`;
+                        diffHtml = `<span class="dot-plot-shift">${i18n.pick('持平', 'Unch')}</span>`;
                     }
                 }
                 return `
                     <div class="dot-plot-chip">
-                        <span class="dot-plot-chip-year">${formatCol(col)} 中位数</span>
+                        <span class="dot-plot-chip-year">${formatCol(col)} ${i18n.pick('中位数', 'Median')}</span>
                         <span class="dot-plot-chip-val">${medText}${diffHtml}</span>
                     </div>
                 `;
@@ -1403,9 +1518,10 @@ class WesternMarketController {
         const yMin = Math.max(0, Math.floor((minRate - 0.35) * 4) / 4);
         const yMax = Math.ceil((maxRate + 0.35) * 4) / 4;
 
+        const dotSeriesName = i18n.pick('委员预测点', 'Participant Dots');
         const series = [
             {
-                name: '委员预测点',
+                name: dotSeriesName,
                 type: 'scatter',
                 symbolSize: window.innerWidth <= 640 ? 7 : 8,
                 itemStyle: {
@@ -1415,7 +1531,7 @@ class WesternMarketController {
                 data: scatterData
             },
             {
-                name: `本次中位数 (${data.meeting_date || ''})`,
+                name: `${i18n.pick('本次中位数', 'Current Median')} (${data.meeting_date || ''})`,
                 type: 'line',
                 symbol: 'diamond',
                 symbolSize: 8,
@@ -1429,7 +1545,7 @@ class WesternMarketController {
 
         if (prevLine.length > 0) {
             series.push({
-                name: `上次中位数 (${data.previous_meeting_date || ''})`,
+                name: `${i18n.pick('上次中位数', 'Prior Median')} (${data.previous_meeting_date || ''})`,
                 type: 'line',
                 symbol: 'circle',
                 symbolSize: 6,
@@ -1466,16 +1582,16 @@ class WesternMarketController {
                 borderWidth: 1,
                 textStyle: { color: isDark ? '#f4f4f5' : '#1f2937', fontSize: 12 },
                 formatter: (p) => {
-                    if (p.seriesName === '委员预测点') {
+                    if (p.seriesName === dotSeriesName) {
                         const [, rate, yearLabel, cnt] = p.data;
-                        return `<div style="font-weight:600;margin-bottom:4px;">${yearLabel} 年底预测</div>` +
-                               `<div>利率中值：<strong>${Number(rate).toFixed(3)}%</strong></div>` +
-                               `<div>该档人数：<strong>${cnt} 位委员</strong></div>`;
+                        return `<div style="font-weight:600;margin-bottom:4px;">${i18n.pick(`${yearLabel} 年底预测`, `${yearLabel} Year-End Projection`)}</div>` +
+                               `<div>${i18n.pick('利率中值：', 'Midpoint: ')}<strong>${Number(rate).toFixed(3)}%</strong></div>` +
+                               `<div>${i18n.pick('该档人数：', 'Participants: ')}<strong>${i18n.pick(`${cnt} 位委员`, `${cnt}`)}</strong></div>`;
                     }
                     const idx = Math.round(p.data[0]);
                     const label = formatCol(columns[idx] || '');
                     return `<div style="font-weight:600;margin-bottom:4px;">${label}</div>` +
-                           `<div>${p.seriesName}：<strong>${Number(p.data[1]).toFixed(2)}%</strong></div>`;
+                           `<div>${p.seriesName}${i18n.pick('：', ': ')}<strong>${Number(p.data[1]).toFixed(2)}%</strong></div>`;
                 }
             },
             xAxis: {
@@ -1526,6 +1642,29 @@ class MarketController {
         this.currentMacroPeriod = '20d';
         this.macroPeriodEventsBound = false;
         this.macroChart = null;
+        window.marketController = this;
+        window.asiaMarketController = this.asiaController;
+        window.westernMarketController = this.westernController;
+        if (this.chartController) window.chartController = this.chartController;
+    }
+
+    onLangChange() {
+        try {
+            if (this.asiaController?._lastLPRData) this.asiaController.renderLPR(this.asiaController._lastLPRData);
+            if (this.asiaController?._lastDepositData) this.asiaController.renderDepositRates(this.asiaController._lastDepositData);
+            if (this.asiaController?._lastCNBondsData) this.asiaController.renderCNBonds(this.asiaController._lastCNBondsData);
+        } catch (e) {}
+        try {
+            if (this.westernController?.calendarData) this.westernController.renderEconomicCalendar();
+            if (this.westernController?._bindFXInfo) this.westernController._bindFXInfo();
+            if (this.westernController?._lastFXData) this.westernController.renderFXRates(this.westernController._lastFXData);
+            if (this.westernController?._lastUSTreasuryData) this.westernController.renderUSBondYields(this.westernController._lastUSTreasuryData);
+            if (this.westernController?._lastUSPolicyData) this.westernController.renderUSPolicyRate(this.westernController._lastUSPolicyData);
+            if (this.westernController?._lastDotPlotData) this.westernController.renderFOMCDotPlot(this.westernController._lastDotPlotData);
+        } catch (e) {}
+        try {
+            if (this.chartController) this.chartController.onLangChange();
+        } catch (e) {}
     }
 
     async loadData() {
@@ -1795,7 +1934,8 @@ class MarketController {
                         const name = p.seriesName;
                         const val = p.value != null ? Number(p.value).toFixed(2) : '--';
                         const sign = p.value > 0 ? '+' : '';
-                        const color = p.value > 0 ? '#ef4444' : p.value < 0 ? '#22c55e' : (isDark ? '#a1a1aa' : '#6b7280');
+                        const colors = window.APP_CONFIG ? APP_CONFIG.getColors() : { up: '#16a34a', down: '#dc2626' };
+                        const color = p.value > 0 ? colors.up : p.value < 0 ? colors.down : (isDark ? '#a1a1aa' : '#6b7280');
                         html += `
                             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
                                 <span>${marker} ${name}</span>

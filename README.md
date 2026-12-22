@@ -1,46 +1,49 @@
 # X-Data
 
-全球宏观周期与公开金融数据看板 (by [XeraFun](https://github.com/xerafun))，基于 [FastAPI](https://fastapi.tiangolo.com/) 与 [AKShare](https://github.com/akfamily/akshare) 构建。
+**English** | [简体中文](README_zh.md)
 
-- **线上访问**：[https://data.xerafun.com](https://data.xerafun.com)
+An open-source global macro and public financial data dashboard by [XeraFun](https://github.com/xerafun), built with [FastAPI](https://fastapi.tiangolo.com/) and [AKShare](https://github.com/akfamily/akshare).
 
-> 本项目仅供公开数据可视化与学习研究使用，不构成任何投资建议。
+- **Live Demo**: [https://data.xerafun.com](https://data.xerafun.com)
 
----
-
-## 核心功能
-
-- **Global 全球宏观**：宏观财经日历、全球流动性与 TIPS 实际利率、全球主要股指对比与估值分位、汇率及央行政策利率
-- **13F 公开持仓**：SEC EDGAR 13F 季度公开持仓聚合、共同重仓与等权参考模型历史数据对比（仅作历史研究对照，非投资建议）
-- **AI 产业周期**：算力、光模块、数据中心、云巨头与软件应用六层产业链监控
-- **Gold 贵金属与大宗**：现货/期货行情、技术热度、金银比、10Y 美债/DXY/CPI 联动与官方/ETF 储备数据
-- **QDII 境外基金**：主动型/纳斯达克/标普分类透视、估值折溢价、限购状态与公开持仓拆解
+> For public data visualization, research, and educational purposes only. Nothing on this site constitutes investment advice.
 
 ---
 
-## 架构
+## Core Modules
+
+- **Global**: Macroeconomic calendar, normalized global equity indices comparison (with DXY impact banner), 10-year rolling PE valuation thermometer, major FX rates, China rates (LPR & CGB yields), and US rates (Fed Funds target range, Treasury yields & FOMC dot plot)
+- **13F Holdings**: Quarterly U.S. SEC EDGAR `13F-HR` institutional filings aggregator, top institutional overlap breakdown, and normalized comparison against a neutral `5×20%` equal-weight reference model
+- **AI Supply Chain**: 7-layer AI supply-chain momentum monitor (`L0` Power & Grid through `L6` China A-Share Core), capital rotation classifier, 5-dimension US vs China benchmark, bubble thermometer, historical cycle mapping, and hyperscaler CapEx barometer
+- **Gold & Metals**: Spot and futures quotes, technical heat & multi-factor signals, gold/silver ratio, 10Y Treasury / DXY / US CPI linkages, PBOC and SPDR Gold Trust reserves, plus Official Gold Reserves & Foreign US Treasury Holders (TIC) Top 10
+- **QDII** *(Chinese UI mode)*: Categorized cross-border fund overview, estimated premium/discount tracking, subscription status, and disclosed holdings breakdown
+- **Internationalization & Color Convention**: Defaults to **English** (`green-up / red-down`) with an extensible navbar globe dropdown (`🌐 EN ▾`) to switch to **Chinese** (`red-up / green-down`, enables the `QDII` tab)
+
+---
+
+## Architecture
 
 ```mermaid
 graph TD
-    Client["用户端 (Web / 移动端)"] -->|"HTTPS (data.xerafun.com)"| Nginx["Nginx 网关反向代理"]
-    Nginx -->|"转发至 :8080"| App["FastAPI + 原生 Web UI"]
+    Client["Client (Web / Mobile)"] -->|"HTTPS (data.xerafun.com)"| Nginx["Nginx Reverse Proxy"]
+    Nginx -->|"Proxy to :8080"| App["FastAPI + Vanilla Web UI"]
 
-    App --> Services["业务分析模块"]
-    Scheduler["后台调度任务"] -->|"定时预热"| Services
+    App --> Services["Analytics Modules"]
+    Scheduler["Background Scheduler"] -->|"Periodic Warm-up"| Services
 
-    Services <--> Redis["Redis 内存热缓存"]
-    Services <--> LocalCache["进程内缓存兜底"]
-    Services <--> Snapshot["快照持久化层"]
-    Snapshot --> Postgres["PostgreSQL 数据库"]
-    Snapshot --> LocalJSON["本地 JSON 容灾备份"]
+    Services <--> Redis["Redis Hot Cache"]
+    Services <--> LocalCache["In-Process Fallback Cache"]
+    Services <--> Snapshot["Snapshot Persistence Layer"]
+    Snapshot --> Postgres["PostgreSQL Database"]
+    Snapshot --> LocalJSON["Local JSON Backup"]
 
-    Services -->|"按需低频拉取"| Sources["公开行情与监管数据源"]
-    Services -->|"可选自定义代理"| Proxy["HTTP Forward Proxy"]
+    Services -->|"Low-Frequency On-Demand Fetch"| Sources["Public Market & Regulatory Sources"]
+    Services -->|"Optional Custom Proxy"| Proxy["HTTP Forward Proxy"]
 ```
 
 ---
 
-## 本地开发
+## Local Development
 
 ```bash
 python -m venv .venv
@@ -49,38 +52,38 @@ pip install -r requirements.txt
 cp .env.example .env.local
 ```
 
-`.env.local` 示例：
+Example `.env.local`:
 
 ```env
 REDIS_URL="redis://:password@127.0.0.1:6379/0"
 DATABASE_URL="postgres://postgres:password@127.0.0.1:5432/xdata"
 DEPLOY_SSH_ALIAS="remote-server"
 
-# 本地 Docker Compose 专用
+# Local Docker Compose
 REDIS_PASSWORD="password"
 POSTGRES_PASSWORD="password"
 POSTGRES_DB="xdata"
 
-# 可选：自定义 HTTP 转发代理
+# Optional: Custom HTTP Forward Proxy
 CF_WORKER_PROXY_URL="https://your-proxy.example"
 CF_WORKER_SECRET_KEY="your-secret-key"
 ```
 
-启动服务：
+Start the server:
 
 ```bash
 python server.py
-# 或使用 Docker
+# Or with Docker Compose
 docker compose --env-file .env.local up -d --build
 ```
 
-- 仪表盘：`http://localhost:8080/`
-- API 文档：`http://localhost:8080/docs`（默认关闭，需设 `DOCS_ENABLED=true`）
+- Dashboard: `http://localhost:8080/`
+- API Docs: `http://localhost:8080/docs` (disabled by default; set `DOCS_ENABLED=true` to enable)
 
 ---
 
-## 数据权利与合规提示
+## Data Rights, License & Compliance
 
-- **开源协议**：源代码采用 [MIT License](LICENSE) 许可；数据版权归各原始发布机构所有，详见 [NOTICE](NOTICE)。
-- **Compliance & Disclaimer**：X-Data is an independent open-source financial data visualization and research project. It does not provide securities investment advisory, brokerage, asset management, or financial product distribution services. All data is provided for informational and educational purposes only. Users should independently verify data accuracy and make their own decisions.
-- **权利问询 / 数据反馈**：`hi@xerafun.com`
+- **License**: Source code is licensed under the [MIT License](LICENSE). Third-party data rights belong exclusively to their respective original publishers — see [NOTICE](NOTICE) for details.
+- **Compliance & Disclaimer**: X-Data is an independent open-source financial data visualization and research project. It does not provide securities investment advisory, brokerage, asset management, or financial product distribution services. All data is provided for informational and educational purposes only. Users should independently verify data accuracy and make their own decisions.
+- **Rights Inquiries / Takedown Requests**: `hi@xerafun.com`

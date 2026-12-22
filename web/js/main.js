@@ -30,7 +30,7 @@ class App {
     }
 
     getPageTitle(tabId) {
-        return 'X-Data | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII折溢价';
+        return window.i18n ? window.i18n.t('meta.title') : 'X-Data | Global Macro · 13F Holdings · Valuation · AI Supply Chain · Gold';
     }
 
     updatePageTitle(tabId) {
@@ -46,6 +46,11 @@ class App {
 
         // 初始化卡片标签切换
         this.initCardTabs();
+
+        // 初始化语言切换监听器
+        window.addEventListener('xdata:langchange', (e) => {
+            this.handleLangChange(e.detail?.lang || 'en');
+        });
 
         // 初始化工具提示
         this.initTooltips();
@@ -91,7 +96,9 @@ class App {
                         break;
                     case '5':
                         event.preventDefault();
-                        this.switchTab('qdii');
+                        if (!window.i18n || window.i18n.isZh()) {
+                            this.switchTab('qdii');
+                        }
                         break;
                 }
             }
@@ -130,7 +137,8 @@ class App {
         window.addEventListener('popstate', () => {
             const urlTab = utils.getUrlParam('tab') || 'global';
             const legacyMap = { 'holdings': '13f' };
-            const validTabs = ['13f', 'global', 'ai', 'gold', 'qdii'];
+            const isZh = !window.i18n || window.i18n.isZh();
+            const validTabs = isZh ? ['13f', 'global', 'ai', 'gold', 'qdii'] : ['13f', 'global', 'ai', 'gold'];
             const mappedTab = legacyMap[urlTab] || urlTab;
             const targetTab = validTabs.includes(mappedTab) ? mappedTab : 'global';
             if (this.currentTab !== targetTab) {
@@ -140,6 +148,9 @@ class App {
     }
 
     switchTab(tabId, updateHistory = true) {
+        if (tabId === 'qdii' && window.i18n && window.i18n.isEn()) {
+            tabId = 'global';
+        }
         // 更新按钮状态
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.tab === tabId);
@@ -297,7 +308,8 @@ class App {
             'charts': 'global',
             'holdings': '13f'
         };
-        const validTabs = ['13f', 'global', 'ai', 'gold', 'qdii'];
+        const isZh = !window.i18n || window.i18n.isZh();
+        const validTabs = isZh ? ['13f', 'global', 'ai', 'gold', 'qdii'] : ['13f', 'global', 'ai', 'gold'];
         const targetTab = legacyMap[urlTab] || urlTab;
 
         if (targetTab && validTabs.includes(targetTab)) {
@@ -329,14 +341,16 @@ class App {
             }
             refreshBtn.disabled = true;
             refreshBtn.classList.add('refreshing');
-            refreshBtn.innerHTML = '<i data-lucide="loader-2" class="spin" width="14"></i> 刷新中...';
+            const loadingText = window.i18n ? window.i18n.t('nav.refreshing') : 'Refreshing...';
+            refreshBtn.innerHTML = `<i data-lucide="loader-2" class="spin" width="14"></i> <span>${loadingText}</span>`;
         } else {
             refreshBtn.disabled = false;
             refreshBtn.classList.remove('refreshing');
+            const idleText = window.i18n ? window.i18n.t('nav.refresh') : 'Refresh';
             if (refreshBtn.dataset.originalHtml) {
-                refreshBtn.innerHTML = refreshBtn.dataset.originalHtml;
                 delete refreshBtn.dataset.originalHtml;
             }
+            refreshBtn.innerHTML = `<i data-lucide="refresh-cw" width="14"></i> <span data-i18n="nav.refresh">${idleText}</span>`;
         }
 
         if (window.lucide) lucide.createIcons();
@@ -359,6 +373,42 @@ class App {
             clearTimeout(this.refreshResetTimer);
             this.refreshResetTimer = null;
         }
+    }
+
+    handleLangChange(lang) {
+        this.updatePageTitle(this.currentTab);
+        this.updateRefreshButtonState();
+
+        if (lang === 'en' && this.currentTab === 'qdii') {
+            this.switchTab('global', false);
+        }
+
+        // Re-render all loaded controllers in-place from cached data (zero redundant API scrapes)
+        const hooks = [
+            window.marketController,
+            window.chartController,
+            window.holdingsController,
+            window.aiMarketController,
+            window.goldController,
+            window.qdiiController
+        ];
+        hooks.forEach(ctrl => {
+            if (ctrl && typeof ctrl.onLangChange === 'function') {
+                try { ctrl.onLangChange(lang); } catch (e) { console.error('onLangChange error:', e); }
+            }
+        });
+        Object.values(this.modules || {}).forEach(ctrl => {
+            if (ctrl && !hooks.includes(ctrl) && typeof ctrl.onLangChange === 'function') {
+                try { ctrl.onLangChange(lang); } catch (e) { console.error('onLangChange error:', e); }
+            }
+        });
+
+        requestAnimationFrame(() => {
+            if (window.charts && typeof window.charts.resize === 'function') {
+                window.charts.resize();
+            }
+            if (window.lucide) lucide.createIcons();
+        });
     }
 
     async refreshCurrentTab(forceBackend = false) {

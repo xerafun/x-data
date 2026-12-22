@@ -1,83 +1,106 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>隐私政策与数据保护规范 | X-Data</title>
-    <meta name="description" content="X-Data 隐私政策与数据安全声明。详细说明本站访问日志处理、本地存储、第三方广告 Cookie（Google AdSense）及停用方式。">
+    <title>Privacy Policy | X-Data</title>
+    <meta name="description" content="X-Data Privacy Policy covering standard server logs, local storage, third-party advertising cookies (Google AdSense), and opt-out controls.">
     <link rel="canonical" href="https://data.xerafun.com/privacy.html">
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="article">
-    <meta property="og:site_name" content="X-Data">
-    <meta property="og:url" content="https://data.xerafun.com/privacy.html">
-    <meta property="og:title" content="隐私政策与数据保护规范 | X-Data">
-    <meta property="og:description" content="X-Data 隐私政策与数据安全声明。详细说明本站访问日志处理、本地存储、第三方广告 Cookie（Google AdSense）及停用方式。">
-    <meta property="og:image" content="https://data.xerafun.com/img/share_cover.png">
-
-    <!-- Twitter / 𝕏 Card -->
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:site" content="@xerafun">
-    <meta name="twitter:title" content="隐私政策与数据保护规范 | X-Data">
-    <meta name="twitter:description" content="X-Data 隐私政策与数据安全声明。详细说明本站访问日志处理、本地存储、第三方广告 Cookie（Google AdSense）及停用方式。">
-    <meta name="twitter:image" content="https://data.xerafun.com/img/share_cover.png">
-
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="css/styles.css?v=1793323823">
+    <link rel="stylesheet" href="css/styles.css?v=108">
+    <script src="js/config.js?v=3"></script>
+    <script src="js/i18n.js?v=2"></script>
 </head>
 
 <body>
     <header class="navbar">
         <div class="navbar-content">
-            <a href="./" class="brand" title="回到首页">X-Data</a>
-            <div class="nav-right" style="display: flex; align-items: center; gap: 16px;">
-                <a href="./" style="color: var(--text-secondary); text-decoration: none; font-size: 13px; font-weight: 500;">&larr; 返回终端</a>
+            <a href="./" class="brand" title="Home">X-Data</a>
+            <div class="nav-right" style="display: flex; align-items: center; gap: 12px;">
+                <div class="lang-dropdown" data-lang-dropdown>
+                    <button type="button" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+                        <svg class="lang-globe-icon" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                        <span class="lang-current">EN</span>
+                        <svg class="lang-chevron" xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="lang-menu" role="listbox" aria-label="Select language"></div>
+                </div>
+                <a href="./" id="back-link" style="color: var(--text-secondary); text-decoration: none; font-size: 13px; font-weight: 500;">&larr; Dashboard</a>
             </div>
         </div>
     </header>
 
     <main class="main-container" style="max-width: 860px; margin: 32px auto; padding: 0 16px;">
-        <div class="card" style="padding: 32px 28px;">
+        <div class="card" style="padding: 32px 28px;" id="content-en">
+            <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary);">Privacy Policy</h1>
+            <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 24px;">Effective Date: October 2026</p>
+
+            <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">1. Overview</h2>
+                <p>X-Data ("we" or "this site") respects your privacy. This Privacy Policy explains how information is collected, used, and protected when you visit this site.</p>
+            </section>
+
+            <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">2. Information Collected</h2>
+                <p style="margin-bottom: 10px;">X-Data is a public data visualization tool. <strong>We do not require user accounts and do not collect names, national IDs, phone numbers, or payment credentials.</strong></p>
+                <p>Our servers and CDN (such as Cloudflare) automatically record standard access logs (IP address, browser type, operating system, referrer URL, timestamp, and requested path) solely for security and performance.</p>
+            </section>
+
+            <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">3. Cookies &amp; Third-Party Advertising (Google AdSense)</h2>
+                <ul style="padding-left: 20px; margin-bottom: 12px; color: var(--text-secondary);">
+                    <li style="margin-bottom: 8px;"><strong>Functional Cookies / Local Storage:</strong> Used to remember interface preferences such as language selection (`en`/`zh`).</li>
+                    <li style="margin-bottom: 8px;"><strong>Advertising Cookies:</strong> Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this website or other websites.</li>
+                </ul>
+                <p>You may opt out of personalized advertising by visiting <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue);">Google Ads Settings</a> or <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue);">www.aboutads.info</a>.</p>
+            </section>
+
+            <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">4. External Links &amp; Security</h2>
+                <p>This site links to external websites (such as SEC EDGAR and GitHub) whose privacy practices we do not control. We use HTTPS encryption, DDoS protection, and rate limiting to protect traffic integrity.</p>
+            </section>
+
+            <section style="margin-bottom: 20px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">5. Contact</h2>
+                <ul style="padding-left: 20px; color: var(--text-secondary);">
+                    <li style="margin-bottom: 6px;">Email: <a href="mailto:hi@xerafun.com" style="color: var(--accent-blue);">hi@xerafun.com</a></li>
+                    <li style="margin-bottom: 6px;">Website: <a href="https://xerafun.com" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue);">https://xerafun.com</a></li>
+                </ul>
+            </section>
+        </div>
+
+        <div class="card" style="padding: 32px 28px; display: none;" id="content-zh">
             <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary);">隐私政策 (Privacy Policy)</h1>
             <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 24px;">生效日期：2026年10月</p>
 
             <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
-                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; color: var(--text-primary); border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">1. 概述</h2>
-                <p>X-Data（以下简称“本站”或“我们”）高度重视用户的隐私保护与个人数据安全。本隐私政策旨在向您说明本站在您访问和使用服务时如何收集、使用、存储及保护相关信息。使用本站即表示您同意本政策所列明的数据处理方式。</p>
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">1. 概述</h2>
+                <p>X-Data（以下简称“本站”或“我们”）高度重视用户的隐私保护与个人数据安全。本隐私政策旨在向您说明本站在您访问和使用服务时如何收集、使用、存储及保护相关信息。</p>
             </section>
 
             <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
-                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; color: var(--text-primary); border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">2. 我们收集的信息</h2>
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">2. 我们收集的信息</h2>
                 <p style="margin-bottom: 10px;">本站定位为公开数据可视化工具，<strong>不强制要求用户注册账户，不收集您的真实姓名、身份证号码、电话号码或银行卡等敏感私人身份信息</strong>。</p>
-                <p>当您访问本站时，我们的服务器和 CDN（如 Cloudflare）可能会自动记录标准的网络访问日志（Log Files），包括您的 IP 地址、浏览器类型、操作系统类型、引用来源网址（Referer）、访问时间戳及请求页面。这些信息仅用于保障网络安全、防御恶意攻击及优化服务器分发性能。</p>
+                <p>我们的服务器和 CDN（如 Cloudflare）可能会自动记录标准的网络访问日志，包括 IP 地址、浏览器类型、操作系统、Referer、访问时间及请求路径，仅用于安全防护与性能优化。</p>
             </section>
 
             <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
-                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; color: var(--text-primary); border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">3. Cookie 与第三方广告政策 (Google AdSense 说明)</h2>
-                <p style="margin-bottom: 10px;">Cookie 是网站保存在您设备上的小型文本文件，用于提升访问体验。本站及第三方合作伙伴可能使用 Cookie 提供内容与服务：</p>
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">3. Cookie 与第三方广告政策 (Google AdSense)</h2>
                 <ul style="padding-left: 20px; margin-bottom: 12px; color: var(--text-secondary);">
-                    <li style="margin-bottom: 8px;"><strong>基本功能 Cookie：</strong>用于记录您的偏好设置（如深色/浅色主题、折叠面板状态）。</li>
+                    <li style="margin-bottom: 8px;"><strong>基本功能 Cookie / 本地存储：</strong>用于记录界面偏好设置（如中英文语言选择）。</li>
                     <li style="margin-bottom: 8px;"><strong>第三方广告 Cookie：</strong>第三方供应商（包括 Google）会使用 Cookie 根据用户此前访问本网站或其他网站的历史记录来投放广告。</li>
-                    <li style="margin-bottom: 8px;">Google 对广告 Cookie 的使用使其及其合作伙伴能够根据用户对本网站和/或互联网上其他网站的访问记录向用户投放合适的广告。</li>
                 </ul>
-                <p style="margin-bottom: 10px;"><strong>如何选择停用个性化广告：</strong></p>
-                <p>用户可以通过访问 <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue);">Google 广告设置 (Google Ads Settings)</a> 停用个性化广告。您也可以通过访问第三方网站 <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue);">www.aboutads.info</a> 停用第三方供应商为投放个性化广告而使用的 Cookie。</p>
+                <p>用户可访问 <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue);">Google 广告设置</a> 或 <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue);">www.aboutads.info</a> 停用个性化广告 Cookie。</p>
             </section>
 
             <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
-                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; color: var(--text-primary); border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">4. 外部链接与第三方服务</h2>
-                <p>本站可能包含指向第三方网站的链接（例如 GitHub、AKShare、天天基金等外部平台）。我们不对这些独立站点的隐私实践或内容承担责任。当您点击离开本站进入第三方网站时，请查阅相应网站的隐私声明。</p>
-            </section>
-
-            <section style="margin-bottom: 24px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
-                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; color: var(--text-primary); border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">5. 数据安全与未成年人保护</h2>
-                <p>我们采用行业标准的安全技术（包括 HTTPS 全站加密传输、Cloudflare DDoS 防御、中间件速率限制）来保护数据免受未经授权的访问或篡改。本站服务不面向未满 14 周岁的未成年人。</p>
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">4. 外部链接与数据安全</h2>
+                <p>本站可能包含指向第三方网站的链接，我们不对外部站点的隐私实践承担责任。全站采用 HTTPS 加密传输、Cloudflare DDoS 防御与速率限制。</p>
             </section>
 
             <section style="margin-bottom: 20px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
-                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; color: var(--text-primary); border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">6. 隐私政策的更新与联系我们</h2>
-                <p style="margin-bottom: 10px;">我们可能会适时修改本隐私政策，更新后的政策将在本页面发布并生效。若您对本隐私政策有任何疑问、意见或要求，欢迎通过以下渠道与我们联系：</p>
+                <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">5. 联系我们</h2>
                 <ul style="padding-left: 20px; color: var(--text-secondary);">
                     <li style="margin-bottom: 6px;">电子邮箱：<a href="mailto:hi@xerafun.com" style="color: var(--accent-blue);">hi@xerafun.com</a></li>
                     <li style="margin-bottom: 6px;">官方网站：<a href="https://xerafun.com" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue);">https://xerafun.com</a></li>
@@ -88,15 +111,30 @@
 
     <footer>
         <div class="footer-links">
-            <a href="about.html">关于本站</a>
+            <a href="about.html" data-i18n="footer.about">About</a>
             <span class="footer-sep">·</span>
-            <a href="privacy.html">隐私政策</a>
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy</a>
             <span class="footer-sep">·</span>
             <a href="https://xerafun.com" target="_blank" rel="noopener noreferrer">XeraFun</a>
             <span class="footer-sep">·</span>
             <a href="https://x.com/xerafun" target="_blank" rel="noopener noreferrer">𝕏</a>
         </div>
     </footer>
+
+    <script>
+        function syncStaticLang() {
+            const isZh = window.i18n && window.i18n.isZh();
+            const en = document.getElementById('content-en');
+            const zh = document.getElementById('content-zh');
+            const back = document.getElementById('back-link');
+            if (en) en.style.display = isZh ? 'none' : 'block';
+            if (zh) zh.style.display = isZh ? 'block' : 'none';
+            if (back) back.innerHTML = isZh ? '&larr; 返回终端' : '&larr; Dashboard';
+            document.title = isZh ? '隐私政策与数据保护规范 | X-Data' : 'Privacy Policy | X-Data';
+        }
+        document.addEventListener('DOMContentLoaded', syncStaticLang);
+        window.addEventListener('xdata:langchange', syncStaticLang);
+    </script>
 </body>
 
 </html>

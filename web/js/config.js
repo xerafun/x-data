@@ -8,8 +8,19 @@
  * 修改此配置项可立即全局生效，统一控制当前项目所有 Tab（Global、AI、Gold、QDII）的涨跌视觉呈现。
  */
 const APP_CONFIG = {
-    // 全局涨跌配色模式配置项 (如需切换为绿涨红跌，直接修改此处为 'green-up-red-down')
-    colorMode: 'red-up-green-down',
+    // 全局涨跌配色模式配置项 (默认跟随语言: EN 绿涨红跌, ZH 红涨绿跌)
+    colorMode: (() => {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const urlLang = (params.get('lang') || '').toLowerCase();
+            if (urlLang === 'zh') return 'red-up-green-down';
+            if (urlLang === 'en') return 'green-up-red-down';
+            if ((params.get('tab') || '').toLowerCase() === 'qdii') return 'red-up-green-down';
+            const saved = (localStorage.getItem('xdata_lang') || '').toLowerCase();
+            if (saved === 'zh') return 'red-up-green-down';
+        } catch (e) {}
+        return 'green-up-red-down';
+    })(),
 
     // 调色板定义
     palettes: {
@@ -61,6 +72,14 @@ const APP_CONFIG = {
         return colors.flat;
     },
 
+    // 动态切换涨跌配色模式
+    setColorMode(mode) {
+        if (this.palettes[mode]) {
+            this.colorMode = mode;
+            this.applyThemeColors();
+        }
+    },
+
     // 动态注入并同步 CSS 根变量
     applyThemeColors() {
         const colors = this.getColors();
@@ -83,6 +102,9 @@ const APP_CONFIG = {
         root.setAttribute('data-color-mode', this.colorMode);
     }
 };
+
+// 暴露到全局 window 供 i18n 等模块动态切换配色模式
+window.APP_CONFIG = APP_CONFIG;
 
 // 页面加载前即刻初始化应用 CSS 变量，确保无样式跳变
 APP_CONFIG.applyThemeColors();

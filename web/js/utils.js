@@ -130,14 +130,27 @@ class Utils {
     static renderOverboughtOversold(containerId, data) {
         const container = document.getElementById(containerId);
         if (!container) return;
+        const isEn = window.i18n && window.i18n.isEn();
 
         if (data.error || data._warming_up) {
-            container.innerHTML = `<div class="obo-loading">信号计算中...</div>`;
+            container.innerHTML = `<div class="obo-loading">${isEn ? 'Computing signals...' : '信号计算中...'}</div>`;
             return;
         }
 
         const signalClass = Utils.getOboClass(data);
-        const signalText = data.level || '中性';
+        const rawSignalText = data.level || '中性';
+        const levelEnMap = {
+            '强烈超买': 'Strong Overbought',
+            '极度超买': 'Extreme Overbought',
+            '超买': 'Overbought',
+            '偏强': 'Bullish',
+            '中性': 'Neutral',
+            '偏弱': 'Bearish',
+            '超卖': 'Oversold',
+            '强烈超卖': 'Strong Oversold',
+            '极度超卖': 'Extreme Oversold'
+        };
+        const signalText = isEn ? (levelEnMap[rawSignalText] || rawSignalText) : rawSignalText;
         const strength = data.strength || 50;
 
         const indicators = data.indicators || {};
@@ -145,32 +158,40 @@ class Utils {
         if (indicators.rsi && !indicators.rsi.error) {
             const rsiVal = Math.round(indicators.rsi.value);
             const rsiCls = rsiVal >= 70 ? 'heat-red' : (rsiVal <= 30 ? 'heat-green' : 'heat-gray');
-            tags.push(`<span class="heat-tag ${rsiCls} has-tooltip" data-tooltip="相对强弱指标，<30超卖，>70超买">RSI: ${rsiVal}</span>`);
+            const rsiTip = isEn ? 'Relative Strength Index: <30 oversold, >70 overbought' : '相对强弱指标，<30超卖，>70超买';
+            tags.push(`<span class="heat-tag ${rsiCls} has-tooltip" data-tooltip="${rsiTip}">RSI: ${rsiVal}</span>`);
         }
         if (indicators.macd && !indicators.macd.error) {
             const isMacdBull = indicators.macd.histogram > 0;
             const macdCls = isMacdBull ? 'heat-red' : 'heat-green';
-            const macdTxt = isMacdBull ? '多头(+)' : '空头(-)';
-            tags.push(`<span class="heat-tag ${macdCls} has-tooltip" data-tooltip="柱状图正负号，+代表多头，-代表空头">MACD: ${macdTxt}</span>`);
+            const macdTxt = isEn ? (isMacdBull ? 'Bull(+)' : 'Bear(-)') : (isMacdBull ? '多头(+)' : '空头(-)');
+            const macdTip = isEn ? 'MACD histogram sign: + bullish, - bearish' : '柱状图正负号，+代表多头，-代表空头';
+            tags.push(`<span class="heat-tag ${macdCls} has-tooltip" data-tooltip="${macdTip}">MACD: ${macdTxt}</span>`);
         }
         if (indicators.bollinger && !indicators.bollinger.error) {
-            const bollPos = indicators.bollinger.position > 0.5 ? '上轨(▲)' :
-                indicators.bollinger.position < -0.5 ? '下轨(▼)' : '中轨';
+            const bollPos = isEn
+                ? (indicators.bollinger.position > 0.5 ? 'Upper(▲)' : indicators.bollinger.position < -0.5 ? 'Lower(▼)' : 'Mid')
+                : (indicators.bollinger.position > 0.5 ? '上轨(▲)' : indicators.bollinger.position < -0.5 ? '下轨(▼)' : '中轨');
             const bollCls = indicators.bollinger.position > 0.5 ? 'heat-red' :
                 indicators.bollinger.position < -0.5 ? 'heat-green' : 'heat-gray';
-            tags.push(`<span class="heat-tag ${bollCls} has-tooltip" data-tooltip="布林带位置，▲触及上轨，▼触及下轨">布林: ${bollPos}</span>`);
+            const bollLabel = isEn ? 'Boll' : '布林';
+            const bollTip = isEn ? 'Bollinger Band position: ▲ upper, ▼ lower' : '布林带位置，▲触及上轨，▼触及下轨';
+            tags.push(`<span class="heat-tag ${bollCls} has-tooltip" data-tooltip="${bollTip}">${bollLabel}: ${bollPos}</span>`);
         }
         if (indicators.kdj && !indicators.kdj.error) {
-            const kdjSignal = indicators.kdj.k > 80 ? '超买(▲)' : indicators.kdj.k < 20 ? '超卖(▼)' : '中性';
+            const kdjSignal = isEn
+                ? (indicators.kdj.k > 80 ? 'Overbought(▲)' : indicators.kdj.k < 20 ? 'Oversold(▼)' : 'Neutral')
+                : (indicators.kdj.k > 80 ? '超买(▲)' : indicators.kdj.k < 20 ? '超卖(▼)' : '中性');
             const kdjCls = indicators.kdj.k > 80 ? 'heat-red' : indicators.kdj.k < 20 ? 'heat-green' : 'heat-gray';
-            tags.push(`<span class="heat-tag ${kdjCls} has-tooltip" data-tooltip="随机指标，▲超买，▼超卖">KDJ: ${kdjSignal}</span>`);
+            const kdjTip = isEn ? 'Stochastic KDJ: ▲ overbought, ▼ oversold' : '随机指标，▲超买，▼超卖';
+            tags.push(`<span class="heat-tag ${kdjCls} has-tooltip" data-tooltip="${kdjTip}">KDJ: ${kdjSignal}</span>`);
         }
 
         container.innerHTML = `
             <div class="obo-signal ${signalClass}">
-                <span class="obo-label">技术信号</span>
+                <span class="obo-label">${isEn ? 'Tech Signal' : '技术信号'}</span>
                 <span class="obo-level">${signalText}</span>
-                <span class="obo-strength">${strength.toFixed(1)}分</span>
+                <span class="obo-strength">${strength.toFixed(1)}${isEn ? ' pts' : '分'}</span>
             </div>
             <div class="obo-tags">
                 ${tags.join('')}
@@ -365,8 +386,10 @@ class Utils {
         showStaleWarning: () => {
             const timeElement = document.getElementById('global-update-time');
             const dot = document.querySelector('.pulse-dot');
-            if (timeElement && !timeElement.innerHTML.includes('后台刷新中')) {
-                timeElement.innerHTML += ' <span style="color: #f59e0b; font-size: 11px; margin-left: 4px;">(缓存数据，后台刷新中...)</span>';
+            const isEn = window.i18n && window.i18n.isEn();
+            if (timeElement && !timeElement.querySelector('.stale-badge')) {
+                const label = isEn ? '(Cached, refreshing...)' : '(缓存数据，后台刷新中...)';
+                timeElement.innerHTML += ` <span class="stale-badge" style="color: #f59e0b; font-size: 11px; margin-left: 4px;">${label}</span>`;
             }
             if (dot) {
                 dot.style.backgroundColor = '#f59e0b';
@@ -377,9 +400,8 @@ class Utils {
         hideStaleWarning: () => {
             const timeElement = document.getElementById('global-update-time');
             const dot = document.querySelector('.pulse-dot');
-            if (timeElement && timeElement.innerHTML.includes('后台刷新中')) {
-                timeElement.innerHTML = timeElement.innerHTML.replace(/ <span[^>]*>\(缓存数据，后台刷新中...\)<\/span>/, '');
-            }
+            const badge = timeElement?.querySelector('.stale-badge');
+            if (badge) badge.remove();
             if (dot) {
                 dot.style.backgroundColor = '';
                 dot.style.boxShadow = '';
@@ -391,11 +413,12 @@ class Utils {
     static renderError(containerId, message) {
         const container = document.getElementById(containerId);
         if (container) {
+            const isEn = window.i18n && window.i18n.isEn();
             // Convert warming_up to user-friendly message
             let displayMessage = message;
             let icon = 'alert-circle';
             if (message === 'warming_up' || message === 'warming up') {
-                displayMessage = '数据预热中，请稍后刷新';
+                displayMessage = isEn ? 'Warming up, please refresh shortly' : '数据预热中，请稍后刷新';
                 icon = 'clock';
             }
             container.innerHTML = `<div class="loading error"><i data-lucide="${icon}" width="16"></i> ${displayMessage}</div>`;
@@ -414,18 +437,20 @@ class Utils {
     static renderWarmingUp(containerId, timeoutMs = 60000) {
         const container = document.getElementById(containerId);
         if (!container) return;
+        const isEn = window.i18n && window.i18n.isEn();
 
         // Clear any existing timer first
         Utils.clearWarmingUpTimer(containerId);
 
-        container.innerHTML = `<div class="loading warming-up"><i data-lucide="clock" width="16"></i> 数据预热中，请稍后刷新</div>`;
+        container.innerHTML = `<div class="loading warming-up"><i data-lucide="clock" width="16"></i> ${isEn ? 'Warming up, please refresh shortly' : '数据预热中，请稍后刷新'}</div>`;
         if (window.lucide) lucide.createIcons();
 
         // Store timer ID on container dataset for cleanup
         const timerId = setTimeout(() => {
             // Check if still showing warming-up (not replaced by real data)
             if (container.querySelector('.warming-up')) {
-                Utils.renderError(containerId, '数据暂时不可用，请稍后重试');
+                const retryEn = window.i18n && window.i18n.isEn();
+                Utils.renderError(containerId, retryEn ? 'Data temporarily unavailable, please retry' : '数据暂时不可用，请稍后重试');
             }
         }, timeoutMs);
 
@@ -528,7 +553,7 @@ class Utils {
         document.getElementById('btn-copy-img').onclick = async function() {
             const btn = this;
             const originalHtml = btn.innerHTML;
-            btn.innerHTML = '<i data-lucide="loader" width="16" class="spin"></i> 正在复制';
+            btn.innerHTML = `<i data-lucide="loader" width="16" class="spin"></i> ${(window.i18n && window.i18n.isEn()) ? 'Copying...' : '正在复制'}`;
             try {
                 const res = await fetch(dataURL);
                 const blob = await res.blob();
@@ -571,7 +596,7 @@ class Utils {
     static color = {
         // 根据数值获取颜色 (统一红涨绿跌)
         getChangeColor(value) {
-            if (value > 0) return '#ef4444'; // 红色涨
+            if (value > 0) return window.APP_CONFIG ? APP_CONFIG.getColors().up : '#16a34a';
             if (value < 0) return '#10b981'; // 绿色跌
             return '#6b7280'; // 灰色
         },
