@@ -1,0 +1,36 @@
+NOTICE — X-Data
+=================
+
+1. Software License
+-------------------
+The source code of X-Data is licensed under the MIT License (see LICENSE).
+
+2. Third-Party Data Rights
+--------------------------
+The MIT License applies ONLY to the source code in this repository. It does NOT
+cover any financial, macroeconomic, fund, or market data fetched, cached, or
+displayed by the software. All rights to third-party data belong exclusively to
+their respective original publishers, exchanges, regulatory agencies, and data
+providers (including, without limitation, U.S. SEC EDGAR, Federal Reserve / FRED,
+SAFE, stock exchanges, and public market information providers).
+
+Anyone deploying, modifying, or redistributing this software is solely
+responsible for ensuring compliance with all applicable local laws, regulations,
+and upstream data provider terms of service.
+
+3. Disclaimer (Non-Advisory Notice)
+-----------------------------------
+X-Data is an independent open-source financial data visualization and research
+project. It does not provide securities investment advisory, brokerage, asset
+management, or financial product distribution services. All data, charts, and
+reference models are provided for informational and educational purposes only.
+Users should independently verify data accuracy and make their own decisions.
+
+免责声明：X-Data 是独立的开源公开数据可视化与研究项目，不提供任何证券投资咨询、
+经纪、资产管理或金融产品营销服务。所有数据、图表与历史参考模型仅供信息展示与
+学习研究使用，不构成任何投资建议。使用者应自行核实数据准确性并独立作出决策。
+
+4. Contact & Takedown Requests
+------------------------------
+If you are a data provider or rights holder with questions regarding referenced
+content, please contact: hi@xerafun.com

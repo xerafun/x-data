@@ -1,21 +1,20 @@
 # X-Data
 
-全球宏观周期与金融数据看板 (by [XeraFun](https://github.com/xerafun))，基于 [FastAPI](https://fastapi.tiangolo.com/) 与 [AKShare](https://github.com/akfamily/akshare) 构建。
+全球宏观周期与公开金融数据看板 (by [XeraFun](https://github.com/xerafun))，基于 [FastAPI](https://fastapi.tiangolo.com/) 与 [AKShare](https://github.com/akfamily/akshare) 构建。
 
 - **线上访问**：[https://data.xerafun.com](https://data.xerafun.com)
 
-> 本项目仅供技术交流与学习研究使用，不构成任何投资建议。
+> 本项目仅供公开数据可视化与学习研究使用，不构成任何投资建议。
 
 ---
 
 ## 核心功能
 
-- **Global 全球宏观**：宏观财经日历、全球流动性与 TIPS 实际利率、亚洲与欧美股债及存款/政策利率
-- **Holdings 13F 持仓**：美股顶级机构季度持仓追踪、共识重仓与 XeraFun 策略组合对标
-- **Chart 指数估值**：全球主要股指多周期走势对比与 PE/PB 历史分位温度计
+- **Global 全球宏观**：宏观财经日历、全球流动性与 TIPS 实际利率、全球主要股指对比与估值分位、汇率及央行政策利率
+- **13F 公开持仓**：SEC EDGAR 13F 季度公开持仓聚合、共同重仓与等权参考模型历史数据对比（仅作历史研究对照，非投资建议）
 - **AI 产业周期**：算力、光模块、数据中心、云巨头与软件应用六层产业链监控
-- **Gold 贵金属与大宗**：现货/期货行情、技术热度、金银比、FOMC 点阵图、10Y 美债/DXY/CPI 联动与央行/ETF 持仓
-- **QDII 境外基金**：主动型/纳斯达克/标普分类透视、实时估值折溢价、限购状态与重仓拆解
+- **Gold 贵金属与大宗**：现货/期货行情、技术热度、金银比、10Y 美债/DXY/CPI 联动与官方/ETF 储备数据
+- **QDII 境外基金**：主动型/纳斯达克/标普分类透视、估值折溢价、限购状态与公开持仓拆解
 
 ---
 
@@ -35,8 +34,8 @@ graph TD
     Snapshot --> Postgres["PostgreSQL 数据库"]
     Snapshot --> LocalJSON["本地 JSON 容灾备份"]
 
-    Services -->|"直连请求"| Sources["公开行情与金融数据源"]
-    Services -->|"边缘多链路分流"| Worker["边缘中继代理 (x-worker)"] --> FundSources["跨境与多市场金融数据源"]
+    Services -->|"按需低频拉取"| Sources["公开行情与监管数据源"]
+    Services -->|"可选自定义代理"| Proxy["HTTP Forward Proxy"]
 ```
 
 ---
@@ -62,8 +61,8 @@ REDIS_PASSWORD="password"
 POSTGRES_PASSWORD="password"
 POSTGRES_DB="xdata"
 
-# 可选：Cloudflare Worker 边缘中继 (https://github.com/xerafun/x-worker)
-CF_WORKER_PROXY_URL="https://your-worker-proxy.domain"
+# 可选：自定义 HTTP 转发代理
+CF_WORKER_PROXY_URL="https://your-proxy.example"
 CF_WORKER_SECRET_KEY="your-secret-key"
 ```
 
@@ -80,14 +79,8 @@ docker compose --env-file .env.local up -d --build
 
 ---
 
-## 部署与配套
+## 数据权利与合规提示
 
-- **容器化部署**：支持 ARM64 / AMD64 多阶段 Docker 构建与多节点滚动发布
-- **配套中继**：[x-worker](https://github.com/xerafun/x-worker)（Cloudflare Workers 跨境数据源代理）
-
----
-
-## 免责声明与协议
-
-- **免责声明**：所有数据均来自公开渠道，仅供技术研究与学习交流，不构成任何投资建议。
-- **开源协议**：[MIT License](LICENSE)
+- **开源协议**：源代码采用 [MIT License](LICENSE) 许可；数据版权归各原始发布机构所有，详见 [NOTICE](NOTICE)。
+- **Compliance & Disclaimer**：X-Data is an independent open-source financial data visualization and research project. It does not provide securities investment advisory, brokerage, asset management, or financial product distribution services. All data is provided for informational and educational purposes only. Users should independently verify data accuracy and make their own decisions.
+- **权利问询 / 数据反馈**：`hi@xerafun.com`

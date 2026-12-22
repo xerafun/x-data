@@ -107,7 +107,7 @@ class GoldController {
     <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 4px; color: #16a34a;">3. 上金所黄金（Au99.99 / 上海金）</h4>
     <ul style="margin: 0 0 10px 20px; padding: 0; font-size: 13px;">
         <li style="margin-bottom: 4px;"><b>交易机制</b>：上海黄金交易所集中撮合，人民币计价（元/克），即期含税实物交割。</li>
-        <li style="margin-bottom: 4px;"><b>应用场景</b>：国内商业银行积存金、投资金条、黄金首饰零售的最权威官方定价基准。</li>
+        <li style="margin-bottom: 4px;"><b>应用场景</b>：国内商业银行积存金、投资金条、黄金首饰零售的核心官方定价基准。</li>
     </ul>
 
     <p style="font-size: 11px; color: var(--text-secondary); font-style: italic; border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：系统同时呈现国际美元现货/期货与国内人民币现货三大标的，方便投资者全景对照参考。</p>
