@@ -258,7 +258,7 @@ class HoldingsController {
             xerafun: {
                 institution: '五等分全天候策略',
                 shortInstitution: '五等分全天候策略',
-                manager: '5×20% 美元多资产对照模型'
+                manager: '5×20% 对照模型'
             },
             buffett: {
                 institution: '伯克希尔·哈撒韦 (Berkshire Hathaway)',
@@ -283,7 +283,7 @@ class HoldingsController {
             wood: {
                 institution: '方舟投资 (ARK Invest)',
                 shortInstitution: '方舟投资 (ARK)',
-                manager: '木头姐 · Cathie Wood'
+                manager: '木头姐'
             },
             lilu: {
                 institution: '喜马拉雅资本 (Himalaya Capital)',
@@ -421,11 +421,11 @@ class HoldingsController {
                         <div class="holdings-entity-cell">
                             <img class="holdings-avatar" src="${disp.avatarUrl}" alt="${disp.manager}" loading="lazy" onerror="this.style.display='none'">
                             <div style="display: flex; flex-direction: column; align-items: flex-start; min-width: 0;">
-                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                    <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">${disp.institution}</span>
-                                    <span style="font-size: 10px; background: var(--bg-subtle); border: 1px solid var(--border-light); padding: 1px 5px; border-radius: 3px; color: var(--text-secondary);">${item.style_tags ? item.style_tags[0] : item.style}</span>
+                                <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">${disp.institution}</span>
+                                <div style="display: flex; align-items: center; gap: 6px; margin-top: 3px; flex-wrap: wrap;">
+                                    <span style="font-size: 11.5px; color: var(--text-secondary);">${disp.manager}</span>
+                                    <span style="font-size: 10px; background: var(--bg-subtle); border: 1px solid var(--border-light); padding: 0px 5px; border-radius: 3px; color: var(--text-secondary); line-height: 1.4; white-space: nowrap;">${item.style_tags ? item.style_tags[0] : item.style}</span>
                                 </div>
-                                <span style="font-size: 11.5px; color: var(--text-secondary); margin-top: 2px;">${disp.manager}</span>
                             </div>
                         </div>
                     </td>
@@ -479,9 +479,11 @@ class HoldingsController {
                         <div class="holdings-mcard-info">
                             <div class="holdings-mcard-title-row">
                                 <span class="holdings-mcard-title">${disp.shortInstitution}</span>
-                                <span class="holdings-mcard-tag">${item.style_tags ? item.style_tags[0] : item.style}</span>
                             </div>
-                            <div class="holdings-mcard-inst">${disp.manager}</div>
+                            <div class="holdings-mcard-sub-row" style="display: flex; align-items: center; gap: 5px; min-width: 0;">
+                                <span class="holdings-mcard-inst">${disp.manager}</span>
+                                <span class="holdings-mcard-tag" style="flex-shrink: 0; white-space: nowrap;">${item.style_tags ? item.style_tags[0] : item.style}</span>
+                            </div>
                         </div>
                     </div>
                     <div class="holdings-mcard-right">
