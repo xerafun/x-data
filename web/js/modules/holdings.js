@@ -419,7 +419,7 @@ class HoldingsController {
                     <td class="col-rank" style="width: 48px; text-align: center;"><span class="rank-badge ${rankBadgeClass}">${rank}</span></td>
                     <td class="col-name">
                         <div class="holdings-entity-cell">
-                            <img class="holdings-avatar" src="${disp.avatarUrl}" alt="${disp.manager}" loading="lazy" onerror="this.style.display='none'">
+                            <img class="holdings-avatar" src="${disp.avatarUrl}" alt="${disp.manager}" decoding="async" onerror="this.style.display='none'">
                             <div style="display: flex; flex-direction: column; align-items: flex-start; min-width: 0;">
                                 <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">${disp.institution}</span>
                                 <div style="display: flex; align-items: center; gap: 6px; margin-top: 3px; flex-wrap: wrap;">
@@ -475,7 +475,7 @@ class HoldingsController {
                 <div class="holdings-mcard-item qdii-clickable" data-manager-id="${item.id}">
                     <div class="holdings-mcard-left">
                         <span class="rank-badge ${rankBadgeClass}">${rank}</span>
-                        <img class="holdings-avatar holdings-avatar--mobile" src="${disp.avatarUrl}" alt="${disp.manager}" loading="lazy" onerror="this.style.display='none'">
+                        <img class="holdings-avatar holdings-avatar--mobile" src="${disp.avatarUrl}" alt="${disp.manager}" decoding="async" onerror="this.style.display='none'">
                         <div class="holdings-mcard-info">
                             <div class="holdings-mcard-title-row">
                                 <span class="holdings-mcard-title">${disp.shortInstitution}</span>
