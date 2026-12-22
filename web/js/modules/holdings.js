@@ -152,7 +152,7 @@ class HoldingsController {
         if (!container) return false;
 
         if (!this.overviewData) {
-            container.innerHTML = '<div class="loading"><i data-lucide="loader-2" class="spin"></i> 数据加载中...</div>';
+            container.innerHTML = `<div class="loading"><i data-lucide="loader-2" class="spin"></i> ${window.i18n ? i18n.t('common.loading_data') : 'Loading data...'}</div>`;
             if (window.lucide) lucide.createIcons();
         }
 
@@ -241,7 +241,21 @@ class HoldingsController {
         }
     }
 
+    onLangChange() {
+        if (this.overviewData) {
+            this.renderTable();
+            this.bindOverviewInfoEvent();
+            if (this.comparisonRawData && this.comparisonRawData.length > 0) {
+                this.renderHoldingsChips();
+                this.updateComparisonChart();
+            }
+        }
+    }
+
     formatMoney(val) {
+        if (window.i18n && typeof window.i18n.formatMoney === 'function') {
+            return window.i18n.formatMoney(val);
+        }
         if (val === null || val === undefined || isNaN(val)) return '--';
         const num = parseFloat(val);
         if (num >= 1e8) {
@@ -254,7 +268,19 @@ class HoldingsController {
 
     getEntityDisplay(item) {
         const id = item?.id || '';
-        const map = {
+        const isEn = window.i18n && window.i18n.isEn();
+        const map = isEn ? {
+            xerafun: { institution: '5×20% Equal-Weight Model', shortInstitution: '5×20% Equal-Weight Model', manager: 'Historical Reference (Not Advice)' },
+            buffett: { institution: 'Berkshire Hathaway', shortInstitution: 'Berkshire Hathaway', manager: 'Warren Buffett' },
+            burry: { institution: 'Scion Asset Management', shortInstitution: 'Scion Asset Management', manager: 'Michael Burry' },
+            duan: { institution: 'H&H International Investment', shortInstitution: 'H&H International', manager: 'Duan Yongping' },
+            ackman: { institution: 'Pershing Square', shortInstitution: 'Pershing Square', manager: 'Bill Ackman' },
+            wood: { institution: 'ARK Invest', shortInstitution: 'ARK Invest', manager: 'Cathie Wood' },
+            lilu: { institution: 'Himalaya Capital', shortInstitution: 'Himalaya Capital', manager: 'Li Lu' },
+            dalio: { institution: 'Bridgewater Associates', shortInstitution: 'Bridgewater Associates', manager: 'Ray Dalio' },
+            hillhouse: { institution: 'HHLR Advisors (Hillhouse)', shortInstitution: 'HHLR Advisors', manager: 'Zhang Lei' },
+            aschenbrenner: { institution: 'Situational Awareness LP', shortInstitution: 'Situational Awareness LP', manager: 'Leopold Aschenbrenner' }
+        } : {
             xerafun: {
                 institution: '五等分等权参考模型',
                 shortInstitution: '五等分等权参考模型',
@@ -315,9 +341,28 @@ class HoldingsController {
         };
     }
 
+    getStyleTagLabel(item) {
+        const raw = item?.style_tags ? item.style_tags[0] : (item?.style || '');
+        if (!window.i18n || window.i18n.isZh()) return raw;
+        const tagEn = {
+            'AI基建': 'AI Infra',
+            '大空头': 'Contrarian',
+            '激进投资': 'Activist',
+            '商业模式': 'Quality Compounding',
+            '颠覆性创新': 'Disruptive Innovation',
+            '美元全天候': 'USD Equal-Weight',
+            '价值投资': 'Value Investing',
+            '查理·芒格': 'Deep Value',
+            '全天候策略': 'Macro All-Weather',
+            '长青资本': 'Long-Term Growth'
+        };
+        return tagEn[raw] || raw;
+    }
+
     renderActionBadge(action, label) {
+        const isEn = window.i18n && window.i18n.isEn();
         if (action === 'new' || label === '新进' || label === '新进建仓') {
-            return `<span style="font-size: 0.68rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; background: rgba(59, 130, 246, 0.1); color: var(--accent-blue, #2563eb); border: 1px solid rgba(59, 130, 246, 0.25); display: inline-flex; align-items: center;">新进</span>`;
+            return `<span style="font-size: 0.68rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; background: rgba(59, 130, 246, 0.1); color: var(--accent-blue, #2563eb); border: 1px solid rgba(59, 130, 246, 0.25); display: inline-flex; align-items: center;">${isEn ? 'New' : '新进'}</span>`;
         }
 
         let changeStr = (label || '').replace(/^(增持|减持|新进建仓|持有|持平)\s*/, '').trim();
@@ -326,16 +371,18 @@ class HoldingsController {
             if (changeStr && !changeStr.startsWith('+') && !changeStr.startsWith('-')) {
                 changeStr = `+${changeStr}`;
             }
-            const displayStr = changeStr ? `增持 ${changeStr}` : '增持';
-            return `<span style="color: var(--color-up, #ef4444); font-weight: 700; font-family: monospace; font-size: 0.8rem;">${displayStr}</span>`;
+            const verb = isEn ? 'Add' : '增持';
+            const displayStr = changeStr ? `${verb} ${changeStr}` : verb;
+            return `<span style="color: var(--color-up, #16a34a); font-weight: 700; font-family: monospace; font-size: 0.8rem;">${displayStr}</span>`;
         } else if (action === 'sell' || (label || '').includes('减持')) {
-            const displayStr = changeStr ? `减持 ${changeStr}` : '减持';
-            return `<span style="color: var(--color-down, #22c55e); font-weight: 700; font-family: monospace; font-size: 0.8rem;">${displayStr}</span>`;
+            const verb = isEn ? 'Trim' : '减持';
+            const displayStr = changeStr ? `${verb} ${changeStr}` : verb;
+            return `<span style="color: var(--color-down, #dc2626); font-weight: 700; font-family: monospace; font-size: 0.8rem;">${displayStr}</span>`;
         } else if (action === 'hold' || (label || '').includes('持平') || (label || '').includes('持有')) {
-            return `<span style="color: var(--text-tertiary); font-weight: 600; font-size: 0.8rem;">持平</span>`;
+            return `<span style="color: var(--text-tertiary); font-weight: 600; font-size: 0.8rem;">${isEn ? 'Hold' : '持平'}</span>`;
         }
 
-        return `<span style="color: var(--text-tertiary); font-family: monospace; font-size: 0.8rem;">${label || '持平'}</span>`;
+        return `<span style="color: var(--text-tertiary); font-family: monospace; font-size: 0.8rem;">${isEn ? 'Hold' : (label || '持平')}</span>`;
     }
 
     renderTable() {
@@ -355,16 +402,16 @@ class HoldingsController {
         const benchmarkNotice = `
             <div class="holdings-benchmark-bar">
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <strong>标普500 (SPX)：<span class="text-up">+${utils.formatPercentage(spxReturn)}</span></strong>
+                    <strong>${i18n.pick('标普500 (SPX)：', 'S&P 500 (SPX): ')}<span class="text-up">+${utils.formatPercentage(spxReturn)}</span></strong>
                     <span style="color: var(--border-light);">·</span>
-                    <strong>纳指100 (NDX)：<span class="text-up">+${utils.formatPercentage(ndxReturn)}</span></strong>
+                    <strong>${i18n.pick('纳指100 (NDX)：', 'Nasdaq 100 (NDX): ')}<span class="text-up">+${utils.formatPercentage(ndxReturn)}</span></strong>
                 </div>
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;">
                     <div style="display: flex; align-items: center; gap: 6px;">
-                        <span class="section-pill-tag">美股 13F 公开机构持仓榜</span>
-                        <span style="font-size: 10px; color: var(--text-tertiary); background: var(--bg-card); border: 1px solid var(--border-light); padding: 1px 6px; border-radius: 3px; white-space: nowrap;">近1年基准</span>
+                        <span class="section-pill-tag">${i18n.pick('美股 13F 公开机构持仓榜', 'US SEC 13F Public Filers')}</span>
+                        <span style="font-size: 10px; color: var(--text-tertiary); background: var(--bg-card); border: 1px solid var(--border-light); padding: 1px 6px; border-radius: 3px; white-space: nowrap;">${i18n.pick('近1年基准', '1Y Benchmark')}</span>
                     </div>
-                    <button class="info-btn" id="info-holdings-overview" title="说明" style="display: inline-flex; align-items: center;"><i data-lucide="help-circle" width="14"></i></button>
+                    <button class="info-btn" id="info-holdings-overview" title="${i18n.pick('说明', 'Info')}" style="display: inline-flex; align-items: center;"><i data-lucide="help-circle" width="14"></i></button>
                 </div>
             </div>
         `;
@@ -384,14 +431,15 @@ class HoldingsController {
                 topHoldingHtml = `
                     <div style="display: flex; align-items: center; gap: 6px;">
                         <span style="font-weight: 700; font-family: var(--font-mono); background: #0a0a0a; color: #fff; padding: 1px 5px; border-radius: 3px; font-size: 11px;">5×20%</span>
-                        <span style="font-size: 11px; color: var(--text-secondary);">黄金 · 纳指 · 标普 · 前10巨头 · 美元现金</span>
+                        <span style="font-size: 11px; color: var(--text-secondary);">${i18n.pick('黄金 · 纳指 · 标普 · 前10巨头 · 美元现金', 'Gold · NDX · SPX · Mega-10 · USD Cash')}</span>
                     </div>
                 `;
             } else if (topHolding) {
+                const topName = i18n.isEn() ? (topHolding.raw_name || topHolding.symbol) : topHolding.name;
                 topHoldingHtml = `
                     <div style="display: flex; align-items: center; gap: 6px;">
                         <span style="font-weight: 700; font-family: var(--font-mono); color: var(--text-primary);">${topHolding.symbol}</span>
-                        <span style="font-size: 11px; color: var(--text-secondary);">${topHolding.name}</span>
+                        <span style="font-size: 11px; color: var(--text-secondary); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${topName}</span>
                         <span style="font-size: 11px; font-weight: 600; font-family: var(--font-mono); color: var(--text-primary); background: var(--bg-subtle); padding: 1px 5px; border-radius: 3px;">${topHolding.weight}%</span>
                     </div>
                 `;
@@ -402,8 +450,8 @@ class HoldingsController {
                 : this.formatMoney(item.total_value);
 
             const countDisplay = item.id === 'xerafun'
-                ? '<span class="font-mono" style="font-size: 13px; font-weight: 700; color: var(--text-primary); line-height: 1.2;">5 大类 (USD)</span>'
-                : `<span class="font-mono" style="font-size: 13px; font-weight: 700; color: var(--text-primary); line-height: 1.2;">${item.holding_count} 只</span>`;
+                ? `<span class="font-mono" style="font-size: 13px; font-weight: 700; color: var(--text-primary); line-height: 1.2;">${i18n.pick('5 大类 (USD)', '5 Assets (USD)')}</span>`
+                : `<span class="font-mono" style="font-size: 13px; font-weight: 700; color: var(--text-primary); line-height: 1.2;">${i18n.pick(`${item.holding_count} 只`, `${item.holding_count}`)}</span>`;
 
             const crDisplay = item.id === 'xerafun'
                 ? 'CR3 <b style="color: var(--text-primary); font-weight: 700;">60%</b>'
@@ -411,11 +459,11 @@ class HoldingsController {
 
             const disp = this.getEntityDisplay(item);
             const filingTooltip = item.filing_note || (item.id === 'burry'
-                ? 'SEC官方最新在册记录。该机构2026年未达1亿美元法定申报门槛或已清仓美股多头'
+                ? i18n.pick('SEC官方最新在册记录。该机构2026年未达1亿美元法定申报门槛或已清仓美股多头', 'Latest SEC filing on record (no 2026 13F-HR above $100M threshold)')
                 : '');
 
             return `
-                <tr class="qdii-clickable" data-manager-id="${item.id}" title="点击查看 ${disp.shortInstitution} 完整持仓明细">
+                <tr class="qdii-clickable" data-manager-id="${item.id}" title="${i18n.pick(`点击查看 ${disp.shortInstitution} 完整持仓明细`, `View ${disp.shortInstitution} holdings`)}">
                     <td class="col-rank" style="width: 48px; text-align: center;"><span class="rank-badge ${rankBadgeClass}">${rank}</span></td>
                     <td class="col-name">
                         <div class="holdings-entity-cell">
@@ -424,7 +472,7 @@ class HoldingsController {
                                 <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">${disp.institution}</span>
                                 <div style="display: flex; align-items: center; gap: 6px; margin-top: 3px; flex-wrap: wrap;">
                                     <span style="font-size: 11.5px; color: var(--text-secondary);">${disp.manager}</span>
-                                    <span style="font-size: 10px; background: var(--bg-subtle); border: 1px solid var(--border-light); padding: 0px 5px; border-radius: 3px; color: var(--text-secondary); line-height: 1.4; white-space: nowrap;">${item.style_tags ? item.style_tags[0] : item.style}</span>
+                                    <span style="font-size: 10px; background: var(--bg-subtle); border: 1px solid var(--border-light); padding: 0px 5px; border-radius: 3px; color: var(--text-secondary); line-height: 1.4; white-space: nowrap;">${this.getStyleTagLabel(item)}</span>
                                 </div>
                             </div>
                         </div>
@@ -444,7 +492,7 @@ class HoldingsController {
                     </td>
                     <td style="text-align: center; width: 105px; font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary); white-space: nowrap;">
                         <div style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
-                            <span>${item.filing_date || '--'}</span>
+                            <span>${(window.i18n && window.i18n.isEn() && item.filing_date === '每日实时更新') ? 'Daily Live' : (item.filing_date || '--')}</span>
                             ${filingTooltip ? `
                                 <span title="${filingTooltip}" style="display: inline-flex; align-items: center; cursor: help; color: var(--text-secondary);">
                                     <i data-lucide="help-circle" width="13" height="13"></i>
@@ -454,7 +502,7 @@ class HoldingsController {
                     </td>
                     <td style="text-align: center; width: 95px;">
                         <button class="holdings-view-btn" data-manager-id="${item.id}">
-                            查看持仓 <i data-lucide="chevron-right" width="12"></i>
+                            ${i18n.pick('查看持仓', 'View')} <i data-lucide="chevron-right" width="12"></i>
                         </button>
                     </td>
                 </tr>
@@ -482,14 +530,14 @@ class HoldingsController {
                             </div>
                             <div class="holdings-mcard-sub-row" style="display: flex; align-items: center; gap: 5px; min-width: 0;">
                                 <span class="holdings-mcard-inst">${disp.manager}</span>
-                                <span class="holdings-mcard-tag" style="flex-shrink: 0; white-space: nowrap;">${item.style_tags ? item.style_tags[0] : item.style}</span>
+                                <span class="holdings-mcard-tag" style="flex-shrink: 0; white-space: nowrap;">${this.getStyleTagLabel(item)}</span>
                             </div>
                         </div>
                     </div>
                     <div class="holdings-mcard-right">
                         <div class="holdings-mcard-metric">
                             <span class="holdings-mcard-val ${r1yClass}">${r1yStr}</span>
-                            <span class="holdings-mcard-lbl">近1年收益</span>
+                            <span class="holdings-mcard-lbl">${i18n.pick('近1年收益', '1Y Return')}</span>
                         </div>
                         <i data-lucide="chevron-right" class="holdings-mcard-arrow"></i>
                     </div>
@@ -519,16 +567,48 @@ class HoldingsController {
                         actionClass = 'action-new';
                     }
 
+                    const dispMgr = this.getEntityDisplay({ id: h.manager_id, name: h.manager_name }).manager;
+                    const displayAct = (window.i18n && window.i18n.isEn())
+                        ? (actionClass === 'action-new' ? 'New'
+                            : actionClass === 'action-buy' ? actLabel.replace(/^(增持|加仓)\s*/, 'Add ').trim()
+                            : actionClass === 'action-sell' ? actLabel.replace(/^减持\s*/, 'Trim ').trim()
+                            : 'Hold')
+                        : actLabel;
+
                     return `
                         <div class="consensus-drawer-row">
-                            <span class="consensus-drawer-mgr">${h.manager_name}</span>
+                            <span class="consensus-drawer-mgr">${dispMgr}</span>
                             <div class="consensus-drawer-meta font-mono">
                                 <span class="consensus-drawer-weight">${h.weight}%</span>
-                                <span class="consensus-drawer-action ${actionClass}">${actLabel}</span>
+                                <span class="consensus-drawer-action ${actionClass}">${displayAct}</span>
                             </div>
                         </div>
                     `;
                 }).join('');
+
+                const consensusSymbolEn = {
+                    GOOG: 'Alphabet C', GOOGL: 'Alphabet A', AAPL: 'Apple', NVDA: 'NVIDIA',
+                    MSFT: 'Microsoft', AMZN: 'Amazon', META: 'Meta', PDD: 'PDD Holdings',
+                    BABA: 'Alibaba', TSM: 'TSMC', OXY: 'Occidental', PLTR: 'Palantir',
+                    BAC: 'Bank of America', AXP: 'American Express', KO: 'Coca-Cola',
+                    CVX: 'Chevron', MCO: 'Moody’s', TSLA: 'Tesla', MU: 'Micron',
+                    AMD: 'AMD', NFLX: 'Netflix', TCOM: 'Trip.com', YMM: 'Full Truck',
+                    AVGO: 'Broadcom', COIN: 'Coinbase', UBER: 'Uber', CMG: 'Chipotle',
+                    'BRK.B': 'Berkshire Hathaway'
+                };
+                const consensusNameEn = {
+                    '英伟达': 'NVIDIA', '微软': 'Microsoft', '苹果': 'Apple', '谷歌': 'Alphabet',
+                    '亚马逊': 'Amazon', 'Meta': 'Meta Platforms', '拼多多': 'PDD Holdings',
+                    '阿里巴巴': 'Alibaba', '台积电': 'TSMC', '博通': 'Broadcom',
+                    '西方石油': 'Occidental', '美国银行': 'Bank of America', '美国运通': 'American Express',
+                    '可口可乐': 'Coca-Cola', '雪佛龙': 'Chevron', '穆迪': 'Moody’s',
+                    '希波尔': 'Chipotle', '伯克希尔': 'Berkshire Hathaway', '特斯拉': 'Tesla',
+                    'Coinbase': 'Coinbase', '美光': 'Micron', '超威': 'AMD', '奈飞': 'Netflix',
+                    '谷歌-A': 'Alphabet A', '谷歌-C': 'Alphabet C', '携程': 'Trip.com', '满帮': 'Full Truck'
+                };
+                const displayStockName = (window.i18n && window.i18n.isEn())
+                    ? (consensusSymbolEn[c.symbol] || consensusNameEn[c.name] || (/[\u4e00-\u9fa5]/.test(c.name || '') ? '' : (c.name || '')))
+                    : (c.name || '');
 
                 return `
                     <div class="consensus-legend-item" data-index="${idx}">
@@ -536,8 +616,8 @@ class HoldingsController {
                             <div class="consensus-legend-left">
                                 <span class="consensus-legend-dot" style="background: ${color};"></span>
                                 <span class="consensus-legend-sym">${c.symbol}</span>
-                                <span class="consensus-legend-name">${c.name}</span>
-                                <span class="consensus-legend-count">${c.holders_count}家</span>
+                                ${displayStockName ? `<span class="consensus-legend-name">${displayStockName}</span>` : ''}
+                                <span class="consensus-legend-count">${i18n.pick(`${c.holders_count}家`, `${c.holders_count} filers`)}</span>
                             </div>
                             <div class="consensus-legend-right font-mono">
                                 <span class="consensus-legend-val">${this.formatMoney(c.total_value)}</span>
@@ -546,7 +626,7 @@ class HoldingsController {
                             </div>
                         </div>
                         <div class="consensus-item-drawer">
-                            <div class="consensus-drawer-title">重仓机构配置明细</div>
+                            <div class="consensus-drawer-title">${i18n.pick('重仓机构配置明细', 'Filer Allocations')}</div>
                             <div class="consensus-drawer-list">
                                 ${holdersHtml}
                             </div>
@@ -564,12 +644,12 @@ class HoldingsController {
                     <div class="consensus-header">
                         <div class="consensus-title">
                             <i data-lucide="compass" width="15"></i>
-                            <span>顶级机构重仓共识</span>
+                            <span>${i18n.pick('顶级机构重仓共识', 'Top Institutional Overlap')}</span>
                         </div>
                         <div class="consensus-scale-summary font-mono">
-                            共识标的: <b style="color: var(--text-primary); font-weight: 700;">${consensus.length} 只</b>
+                            ${i18n.pick('共识标的:', 'Shared:')} <b style="color: var(--text-primary); font-weight: 700;">${i18n.pick(`${consensus.length} 只`, `${consensus.length}`)}</b>
                             <span style="color: var(--border-light); margin: 0 4px;">·</span>
-                            总规模: <b style="color: var(--text-primary); font-weight: 700;">${this.formatMoney(totalValue)}</b>
+                            ${i18n.pick('总规模:', 'Combined:')} <b style="color: var(--text-primary); font-weight: 700;">${this.formatMoney(totalValue)}</b>
                         </div>
                     </div>
                     <div class="consensus-chart-wrapper">
@@ -595,25 +675,25 @@ class HoldingsController {
                     <div class="card comparison-card" style="width: 100%;">
                         <div class="card-header comparison-header">
                             <div class="comparison-header-info">
-                                <span class="comparison-header-title">13F 公开持仓组合走势对比</span>
+                                <span class="comparison-header-title">${i18n.pick('13F 公开持仓组合走势对比', '13F Holdings Performance Comparison')}</span>
                                 <span class="comparison-date-badge" id="holdings-latest-date" style="display:none;"></span>
-                                <button class="info-btn" id="info-holdings-comparison" title="说明"><i data-lucide="help-circle" width="14"></i></button>
+                                <button class="info-btn" id="info-holdings-comparison" title="${i18n.pick('说明', 'Info')}"><i data-lucide="help-circle" width="14"></i></button>
                             </div>
                             <div class="period-pills" id="holdings-period-pills">
-                                <button class="period-pill" data-period="6m">近半年</button>
-                                <button class="period-pill" data-period="ytd">今年以来</button>
-                                <button class="period-pill active" data-period="1y">近1年</button>
-                                <button class="period-pill" data-period="3y">近3年</button>
+                                <button class="period-pill ${this.currentPeriod === '6m' ? 'active' : ''}" data-period="6m">${i18n.pick('近半年', '6M')}</button>
+                                <button class="period-pill ${this.currentPeriod === 'ytd' ? 'active' : ''}" data-period="ytd">${i18n.pick('今年以来', 'YTD')}</button>
+                                <button class="period-pill ${this.currentPeriod === '1y' ? 'active' : ''}" data-period="1y">${i18n.pick('近1年', '1Y')}</button>
+                                <button class="period-pill ${this.currentPeriod === '3y' ? 'active' : ''}" data-period="3y">${i18n.pick('近3年', '3Y')}</button>
                             </div>
                         </div>
 
                         <!-- 舵手/基准多选标签工具栏 -->
                         <div class="index-chips-wrap">
                             <div class="index-chips-toolbar">
-                                <span class="index-chips-label">对比机构 / 基准:</span>
+                                <span class="index-chips-label">${i18n.pick('对比机构 / 基准:', 'Compare / Benchmarks:')}</span>
                                 <div class="index-chips-actions">
-                                    <button class="chip-action-btn" id="btn-select-default-holdings">默认</button>
-                                    <button class="chip-action-btn" id="btn-select-all-holdings">全选</button>
+                                    <button class="chip-action-btn" id="btn-select-default-holdings">${i18n.pick('默认', 'Default')}</button>
+                                    <button class="chip-action-btn" id="btn-select-all-holdings">${i18n.pick('全选', 'All')}</button>
                                 </div>
                             </div>
                             <div class="index-chips-list" id="holdings-chips-container">
@@ -638,14 +718,14 @@ class HoldingsController {
                 <table class="qdii-table holdings-rank-table">
                     <thead>
                         <tr>
-                            <th class="col-rank" style="width: 48px; text-align: center;">排名</th>
-                            <th class="col-name" style="text-align: left;">机构 / 关联管理人</th>
-                            <th class="col-return" style="width: 120px; text-align: left;">近1年收益</th>
-                            <th style="text-align: left; min-width: 170px;">第一重仓标的 (占比)</th>
-                            <th style="text-align: right; width: 110px;">披露规模</th>
-                            <th style="text-align: center; width: 110px;">标的数 / 集中度</th>
-                            <th style="text-align: center; width: 105px;">报告期</th>
-                            <th style="text-align: center; width: 95px;">持仓操作</th>
+                            <th class="col-rank" style="width: 48px; text-align: center;">${i18n.pick('排名', '#')}</th>
+                            <th class="col-name" style="text-align: left;">${i18n.pick('机构 / 关联管理人', 'Institution / Manager')}</th>
+                            <th class="col-return" style="width: 120px; text-align: left;">${i18n.pick('近1年收益', '1Y Return')}</th>
+                            <th style="text-align: left; min-width: 170px;">${i18n.pick('第一重仓标的 (占比)', 'Top Holding (Wt.)')}</th>
+                            <th style="text-align: right; width: 110px;">${i18n.pick('披露规模', 'AUM')}</th>
+                            <th style="text-align: center; width: 110px;">${i18n.pick('标的数 / 集中度', 'Positions / CR10')}</th>
+                            <th style="text-align: center; width: 105px;">${i18n.pick('报告期', 'Filing Date')}</th>
+                            <th style="text-align: center; width: 95px;">${i18n.pick('持仓操作', 'Action')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -684,7 +764,7 @@ class HoldingsController {
         if (this.comparisonRawData && this.comparisonRawData.length > 0) {
             const dateBadge = document.getElementById("holdings-latest-date");
             if (dateBadge && this.comparisonRawData[0].latest_date) {
-                dateBadge.textContent = `最新收盘: ${this.comparisonRawData[0].latest_date}`;
+                dateBadge.textContent = i18n.pick(`最新收盘: ${this.comparisonRawData[0].latest_date}`, `Latest: ${this.comparisonRawData[0].latest_date}`);
                 dateBadge.style.display = "inline-block";
             }
             this.bindComparisonEvents();
@@ -731,7 +811,7 @@ class HoldingsController {
                 show: false
             },
             series: [{
-                name: '机构重仓共识',
+                name: i18n.pick('机构重仓共识', 'Top Overlap'),
                 type: 'pie',
                 radius: isMobile ? ['46%', '74%'] : ['48%', '76%'],
                 center: ['50%', '50%'],
@@ -761,7 +841,7 @@ class HoldingsController {
                     left: 'center',
                     top: isMobile ? '43%' : '44%',
                     style: {
-                        text: '共识总市值',
+                        text: i18n.pick('共识总市值', 'Combined Value'),
                         textAlign: 'center',
                         fill: '#737373',
                         fontSize: 11
@@ -883,7 +963,19 @@ class HoldingsController {
         const shortInst = (manager.institution || '').split('(')[0].trim();
 
         if (manager.id === 'xerafun') {
-            const top10MegaCaps = [
+            const isEn = window.i18n && window.i18n.isEn();
+            const top10MegaCaps = isEn ? [
+                { symbol: "AAPL", name: "Apple", sector: "Consumer Tech / AI Devices", weight: 2.0, return_1y: 28.5 },
+                { symbol: "NVDA", name: "NVIDIA", sector: "AI Silicon & Compute", weight: 2.0, return_1y: 112.4 },
+                { symbol: "MSFT", name: "Microsoft", sector: "Cloud / Enterprise SaaS", weight: 2.0, return_1y: 24.8 },
+                { symbol: "GOOGL", name: "Alphabet", sector: "Search / Frontier AI", weight: 2.0, return_1y: 36.2 },
+                { symbol: "AMZN", name: "Amazon", sector: "AWS Cloud / E-Commerce", weight: 2.0, return_1y: 38.6 },
+                { symbol: "META", name: "Meta", sector: "Social / Open-Weight AI", weight: 2.0, return_1y: 65.4 },
+                { symbol: "BRK.B", name: "Berkshire Hathaway", sector: "Insurance / Industrials", weight: 2.0, return_1y: 26.2 },
+                { symbol: "TSLA", name: "Tesla", sector: "EV / Robotics", weight: 2.0, return_1y: 45.8 },
+                { symbol: "AVGO", name: "Broadcom", sector: "Networking / Custom ASIC", weight: 2.0, return_1y: 78.6 },
+                { symbol: "LLY", name: "Eli Lilly", sector: "Biopharma / GLP-1", weight: 2.0, return_1y: 52.3 }
+            ] : [
                 { symbol: "AAPL", name: "苹果 (Apple)", sector: "消费电子 / AI终端", weight: 2.0, return_1y: 28.5 },
                 { symbol: "NVDA", name: "英伟达 (NVIDIA)", sector: "算力芯片 / AI基石", weight: 2.0, return_1y: 112.4 },
                 { symbol: "MSFT", name: "微软 (Microsoft)", sector: "云服务 / 企业软件", weight: 2.0, return_1y: 24.8 },
@@ -896,7 +988,13 @@ class HoldingsController {
                 { symbol: "LLY", name: "礼来 (Eli Lilly)", sector: "创新药 / GLP-1重磅药", weight: 2.0, return_1y: 52.3 }
             ];
 
-            const pillars = [
+            const pillars = isEn ? [
+                { symbol: "XAU", name: "Spot Gold (XAU)", role: "Inflation Hedge", color: "#eab308", weight: 20.0, desc: "USD hard-asset hedge against fiat debasement and macro geopolitical risk" },
+                { symbol: "NDX", name: "Nasdaq 100", role: "Growth Core", color: "#2563eb", weight: 20.0, desc: "Large-cap US technology and AI productivity growth benchmark" },
+                { symbol: "SP500", name: "S&P 500", role: "Core Anchor", color: "#3b82f6", weight: 20.0, desc: "Broad US blue-chip benchmark with durable long-term compounding" },
+                { symbol: "MEGA10", name: "US Top 10 Mega-Cap (EW)", role: "Alpha Sleeve", color: "#8b5cf6", weight: 20.0, desc: "Equal-weighted 2.0% allocation across 10 leading US mega-cap franchises" },
+                { symbol: "USD_CASH", name: "USD Cash Equivalents", role: "Liquidity Buffer", color: "#64748b", weight: 20.0, desc: "Short-term US Treasury bills / SOFR yield (~4.8% annualized) for drawdown resilience" }
+            ] : [
                 { symbol: "XAU", name: "现货黄金 (伦敦金)", role: "避险抗通胀", color: "#eab308", weight: 20.0, desc: "美元计价硬通货战略对冲底仓，对冲法币信用膨胀与宏观地缘风险" },
                 { symbol: "NDX", name: "纳斯达克100", role: "成长主力", color: "#2563eb", weight: 20.0, desc: "美元科技成长核心：捕捉全球顶尖生产力突破与 AI 科技革命红利" },
                 { symbol: "SP500", name: "标普500", role: "核心基石", color: "#3b82f6", weight: 20.0, desc: "美元压舱石：成熟商业文明顶尖龙头的高 ROE 长期复利确定性" },
@@ -908,31 +1006,31 @@ class HoldingsController {
                 <div class="qdii-modal-card holdings-modal-card">
                     <div class="qdii-modal-header" style="padding: 12px 16px;">
                         <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
-                            <img class="holdings-avatar holdings-avatar--modal" src="img/avatars/xerafun.png" alt="五等分全天候策略" onerror="this.style.display='none'">
+                            <img class="holdings-avatar holdings-avatar--modal" src="img/avatars/xerafun.png" alt="${isEn ? '5×20% Equal-Weight Model' : '五等分等权参考模型'}" onerror="this.style.display='none'">
                             <div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                    <span style="font-size: 15px; font-weight: 800; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.3px;">五等分等权参考模型</span>
-                                    <span style="font-size: 10px; background: rgba(37,99,235,0.12); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37,99,235,0.25); padding: 1px 6px; border-radius: 4px; font-weight: 700;">USD 纯美元持仓</span>
+                                    <span style="font-size: 15px; font-weight: 800; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.3px;">${isEn ? '5×20% Equal-Weight Model' : '五等分等权参考模型'}</span>
+                                    <span style="font-size: 10px; background: rgba(37,99,235,0.12); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37,99,235,0.25); padding: 1px 6px; border-radius: 4px; font-weight: 700;">${isEn ? 'USD Denominated' : 'USD 纯美元持仓'}</span>
                                 </div>
-                                <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">5×20% 历史量化研究对照 · 非投资建议</span>
+                                <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${isEn ? '5×20% Quantitative Reference Benchmark · Not Investment Advice' : '5×20% 历史量化研究对照 · 非投资建议'}</span>
                             </div>
                         </div>
-                        <button class="qdii-modal-close" aria-label="关闭">&times;</button>
+                        <button class="qdii-modal-close" aria-label="${isEn ? 'Close' : '关闭'}">&times;</button>
                     </div>
 
                     <div class="holdings-modal-meta">
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <span>计价货币 <b style="color: var(--accent-blue, #2563eb);">USD (美元)</b></span>
+                            <span>${isEn ? 'Currency' : '计价货币'} <b style="color: var(--accent-blue, #2563eb);">${isEn ? 'USD' : 'USD (美元)'}</b></span>
                             <span style="color: var(--border-light);">·</span>
-                            <span>组合架构 <b>5大类等权 (5×20%)</b></span>
+                            <span>${isEn ? 'Structure' : '组合架构'} <b>${isEn ? '5×20% Equal-Weight' : '5大类等权 (5×20%)'}</b></span>
                             <span style="color: var(--border-light);">·</span>
-                            <span>进攻敞口 <b>60% (纳指+标普+前10巨头)</b></span>
+                            <span>${isEn ? 'Equity' : '进攻敞口'} <b>${isEn ? '60% (NDX + S&P 500 + Mega 10)' : '60% (纳指+标普+前10巨头)'}</b></span>
                             <span style="color: var(--border-light);">·</span>
-                            <span>防御敞口 <b>40% (伦敦金+美元现金)</b></span>
+                            <span>${isEn ? 'Defensive' : '防御敞口'} <b>${isEn ? '40% (Gold + USD Cash)' : '40% (伦敦金+美元现金)'}</b></span>
                             <span style="color: var(--border-light);">·</span>
-                            <span>披露规模 <b>-</b></span>
+                            <span>${isEn ? 'AUM' : '披露规模'} <b>-</b></span>
                             <span style="color: var(--border-light);">·</span>
-                            <span style="color: var(--accent-blue, #2563eb); font-weight: 700;">每日真实日线驱动</span>
+                            <span style="color: var(--accent-blue, #2563eb); font-weight: 700;">${isEn ? 'Daily Market-Driven' : '每日真实日线驱动'}</span>
                         </div>
                     </div>
 
@@ -951,17 +1049,17 @@ class HoldingsController {
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                             <div style="font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 5px;">
                                 <i data-lucide="layers" style="width: 13px; height: 13px;"></i>
-                                <span>五大核心资产配置基石 (纯美元计价)</span>
+                                <span>${isEn ? '5 Core Asset Pillars (USD Denominated)' : '五大核心资产配置基石 (纯美元计价)'}</span>
                             </div>
-                            <span style="font-size: 0.7rem; color: var(--text-tertiary);">总权重: <strong style="color: var(--text-primary); font-family: monospace;">100.0%</strong></span>
+                            <span style="font-size: 0.7rem; color: var(--text-tertiary);">${isEn ? 'Total:' : '总权重:'} <strong style="color: var(--text-primary); font-family: monospace;">100.0%</strong></span>
                         </div>
                         <table class="qdii-holding-table" style="margin-bottom: 14px;">
                             <thead>
                                 <tr>
                                     <th style="width: 24px; text-align: center;">#</th>
-                                    <th>大类资产 / 底层标的</th>
-                                    <th style="width: 80px; text-align: center;">角色定位</th>
-                                    <th style="width: 65px; text-align: right;">配置权重</th>
+                                    <th>${isEn ? 'Asset Class / Underlying' : '大类资产 / 底层标的'}</th>
+                                    <th style="width: 80px; text-align: center;">${isEn ? 'Role' : '角色定位'}</th>
+                                    <th style="width: 65px; text-align: right;">${isEn ? 'Weight' : '配置权重'}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -990,9 +1088,9 @@ class HoldingsController {
                             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 4px;">
                                 <div style="font-size: 0.76rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 5px;">
                                     <i data-lucide="award" style="width: 12px; height: 12px; color: var(--accent-blue, #2563eb);"></i>
-                                    <span>美股前10大巨头穿透样本 (均衡各 2.0% · 纯美元)</span>
+                                    <span>${isEn ? 'US Top 10 Mega-Cap Sample (2.0% Each · USD)' : '美股前10大巨头穿透样本 (均衡各 2.0% · 纯美元)'}</span>
                                 </div>
-                                <span style="font-size: 0.7rem; color: var(--text-secondary);">顶流垄断龙头 Alpha 超额</span>
+                                <span style="font-size: 0.7rem; color: var(--text-secondary);">${isEn ? 'Mega-Cap Leaders' : '顶流垄断龙头 Alpha 超额'}</span>
                             </div>
                             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px;">
                                 ${top10MegaCaps.map((f, i) => `
@@ -1030,33 +1128,38 @@ class HoldingsController {
                             <span style="font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${disp.manager}</span>
                         </div>
                     </div>
-                    <button class="qdii-modal-close" aria-label="关闭">&times;</button>
+                    <button class="qdii-modal-close" aria-label="${i18n.pick('关闭', 'Close')}">&times;</button>
                 </div>
 
                 <div class="holdings-modal-meta">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <span>规模 <b>${this.formatMoney(manager.total_value)}</b></span>
+                        <span>${i18n.pick('规模', 'AUM')} <b>${this.formatMoney(manager.total_value)}</b></span>
                         <span style="color: var(--border-light);">·</span>
                         <span>CR10 <b>${manager.cr10}%</b></span>
                         <span style="color: var(--border-light);">·</span>
-                        <span>持股 <b>${manager.holding_count}只</b></span>
+                        <span>${i18n.pick('持股', 'Positions')} <b>${i18n.pick(`${manager.holding_count}只`, `${manager.holding_count}`)}</b></span>
                         <span style="color: var(--border-light);">·</span>
-                        <span><b>${manager.filing_date}</b></span>
+                        <span><b>${(window.i18n && window.i18n.isEn() && manager.filing_date === '每日实时更新') ? 'Daily Live' : manager.filing_date}</b></span>
                         ${/^\d+$/.test(String(manager.cik || '')) ? (() => {
                             const cikInt = parseInt(manager.cik, 10);
                             const acc = String(manager.accession || '').trim();
                             const secUrl = acc && /^[\d-]+$/.test(acc)
                                 ? `https://www.sec.gov/Archives/edgar/data/${cikInt}/${acc.replace(/-/g, '')}/${acc}-index.htm`
                                 : `https://www.sec.gov/edgar/browse/?CIK=${String(manager.cik).padStart(10, '0')}`;
-                            return `<a href="${secUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue, #2563eb); text-decoration: none; font-weight: 600; font-size: 11.5px; display: inline-flex; align-items: center; gap: 2px;">SEC 原文 ↗</a>`;
+                            return `<a href="${secUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue, #2563eb); text-decoration: none; font-weight: 600; font-size: 11.5px; display: inline-flex; align-items: center; gap: 2px;">${i18n.pick('SEC 原文 ↗', 'SEC Filing ↗')}</a>`;
                         })() : ''}
                         ${manager.filing_note ? `
                             <span style="color: var(--text-secondary); font-size: 11px; font-family: var(--font-sans); margin-left: 2px;">
-                                (${manager.filing_note})
+                                (${(() => {
+                                    if (!(window.i18n && window.i18n.isEn())) return manager.filing_note;
+                                    if (manager.id === 'aschenbrenner') return 'SEC Q3 2026 on record (incl. call options; excl. private / Q4 IPO stakes)';
+                                    if (manager.id === 'burry') return 'Latest SEC filing on record · No 2026 13F-HR above $100M threshold';
+                                    return /[\u4e00-\u9fa5]/.test(manager.filing_note) ? 'Latest SEC 13F-HR on record' : manager.filing_note;
+                                })()})
                             </span>
                         ` : (manager.id === 'burry' ? `
                             <span style="color: var(--text-secondary); font-size: 11px; font-family: var(--font-sans); margin-left: 2px;">
-                                (SEC官方最新在册 · 该机构2026年未达1亿美元法定申报门槛或已清仓美股多头)
+                                (${i18n.pick('SEC官方最新在册 · 该机构2026年未达1亿美元法定申报门槛或已清仓美股多头', 'Latest SEC filing on record · No 2026 13F-HR above $100M threshold')})
                             </span>
                         ` : '')}
                     </div>
@@ -1066,17 +1169,17 @@ class HoldingsController {
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                         <div style="font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 5px;">
                             <i data-lucide="layers" style="width: 13px; height: 13px;"></i>
-                            <span>${holdings.length <= 10 ? '前十大重仓明细' : '全景持仓明细'}</span>
+                            <span>${holdings.length <= 10 ? i18n.pick('前十大重仓明细', 'Top Holdings') : i18n.pick('全景持仓明细', 'All Holdings')}</span>
                         </div>
-                        <span style="font-size: 0.7rem; color: var(--text-tertiary);">CR10 集中度: <strong style="color: var(--text-primary); font-family: monospace;">${manager.cr10}%</strong></span>
+                        <span style="font-size: 0.7rem; color: var(--text-tertiary);">${i18n.pick('CR10 集中度:', 'CR10:')} <strong style="color: var(--text-primary); font-family: monospace;">${manager.cr10}%</strong></span>
                     </div>
                     <table class="qdii-holding-table">
                         <thead>
                             <tr>
                                 <th style="width: 24px; text-align: center;">#</th>
-                                <th>股票名称 / 代码</th>
-                                <th style="width: 70px; text-align: right; white-space: nowrap;">持仓占比</th>
-                                <th style="width: 95px; text-align: right; white-space: nowrap;">较上季</th>
+                                <th>${i18n.pick('股票名称 / 代码', 'Security / Ticker')}</th>
+                                <th style="width: 70px; text-align: right; white-space: nowrap;">${i18n.pick('持仓占比', 'Weight')}</th>
+                                <th style="width: 95px; text-align: right; white-space: nowrap;">${i18n.pick('较上季', 'QoQ')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1088,10 +1191,10 @@ class HoldingsController {
                                             ${h.rank || idx + 1}
                                         </td>
                                         <td style="font-weight: 600;">
-                                            <div style="font-size: 0.84rem; line-height: 1.25; color: var(--text-primary);">${stockName}</div>
+                                            <div style="font-size: 0.84rem; line-height: 1.25; color: var(--text-primary);">${i18n.isEn() ? (h.raw_name || stockName || h.symbol) : stockName}</div>
                                             <div style="font-size: 0.72rem; color: var(--text-tertiary); font-family: monospace; margin-top: 2px; display: flex; align-items: center; gap: 4px;">
                                                 <span>${h.symbol}</span>
-                                                <span style="font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; font-weight: 700; background: rgba(37, 99, 235, 0.1); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37, 99, 235, 0.25); line-height: 1.2;">美股</span>
+                                                <span style="font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; font-weight: 700; background: rgba(37, 99, 235, 0.1); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37, 99, 235, 0.25); line-height: 1.2;">${i18n.pick('美股', 'US')}</span>
                                                 <span>·</span>
                                                 <span>${this.formatMoney(h.value)}</span>
                                             </div>
@@ -1480,7 +1583,9 @@ class HoldingsController {
         const infoBtn = document.getElementById("info-holdings-comparison");
         if (infoBtn) {
             infoBtn.style.display = "flex";
-            infoBtn.onclick = () => utils.showInfoModal("13F 公开持仓走势对比说明",
+            infoBtn.onclick = () => utils.showInfoModal(
+                i18n.pick("13F 公开持仓走势对比说明", "13F Holdings Comparison Notes"),
+                i18n.pick(
 `本模块用于直观对比华尔街顶流投资机构（SEC 13F 法定持仓组合）与标普500、纳斯达克100在不同时间跨度下的相对超额收益与回撤走势。
 
 1. 组合收益归一化对比（Normalized % Return）
@@ -1505,7 +1610,21 @@ class HoldingsController {
 · 滚轮穿透：在图表区域内滑动滚轮不会阻断网页正常上下滚动；
 · 精细缩放：按住 Ctrl（Mac 用户按 Command ⌘）滚动滚轮即可局部放大缩小图表，亦可直接拖拽底部时间轴滑块。
 
-免责声明：本数据仅供研究参考，基于 SEC 13F-HR 法定持仓加权回溯，不构成任何投资建议。`);
+免责声明：本数据仅供研究参考，基于 SEC 13F-HR 法定持仓加权回溯，不构成任何投资建议。`,
+`Compare normalized performance of public SEC 13F-HR equity portfolios against the S&P 500 and Nasdaq 100 across multiple horizons.
+
+1. Normalized % Return
+· Sets the selected start date to 0.00% and computes cumulative portfolio-weighted return: (NAV − Base) / Base × 100%.
+
+2. Dynamic Ranked Tooltip & Zoom
+· Hovering any date sorts portfolios descending by cumulative return. Hold Ctrl/Cmd while scrolling to zoom, or drag the bottom slider.
+
+3. Equal-Weight Model
+· The 5×20% Equal-Weight Model is a neutral reference benchmark across diversified asset classes.
+
+Disclaimer: Based on public SEC 13F-HR filings for research and informational purposes only. Not investment advice.`
+                )
+            );
         }
     }
 
@@ -1544,7 +1663,9 @@ class HoldingsController {
         const overviewInfoBtn = document.getElementById("info-holdings-overview");
         if (overviewInfoBtn) {
             overviewInfoBtn.style.display = "inline-flex";
-            overviewInfoBtn.onclick = () => utils.showInfoModal("美股 13F 公开机构持仓榜说明",
+            overviewInfoBtn.onclick = () => utils.showInfoModal(
+                i18n.pick("美股 13F 公开机构持仓榜说明", "SEC 13F Institutional Holdings Guide"),
+                i18n.pick(
 `1. 什么是 13F？
 · 机构持仓底牌：依据美国《1934年证券交易法》第13条(f)款设立的法定季度报告；
 · 强制披露标准：所有管理美股资产规模超过 1 亿美元的机构或投资人（包括对冲基金、家族办公室、主权财富基金等），必须在每季度结束后的 45 天内向美国证券交易委员会（SEC）公开全部美股多头持仓明细；
@@ -1559,7 +1680,22 @@ class HoldingsController {
 · 季度时滞性：13F 申报存在最多 45 天披露延迟，反映季度末真实静态底牌；
 · 披露口径：按监管规则仅强制披露美股多头股票、ETF 及可转债，不包含纯空头头寸及非美本土资产。
 
-免责声明：本模块数据仅供研究参考，基于 SEC 官方 13F-HR 法定报告回溯，不构成任何投资建议。`);
+免责声明：本模块数据仅供研究参考，基于 SEC 官方 13F-HR 法定报告回溯，不构成任何投资建议。`,
+`1. What is Form 13F?
+· A quarterly filing required by the U.S. SEC under Section 13(f) of the Securities Exchange Act of 1934.
+· Institutional investment managers with over $100M in qualifying U.S. equity securities must disclose their holdings within 45 days after each quarter-end.
+
+2. Scope & Methodology
+· Tracks public long-only equity, ETF, and convertible positions reported in the latest SEC 13F-HR filing for each institution.
+· Estimated 1Y/3Y returns reflect historical weighted back-calculation of each manager's reported portfolio alongside major benchmarks (S&P 500 & Nasdaq 100).
+
+3. Key Limitations
+· Reporting Lag: Up to 45 days after quarter-end; does not reflect intraday or intra-quarter trades.
+· Exclusions: Short positions, cash, and non-U.S. securities are generally excluded from Form 13F.
+
+Disclaimer: Sourced from public SEC EDGAR 13F-HR filings for informational and research purposes only. Not investment advice.`
+                )
+            );
         }
     }
 
@@ -1583,8 +1719,15 @@ class HoldingsController {
                 ? `background-color: #ffffff;`
                 : `background-color: ${item.color};`;
 
-            // 去除 "(基准)"，还原标的纯净名称
-            const baseName = (item.name || "").replace(/\s*\(基准\)/g, "").trim();
+            // 去除 "(基准)"，还原标的纯净名称并按当前语言本地化
+            const rawBaseName = (item.name || "").replace(/\s*\(基准\)/g, "").trim();
+            const baseName = window.i18n && window.i18n.isEn()
+                ? (['SP500', 'NDX'].includes(item.code)
+                    ? window.i18n.indexName(item.code, rawBaseName)
+                    : (item.code === 'xerafun'
+                        ? '5×20% Model'
+                        : this.getEntityDisplay({ id: item.code, name: rawBaseName }).manager))
+                : rawBaseName;
 
             // 当前选定周期的收益率百分比
             const retVal = item.returns ? item.returns[currentPeriodKey] : null;
@@ -1661,7 +1804,7 @@ class HoldingsController {
 
         const selectedItems = this.comparisonRawData.filter(i => this.selectedManagers.has(i.code));
         if (selectedItems.length === 0) {
-            chartContainer.innerHTML = '<div class="loading" style="color: var(--text-tertiary);">请至少选择一项机构或基准进行对比</div>';
+            chartContainer.innerHTML = `<div class="loading" style="color: var(--text-tertiary);">${i18n.pick('请至少选择一项机构或基准进行对比', 'Select at least one portfolio or benchmark to compare')}</div>`;
             return;
         }
 
@@ -1726,9 +1869,18 @@ class HoldingsController {
                 }
             });
 
+            const rawBaseName = (item.name || "").replace(/\s*\(基准\)/g, "").trim();
+            const seriesName = (window.i18n && window.i18n.isEn())
+                ? (['SP500', 'NDX'].includes(item.code)
+                    ? window.i18n.indexName(item.code, rawBaseName)
+                    : (item.code === 'xerafun'
+                        ? '5×20% Model'
+                        : this.getEntityDisplay({ id: item.code, name: rawBaseName }).manager))
+                : item.name;
+
             return {
                 code: item.code,
-                name: item.name,
+                name: seriesName,
                 fullName: item.full_name,
                 color: item.color,
                 lineType: item.lineType || "solid",

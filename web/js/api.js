@@ -152,9 +152,10 @@ class API {
         if (!response.status) {
             // 检查是否是旧格式的 warming_up
             if (response.error === 'warming_up' || response._warming_up) {
+                const isEn = window.i18n && window.i18n.isEn();
                 return {
                     _warming_up: true,
-                    message: response.message || '数据预热中'
+                    message: isEn ? 'Warming up' : (response.message || '数据预热中')
                 };
             }
             // 检查是否是旧格式的错误
@@ -191,19 +192,23 @@ class API {
                 
                 return data;
 
-            case 'warming_up':
+            case 'warming_up': {
+                const isEn = window.i18n && window.i18n.isEn();
                 return {
                     _warming_up: true,
-                    message: response.message || '数据预热中，请稍后刷新'
+                    message: isEn ? 'Warming up, please refresh shortly' : (response.message || '数据预热中，请稍后刷新')
                 };
+            }
 
-            case 'error':
+            case 'error': {
+                const isEn = window.i18n && window.i18n.isEn();
                 return {
                     _error: true,
-                    error: response.message || '数据获取失败',
-                    message: response.message,
+                    error: isEn ? 'Failed to fetch data' : (response.message || '数据获取失败'),
+                    message: isEn && /[\u4e00-\u9fa5]/.test(response.message || '') ? 'Failed to fetch data' : response.message,
                     data: response.data
                 };
+            }
 
             default:
                 console.warn(`未知的响应状态: ${response.status}`);

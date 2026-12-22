@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
@@ -7,9 +7,9 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>X-Data | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII折溢价</title>
-    <meta name="description" content="X-Data：美股 13F 公开机构持仓、大类资产比价、指数估值分位、AI 六层产业链与 QDII 折溢价公开数据看板，聚合公开市场流动性与宏观数据。" />
-    <meta name="keywords" content="13F持仓,大类资产,指数估值,AI产业链,QDII折溢价,X-Data,XeraFun">
+    <title>X-Data | Global Macro · 13F Holdings · Valuation · AI Supply Chain · Gold</title>
+    <meta name="description" content="X-Data: Public SEC 13F institutional holdings, global index comparison, valuation percentiles, AI supply chain monitor, and gold macro dashboard." />
+    <meta name="keywords" content="13F Holdings,Global Macro,Index Valuation,AI Supply Chain,Gold,X-Data,XeraFun">
     <link rel="canonical" href="https://data.xerafun.com/">
     <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM Context">
 
@@ -50,7 +50,7 @@
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <script src="js/lucide.min.js?v=33"></script>
-    <link rel="stylesheet" href="css/styles.css?v=106">
+    <link rel="stylesheet" href="css/styles.css?v=108">
 </head>
 
 <body>
@@ -61,8 +61,16 @@
                 <a href="./" class="brand" title="回到首页">X-Data</a>
                 <a href="https://xerafun.com" target="_blank" rel="noopener noreferrer" class="brand-by" title="前往 XeraFun 官网">XeraFun</a>
             </div>
-            <div class="nav-right" style="display: flex; align-items: center; gap: 16px;">
-                <div class="refresh-badge" title="数据刷新时间">
+            <div class="nav-right" style="display: flex; align-items: center; gap: 14px;">
+                <div class="lang-dropdown" data-lang-dropdown>
+                    <button type="button" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+                        <svg class="lang-globe-icon" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                        <span class="lang-current">EN</span>
+                        <svg class="lang-chevron" xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="lang-menu" role="listbox" aria-label="Select language"></div>
+                </div>
+                <div class="refresh-badge" data-i18n-title="nav.refresh_time" title="Last updated">
                     <span class="pulse-dot"></span>
                     <span id="global-update-time">--:--:--</span>
                 </div>
@@ -81,7 +89,7 @@
     <main class="main-container">
         <h1 class="sr-only">X-Data | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII折溢价</h1>
         <!-- Tabs + Global Refresh -->
-        <nav class="tabs" aria-label="主导航">
+        <nav class="tabs" data-i18n-aria="nav.main_aria" aria-label="Main navigation">
             <div class="tabs-list">
                 <button class="tab-btn active" data-tab="global">
                     Global
@@ -95,12 +103,12 @@
                 <button class="tab-btn" data-tab="gold">
                     Gold
                 </button>
-                <button class="tab-btn" data-tab="qdii">
+                <button class="tab-btn" data-tab="qdii" data-zh-only="true">
                     QDII
                 </button>
             </div>
-            <button class="refresh-btn global-refresh-btn" id="global-refresh-btn" onclick="window.app.refreshCurrentTab(true)" title="刷新当前页数据"><i
-                    data-lucide="refresh-cw" width="14"></i> <span>刷新</span></button>
+            <button class="refresh-btn global-refresh-btn" id="global-refresh-btn" onclick="window.app.refreshCurrentTab(true)" data-i18n-title="nav.refresh_title" title="Refresh current tab data"><i
+                    data-lucide="refresh-cw" width="14"></i> <span data-i18n="nav.refresh">Refresh</span></button>
         </nav>
 
         <!-- 顶级机构持仓 (13F Whale Holdings) -->
@@ -109,7 +117,7 @@
 
             <!-- 持仓模块主容器 -->
             <div id="holdings-container">
-                <div class="loading"><i data-lucide="loader-2" class="spin"></i> 数据加载中...</div>
+                <div class="loading"><i data-lucide="loader-2" class="spin"></i> <span data-i18n="common.loading_data">Loading data...</span></div>
             </div>
         </section>
 
@@ -120,7 +128,7 @@
             <!-- 全球宏观财经日历 (无标题直接展示) -->
             <div class="market-section" style="margin-bottom: 18px;">
                 <div id="global-economic-calendar" class="calendar-stage">
-                    <div class="loading">Loading...</div>
+                    <div class="loading" data-i18n="common.loading">Loading...</div>
                 </div>
             </div>
 
@@ -128,15 +136,15 @@
             <div class="market-section" style="margin-bottom: 24px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                     <div class="comparison-header-info">
-                        <h3 class="subsection-title" style="margin: 0;">全球主要指数对比</h3>
+                        <h3 class="subsection-title" style="margin: 0;" data-i18n="global.indices_title">Global Indices Comparison</h3>
                         <span class="comparison-date-badge" id="indices-latest-date" style="display:none;"></span>
-                        <button class="info-btn" id="info-indices-comparison" title="说明"><i data-lucide="help-circle" width="14"></i></button>
+                        <button class="info-btn" id="info-indices-comparison" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="14"></i></button>
                     </div>
                     <div class="period-pills" id="indices-period-pills">
-                        <button class="period-pill" data-period="6m">近半年</button>
-                        <button class="period-pill" data-period="ytd">今年以来</button>
-                        <button class="period-pill active" data-period="1y">近1年</button>
-                        <button class="period-pill" data-period="3y">近3年</button>
+                        <button class="period-pill" data-period="6m" data-i18n="period.6m">6M</button>
+                        <button class="period-pill" data-period="ytd" data-i18n="period.ytd">YTD</button>
+                        <button class="period-pill active" data-period="1y" data-i18n="period.1y">1Y</button>
+                        <button class="period-pill" data-period="3y" data-i18n="period.3y">3Y</button>
                     </div>
                 </div>
                 <div class="grid">
@@ -147,10 +155,10 @@
                         <!-- 指数选择切换 Chips -->
                         <div class="index-chips-wrap">
                             <div class="index-chips-toolbar">
-                                <span class="index-chips-label">对比指数:</span>
+                                <span class="index-chips-label" data-i18n="global.compare_label">Indices:</span>
                                 <div class="index-chips-actions">
-                                    <button class="chip-action-btn" id="btn-select-default-indices">默认</button>
-                                    <button class="chip-action-btn" id="btn-select-all-indices">全选</button>
+                                    <button class="chip-action-btn" id="btn-select-default-indices" data-i18n="global.btn_default">Default</button>
+                                    <button class="chip-action-btn" id="btn-select-all-indices" data-i18n="global.btn_all">All</button>
                                 </div>
                             </div>
                             <div class="index-chips-list" id="index-chips-container">
@@ -160,7 +168,7 @@
 
                         <!-- 图表容器 -->
                         <div id="indices-comparison-chart" style="width: 100%; height: 460px;">
-                            <div class="loading">Loading...</div>
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
                     </div>
                 </div>
@@ -168,31 +176,31 @@
 
             <!-- 指数估值温度计 -->
             <div class="market-section" style="margin-bottom: 24px;">
-                <h3 class="subsection-title">指数估值温度计</h3>
+                <h3 class="subsection-title" data-i18n="global.val_title">Index Valuation Thermometer</h3>
                 <div class="grid">
                     <div class="card" style="grid-column: 1 / -1;">
                         <div class="card-header val-card-header">
                             <div class="val-header-info" id="val-header-info">
-                                <span class="val-header-title" id="val-header-title">估值概览</span>
+                                <span class="val-header-title" id="val-header-title" data-i18n="global.val_overview">Valuation Overview</span>
                                 <span class="status-badge medium" id="val-header-badge">--</span>
-                                <button class="info-btn" id="info-index-valuation" title="说明"><i data-lucide="help-circle" width="14"></i></button>
+                                <button class="info-btn" id="info-index-valuation" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="14"></i></button>
                             </div>
                             <div class="valuation-tabs" id="valuation-tabs">
-                                <button class="val-tab active" data-code="NDX">纳指100</button>
-                                <button class="val-tab" data-code="SP500">标普500</button>
-                                <button class="val-tab" data-code="HSI">恒生指数</button>
-                                <button class="val-tab" data-code="SH000300">沪深300</button>
-                                <button class="val-tab" data-code="SH000015">中证红利</button>
-                                <button class="val-tab" data-code="SH000688">科创50</button>
-                                <button class="val-tab" data-code="SZ399006">创业板指</button>
-                                <button class="val-tab" data-code="SH000905">中证500</button>
-                                <button class="val-tab" data-code="SH000016">上证50</button>
-                                <button class="val-tab" data-code="SH000932">中证消费</button>
+                                <button class="val-tab active" data-code="NDX" data-i18n="idx.NDX">Nasdaq 100</button>
+                                <button class="val-tab" data-code="SP500" data-i18n="idx.SP500">S&amp;P 500</button>
+                                <button class="val-tab" data-code="HSI" data-i18n="idx.HSI">Hang Seng</button>
+                                <button class="val-tab" data-code="SH000300" data-i18n="idx.SH000300">CSI 300</button>
+                                <button class="val-tab" data-code="SH000015" data-i18n="idx.SH000015">CSI Dividend</button>
+                                <button class="val-tab" data-code="SH000688" data-i18n="idx.SH000688">STAR 50</button>
+                                <button class="val-tab" data-code="SZ399006" data-i18n="idx.SZ399006">ChiNext</button>
+                                <button class="val-tab" data-code="SH000905" data-i18n="idx.SH000905">CSI 500</button>
+                                <button class="val-tab" data-code="SH000016" data-i18n="idx.SH000016">SSE 50</button>
+                                <button class="val-tab" data-code="SH000932" data-i18n="idx.SH000932">CSI Consumer</button>
                             </div>
                         </div>
                         <div id="valuation-summary" class="valuation-summary"></div>
                         <div id="valuation-chart" style="width: 100%; height: 420px;">
-                            <div class="loading">Loading...</div>
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
                     </div>
                 </div>
@@ -202,13 +210,13 @@
             <div class="market-section" style="margin-bottom: 24px;">
                 <div class="fx-section-head">
                     <div class="fx-head-title">
-                        <h3 class="subsection-title" style="margin: 0;">全球汇率与利率</h3>
+                        <h3 class="subsection-title" style="margin: 0;" data-i18n="global.fx_rates_title">Global FX &amp; Interest Rates</h3>
                         <span class="comparison-date-badge" id="fx-update-badge" style="display:none;"></span>
                     </div>
-                    <button class="info-btn" id="info-global-fx" title="全球主要汇率说明"><i data-lucide="help-circle" width="16"></i></button>
+                    <button class="info-btn" id="info-global-fx" data-i18n-title="global.fx_info_title" title="Global FX rates info"><i data-lucide="help-circle" width="16"></i></button>
                 </div>
                 <div id="global-fx-rates" class="fx-grid">
-                    <div class="loading">Loading...</div>
+                    <div class="loading" data-i18n="common.loading">Loading...</div>
                 </div>
 
                 <!-- 中美基准利率与国债收益率并排对照 -->
@@ -216,40 +224,40 @@
                     <!-- 中国利率 · LPR 与国债 -->
                     <div class="card rates-card">
                         <div class="card-header rates-card-header">
-                            <div class="card-title">中国利率 · LPR 与国债</div>
-                            <button class="info-btn" id="info-lpr" title="说明"><i data-lucide="help-circle" width="14"></i></button>
+                            <div class="card-title" data-i18n="global.cn_rates_title">China Rates · LPR &amp; CGB</div>
+                            <button class="info-btn" id="info-lpr" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="14"></i></button>
                         </div>
                         <div id="macro-lpr">
-                            <div class="loading">Loading...</div>
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
                         <div id="asia-deposit-rates"></div>
-                        <div class="rates-subhead">中国国债收益率</div>
+                        <div class="rates-subhead" data-i18n="global.cn_bonds_sub">China Gov. Bond Yields</div>
                         <div id="asia-bonds">
-                            <div class="loading">Loading...</div>
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
                     </div>
 
                     <!-- 美国利率 · 联邦基金与美债 -->
                     <div class="card rates-card">
                         <div class="card-header rates-card-header">
-                            <div class="card-title">美国利率 · 联邦基金与美债</div>
-                            <button class="info-btn" id="info-western-treasury" title="说明"><i data-lucide="help-circle" width="16"></i></button>
+                            <div class="card-title" data-i18n="global.us_rates_title">US Rates · Fed Funds &amp; Treasuries</div>
+                            <button class="info-btn" id="info-western-treasury" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="16"></i></button>
                         </div>
                         <div id="western-policy-rate"></div>
-                        <div class="rates-subhead">美债收益率</div>
+                        <div class="rates-subhead" data-i18n="global.us_bonds_sub">US Treasury Yields</div>
                         <div id="western-treasury">
-                            <div class="loading">Loading...</div>
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
                         <div class="rates-subhead rates-subhead-split">
                             <div class="rates-subhead-title">
-                                <span>美联储利率预测点阵图</span>
+                                <span data-i18n="global.dot_plot_sub">FOMC Rate Projection Dot Plot</span>
                                 <span class="comparison-date-badge" id="dot-plot-date-badge" style="display:none;"></span>
                             </div>
-                            <button class="info-btn" id="info-western-dot-plot" title="说明"><i data-lucide="help-circle" width="14"></i></button>
+                            <button class="info-btn" id="info-western-dot-plot" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="14"></i></button>
                         </div>
                         <div id="western-dot-plot-summary" class="dot-plot-summary"></div>
                         <div id="western-dot-plot-chart" class="dot-plot-chart">
-                            <div class="loading">Loading...</div>
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
                     </div>
                 </div>
@@ -270,30 +278,30 @@
             <!-- Sub-section: 价格与技术面 -->
             <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
-                价格与技术面
+                <span data-i18n="gold.sec_price">Prices &amp; Technicals</span>
             </div>
 
             <div class="grid">
                 <div class="card">
                     <div class="card-header">
-                        <div class="card-title">主流金属</div>
-                        <button class="info-btn" id="info-metal-prices" title="现货与期货差异说明"><i data-lucide="help-circle"
+                        <div class="card-title" data-i18n="gold.metals_title">Major Metals</div>
+                        <button class="info-btn" id="info-metal-prices" data-i18n-title="gold.metals_info_title" title="Spot vs futures pricing notes"><i data-lucide="help-circle"
                                 width="16"></i></button>
                     </div>
                     <div id="metal-prices" class="list-container">
-                        <div class="loading">Loading...</div>
+                        <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
                 </div>
 
                 <!-- 黄金技术热度 -->
                 <div class="card">
                     <div class="card-header">
-                        <div class="card-title">黄金技术热度</div>
-                        <button class="info-btn" id="info-gold-heat" title="说明"><i data-lucide="help-circle"
+                        <div class="card-title" data-i18n="gold.heat_title">Gold Technical Heat</div>
+                        <button class="info-btn" id="info-gold-heat" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle"
                                 width="16"></i></button>
                     </div>
                     <div id="gold-fear-greed" class="fg-container">
-                        <div class="loading">Loading...</div>
+                        <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
                     <!-- 黄金超买超卖信号 -->
                     <div id="gold-obo-signal" class="obo-container"></div>
@@ -301,12 +309,12 @@
 
                 <div class="card hero">
                     <div class="card-header">
-                        <div class="card-title">金银比</div>
-                        <button class="info-btn" id="info-metals-ratio" title="说明"><i data-lucide="help-circle"
+                        <div class="card-title" data-i18n="gold.ratio_title">Gold / Silver Ratio</div>
+                        <button class="info-btn" id="info-metals-ratio" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle"
                                 width="16"></i></button>
                     </div>
                     <div id="gold-silver-ratio" class="fg-container">
-                        <div class="loading">Loading...</div>
+                        <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
                 </div>
             </div>
@@ -315,22 +323,22 @@
             <div class="market-section" style="margin-top: 28px; margin-bottom: 24px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <h3 class="subsection-title" id="gold-dxy-section-title" style="margin: 0; display: flex; align-items: center; gap: 6px;">
-                            10Y 美债与黄金联动
+                        <h3 class="subsection-title" id="gold-dxy-section-title" style="margin: 0; display: flex; align-items: center; gap: 6px;" data-i18n="gold.corr_title">
+                            10Y Yield vs Gold
                         </h3>
                         <div id="gold-dxy-regime-badge" class="liquidity-badge regime-info">
                             <span class="pulse-dot"></span>
-                            <span id="gold-dxy-regime-text">计算中...</span>
+                            <span id="gold-dxy-regime-text" data-i18n="gold.corr_calc">Calculating...</span>
                         </div>
                     </div>
                     <div class="gold-dxy-controls">
                         <div class="period-pills" id="gold-dxy-period-pills">
-                            <button class="period-pill" data-period="20d">20日</button>
-                            <button class="period-pill" data-period="60d">60日</button>
-                            <button class="period-pill active" data-period="1y">1年</button>
-                            <button class="period-pill" data-period="3y">3年</button>
+                            <button class="period-pill" data-period="20d" data-i18n="period.20d">20D</button>
+                            <button class="period-pill" data-period="60d" data-i18n="period.60d">60D</button>
+                            <button class="period-pill active" data-period="1y" data-i18n="period.1y">1Y</button>
+                            <button class="period-pill" data-period="3y" data-i18n="period.3y">3Y</button>
                         </div>
-                        <button class="info-btn" id="info-gold-dxy" title="10Y 美债 & 美元指数与黄金联动说明"><i data-lucide="help-circle" width="16"></i></button>
+                        <button class="info-btn" id="info-gold-dxy" data-i18n-title="gold.corr_info_title" title="10Y Yield &amp; DXY vs Gold notes"><i data-lucide="help-circle" width="16"></i></button>
                     </div>
                 </div>
 
@@ -342,19 +350,19 @@
                         </div>
                         <div class="gold-dxy-toggles">
                             <div class="period-toggle" id="gold-anchor-toggle">
-                                <span data-anchor="dxy">美元指数</span>
-                                <span class="active" data-anchor="us10y">10Y 美债</span>
+                                <span data-anchor="dxy" data-i18n="gold.anchor_dxy">DXY</span>
+                                <span class="active" data-anchor="us10y" data-i18n="gold.anchor_us10y">10Y Yield</span>
                             </div>
                             <div class="period-toggle" id="gold-dxy-mode-toggle">
-                                <span class="active" data-mode="norm">涨跌幅 %</span>
-                                <span data-mode="dual">价格对照(倒置)</span>
+                                <span class="active" data-mode="norm" data-i18n="gold.mode_norm">Return %</span>
+                                <span data-mode="dual" data-i18n="gold.mode_dual">Price (Inv.)</span>
                             </div>
                         </div>
                     </div>
 
                     <!-- 2. ECharts 10Y 美债 / 美元指数与黄金联动走势图 -->
                     <div id="gold-dxy-chart" style="width: 100%; height: 260px;">
-                        <div class="loading">Loading...</div>
+                        <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
 
                     <!-- 3. 联动研判桥接管道 -->
@@ -363,24 +371,24 @@
                     <!-- 4. 底座微型核心指标行 -->
                     <div class="liquidity-metrics-row liquidity-metrics-row-4" id="gold-dxy-metrics-row">
                         <div class="micro-metric-item">
-                            <span class="micro-metric-label" id="gold-metric-1-label">10Y 美债收益率</span>
+                            <span class="micro-metric-label" id="gold-metric-1-label" data-i18n="gold.m1_label">10Y Treasury Yield</span>
                             <span class="micro-metric-val" id="gold-dxy-val">--</span>
-                            <span class="micro-metric-sub" id="gold-dxy-status">无风险长端利率</span>
+                            <span class="micro-metric-sub" id="gold-dxy-status" data-i18n="gold.m1_sub">Risk-free long rate</span>
                         </div>
                         <div class="micro-metric-item">
-                            <span class="micro-metric-label" id="gold-metric-2-label">COMEX 黄金</span>
+                            <span class="micro-metric-label" id="gold-metric-2-label" data-i18n="gold.m2_label">COMEX Gold</span>
                             <span class="micro-metric-val" id="gold-comex-val">--</span>
-                            <span class="micro-metric-sub" id="gold-comex-status">国际黄金期货</span>
+                            <span class="micro-metric-sub" id="gold-comex-status" data-i18n="gold.m2_sub">Gold futures</span>
                         </div>
                         <div class="micro-metric-item">
-                            <span class="micro-metric-label" id="gold-metric-3-label">金债相关系数 (r)</span>
+                            <span class="micro-metric-label" id="gold-metric-3-label" data-i18n="gold.m3_label">Correlation (r)</span>
                             <span class="micro-metric-val" id="gold-dxy-corr-val">--</span>
-                            <span class="micro-metric-sub" id="gold-dxy-corr-status">日相关性</span>
+                            <span class="micro-metric-sub" id="gold-dxy-corr-status" data-i18n="gold.m3_sub">Daily correlation</span>
                         </div>
                         <div class="micro-metric-item">
-                            <span class="micro-metric-label" id="gold-metric-4-label">实际利率 (10Y-CPI)</span>
+                            <span class="micro-metric-label" id="gold-metric-4-label" data-i18n="gold.m4_label">Real Yield (10Y-CPI)</span>
                             <span class="micro-metric-val" id="gold-dxy-ratio-val">--</span>
-                            <span class="micro-metric-sub" id="gold-dxy-ratio-status">通胀调整后收益</span>
+                            <span class="micro-metric-sub" id="gold-dxy-ratio-status" data-i18n="gold.m4_sub">Inflation-adjusted</span>
                         </div>
                     </div>
                 </div>
@@ -389,7 +397,7 @@
             <!-- Sub-section: 资金与基本面 -->
             <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
-                资金与基本面
+                <span data-i18n="gold.sec_flows">Flows &amp; Fundamentals</span>
             </div>
 
             <div class="grid">
@@ -397,22 +405,22 @@
                 <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div class="card-header">
-                            <div class="card-title">中国央行黄金储备</div>
+                            <div class="card-title" data-i18n="gold.pboc_title">PBOC Gold Reserves</div>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <div class="period-toggle" id="china-reserves-toggle">
-                                    <span class="active" data-period="annual">年</span>
-                                    <span data-period="monthly">月</span>
+                                    <span class="active" data-period="annual" data-i18n="period.y">Y</span>
+                                    <span data-period="monthly" data-i18n="period.m">M</span>
                                 </div>
-                                <button class="info-btn" id="info-china-reserves" title="说明"><i data-lucide="help-circle"
+                                <button class="info-btn" id="info-china-reserves" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle"
                                         width="16"></i></button>
                             </div>
                         </div>
                         <div id="china-reserves-stats" class="fg-container">
-                            <div class="loading">Loading...</div>
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
                     </div>
                     <div style="margin-top: 12px; margin-bottom: -4px;">
-                        <span id="china-chart-subtitle" style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em;">年度净增持量 (吨)</span>
+                        <span id="china-chart-subtitle" style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="gold.pboc_sub">Annual Net Change (t)</span>
                     </div>
                     <div id="china-reserves-chart" style="width: 100%; height: 135px; margin-top: 8px;"></div>
                 </div>
@@ -421,22 +429,22 @@
                 <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div class="card-header">
-                            <div class="card-title">全球黄金 ETF 持仓 (SPDR)</div>
+                            <div class="card-title" data-i18n="gold.spdr_title">Global Gold ETF (SPDR)</div>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <div class="period-toggle" id="spdr-etf-toggle">
-                                    <span class="active" data-period="annual">年</span>
-                                    <span data-period="monthly">月</span>
+                                    <span class="active" data-period="annual" data-i18n="period.y">Y</span>
+                                    <span data-period="monthly" data-i18n="period.m">M</span>
                                 </div>
-                                <button class="info-btn" id="info-spdr-etf" title="说明"><i data-lucide="help-circle"
+                                <button class="info-btn" id="info-spdr-etf" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle"
                                         width="16"></i></button>
                             </div>
                         </div>
                         <div id="spdr-etf-stats" class="fg-container">
-                            <div class="loading">Loading...</div>
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
                     </div>
                     <div style="margin-top: 12px; margin-bottom: -4px;">
-                        <span id="spdr-chart-subtitle" style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em;">年度期末持仓总量 (吨)</span>
+                        <span id="spdr-chart-subtitle" style="font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="gold.spdr_sub">Year-End Holdings (t)</span>
                     </div>
                     <div id="spdr-etf-chart" style="width: 100%; height: 135px; margin-top: 8px;"></div>
                 </div>
@@ -445,43 +453,43 @@
             <!-- Sub-section: 全球黄金与美债持有对照 -->
             <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
-                全球黄金与美债持有对照
+                <span data-i18n="gold.sec_sov">Global Gold &amp; US Treasury Holders</span>
             </div>
 
             <div class="grid">
                 <!-- 官方黄金储备 Top 10 -->
                 <div class="card sov-card">
                     <div class="card-header">
-                        <div class="card-title">官方黄金储备 Top 10</div>
-                        <button class="info-btn" id="info-global-gold-reserves" title="说明"><i data-lucide="help-circle" width="16"></i></button>
+                        <div class="card-title" data-i18n="gold.sov_gold_title">Official Gold Reserves Top 10</div>
+                        <button class="info-btn" id="info-global-gold-reserves" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="16"></i></button>
                     </div>
                     <div id="global-gold-reserves" class="sov-list">
-                        <div class="loading">Loading...</div>
+                        <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
                 </div>
 
                 <!-- 海外美债持有 Top 10 -->
                 <div class="card sov-card">
                     <div class="card-header">
-                        <div class="card-title">海外美债持有 Top 10</div>
+                        <div class="card-title" data-i18n="gold.sov_tic_title">Foreign US Treasury Holders Top 10</div>
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <div class="period-toggle" id="tic-change-toggle">
-                                <span class="active" data-mode="yoy">近1年</span>
-                                <span data-mode="mom">近1月</span>
+                                <span class="active" data-mode="yoy" data-i18n="period.1y">1Y</span>
+                                <span data-mode="mom" data-i18n="period.1m">1M</span>
                             </div>
-                            <button class="info-btn" id="info-global-tic" title="说明"><i data-lucide="help-circle" width="16"></i></button>
+                            <button class="info-btn" id="info-global-tic" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="16"></i></button>
                         </div>
                     </div>
                     <div id="global-us-treasury" class="sov-list">
-                        <div class="loading">Loading...</div>
+                        <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
                 </div>
             </div>
         </section>
 
 
-        <!-- QDII Funds -->
-        <section class="tab-content" id="qdii">
+        <!-- QDII Funds (ZH only) -->
+        <section class="tab-content" id="qdii" data-zh-only="true">
             <h2 class="sr-only">QDII · 跨境 ETF 折溢价监控</h2>
             <div class="section-toolbar">
                 <div class="qdii-filter-group">
@@ -493,7 +501,7 @@
 
             <!-- 数据表格 -->
             <div id="qdii-table-container">
-                <div class="loading">Loading...</div>
+                <div class="loading" data-i18n="common.loading">Loading...</div>
             </div>
         </section>
 
@@ -501,33 +509,34 @@
 
     <footer>
         <div class="footer-links">
-            <a href="about.html">关于本站</a>
+            <a href="about.html" data-i18n="footer.about">About</a>
             <span class="footer-sep">·</span>
-            <a href="privacy.html">隐私政策</a>
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy</a>
             <span class="footer-sep">·</span>
             <a href="https://xerafun.com" target="_blank" rel="noopener noreferrer">XeraFun</a>
             <span class="footer-sep">·</span>
             <a href="https://x.com/xerafun" target="_blank" rel="noopener noreferrer">𝕏</a>
         </div>
-        <p class="disclaimer-text">
-            免责声明：本站展示的所有金融市场行情、指数估值、基金持仓及量化数据均来源于公开合法信息渠道，仅供技术研究与交流参考，不构成任何形式的投资建议或买卖依据。市场有风险，投资需谨慎。
+        <p class="disclaimer-text" data-i18n="footer.disclaimer">
+            Disclaimer: All market quotes, index valuations, fund holdings, and quantitative data displayed on this site are sourced from publicly available information channels for research and educational purposes only. Nothing herein constitutes investment advice.
         </p>
     </footer>
 
     <div id="tooltip" style="display:none;"></div>
 
-    <script src="js/config.js?v=1"></script>
+    <script src="js/config.js?v=2"></script>
+    <script src="js/i18n.js?v=1"></script>
     <script src="js/echarts.min.js?v=33"></script>
     <script src="js/api.js?v=44"></script>
-    <script src="js/charts.js?v=52"></script>
-    <script src="js/utils.js?v=36"></script>
-    <script src="js/modules/market.js?v=57"></script>
-    <script src="js/modules/chart.js?v=12"></script>
-    <script src="js/modules/ai.js?v=65"></script>
-    <script src="js/modules/gold.js?v=58"></script>
+    <script src="js/charts.js?v=53"></script>
+    <script src="js/utils.js?v=37"></script>
+    <script src="js/modules/market.js?v=58"></script>
+    <script src="js/modules/chart.js?v=13"></script>
+    <script src="js/modules/ai.js?v=66"></script>
+    <script src="js/modules/gold.js?v=59"></script>
     <script src="js/modules/qdii.js?v=84"></script>
-    <script src="js/modules/holdings.js?v=50"></script>
-    <script src="js/main.js?v=49"></script>
+    <script src="js/modules/holdings.js?v=51"></script>
+    <script src="js/main.js?v=50"></script>
     <script>lucide.createIcons();</script>
 </body>
 

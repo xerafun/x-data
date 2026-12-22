@@ -274,6 +274,10 @@ class Charts {
         const minPrice = Math.floor(Math.min(...priceValues) * 0.95);
         const maxPrice = Math.ceil(Math.max(...priceValues) * 1.05);
 
+        const isEn = window.i18n && window.i18n.isEn();
+        const peSeriesName = isEn ? 'PE (TTM)' : '市盈率 PE (TTM)';
+        const priceSeriesName = isEn ? 'Index Price' : '指数点位';
+
         const option = {
             backgroundColor: 'transparent',
             tooltip: {
@@ -293,7 +297,7 @@ class Charts {
                         const marker = p.marker;
                         const seriesName = p.seriesName;
                         const val = p.value[1];
-                        if (seriesName.includes('市盈率')) {
+                        if (seriesName.includes('市盈率') || seriesName.includes('PE')) {
                             html += `<div style="color: #4b5563;">${marker} ${seriesName}: <span style="font-weight: bold; font-family: monospace; color: #111827;">${val.toFixed(2)}</span></div>`;
                         } else {
                             html += `<div style="color: #4b5563;">${marker} ${seriesName}: <span style="font-weight: bold; font-family: monospace; color: #111827;">${val.toFixed(0)}</span></div>`;
@@ -303,7 +307,7 @@ class Charts {
                 }
             },
             legend: {
-                data: ['市盈率 PE (TTM)', '指数点位'],
+                data: [peSeriesName, priceSeriesName],
                 left: 'center',
                 top: 15,
                 itemGap: 15,
@@ -339,7 +343,7 @@ class Charts {
             yAxis: [
                 {
                     type: 'value',
-                    name: '市盈率PE',
+                    name: isEn ? 'PE (TTM)' : '市盈率PE',
                     min: minPe,
                     max: maxPe,
                     position: 'left',
@@ -358,7 +362,7 @@ class Charts {
                 },
                 {
                     type: 'value',
-                    name: '点位 (千)',
+                    name: isEn ? 'Level (k)' : '点位 (千)',
                     min: minPrice,
                     max: maxPrice,
                     position: 'right',
@@ -405,7 +409,7 @@ class Charts {
             ],
             series: [
                 {
-                    name: '市盈率 PE (TTM)',
+                    name: peSeriesName,
                     type: 'line',
                     data: peSeries,
                     yAxisIndex: 0,
@@ -477,7 +481,7 @@ class Charts {
                     }
                 },
                 {
-                    name: '指数点位',
+                    name: priceSeriesName,
                     type: 'line',
                     data: priceSeries,
                     yAxisIndex: 1,
@@ -516,6 +520,7 @@ class Charts {
         const dates = history.map(item => item.date);
         const changes = history.map(item => item.net_change_tonnes);
 
+        const isEn = window.i18n && window.i18n.isEn();
         const option = {
             ...this.theme,
             tooltip: {
@@ -524,7 +529,10 @@ class Charts {
                     const point = params[0];
                     const val = parseFloat(point.value);
                     const sign = val >= 0 ? '+' : '';
-                    return `${point.name}<br/>净买入: ${sign}${val.toFixed(2)} 吨`;
+                    const lbl = isEn ? String(point.name).replace(/年$/, '') : point.name;
+                    return isEn
+                        ? `${lbl}<br/>Net Change: ${sign}${val.toFixed(2)} t`
+                        : `${point.name}<br/>净买入: ${sign}${val.toFixed(2)} 吨`;
                 }
             },
             grid: {
@@ -543,7 +551,7 @@ class Charts {
                             const parts = value.split('-');
                             return `${parts[0].slice(2)}-${parts[1]}`; // 显示 YY-MM 格式，例如 '24-08'
                         }
-                        return value; // 显示年份，例如 '2020年'
+                        return isEn ? String(value).replace(/年$/, '') : value; // 显示年份，例如 '2020年'
                     }
                 }
             },
@@ -561,7 +569,7 @@ class Charts {
                 }
             },
             series: [{
-                name: '月度净增持',
+                name: isEn ? 'Net Change (t)' : '月度净增持',
                 type: 'bar',
                 data: changes,
                 itemStyle: {
@@ -594,6 +602,7 @@ class Charts {
         const dates = history.map(item => item.date);
         const tonnes = history.map(item => item.tonnes);
 
+        const isEn = window.i18n && window.i18n.isEn();
         const option = {
             ...this.theme,
             tooltip: {
@@ -604,7 +613,10 @@ class Charts {
                     const item = history[idx];
                     if (!item) return '';
                     const sign = item.change >= 0 ? '+' : '';
-                    return `${item.date}<br/>总持仓: ${item.tonnes.toLocaleString()} 吨<br/>单日变动: ${sign}${item.change.toFixed(2)} 吨`;
+                    const dateLbl = isEn ? String(item.date).replace(/年$/, '') : item.date;
+                    return isEn
+                        ? `${dateLbl}<br/>Holdings: ${item.tonnes.toLocaleString()} t<br/>Daily Change: ${sign}${item.change.toFixed(2)} t`
+                        : `${item.date}<br/>总持仓: ${item.tonnes.toLocaleString()} 吨<br/>单日变动: ${sign}${item.change.toFixed(2)} 吨`;
                 }
             },
             grid: {
@@ -626,7 +638,7 @@ class Charts {
                             }
                             return `${parts[0].slice(2)}-${parts[1]}`; // 月度显示 YY-MM，例如 '26-08'
                         }
-                        return value; // '2020年'
+                        return isEn ? String(value).replace(/年$/, '') : value; // '2020年'
                     }
                 }
             },
@@ -645,7 +657,7 @@ class Charts {
                 }
             },
             series: [{
-                name: '持仓总量',
+                name: isEn ? 'Holdings (t)' : '持仓总量',
                 type: 'line',
                 data: tonnes,
                 showSymbol: false,
@@ -769,7 +781,7 @@ class Charts {
                         return valB - valA;
                     });
 
-                    let html = `<div style="font-weight: 600; font-size: 13px; margin-bottom: 8px; color: #111827; border-bottom: 1px solid #f3f4f6; padding-bottom: 4px;">${dateStr} 累计收益率</div>`;
+                    let html = `<div style="font-weight: 600; font-size: 13px; margin-bottom: 8px; color: #111827; border-bottom: 1px solid #f3f4f6; padding-bottom: 4px;">${dateStr} ${(window.i18n && window.i18n.isEn()) ? 'Cumulative Return' : '累计收益率'}</div>`;
                     html += '<div style="display: flex; flex-direction: column; gap: 5px; min-width: 220px;">';
 
                     sorted.forEach((p, idx) => {
@@ -781,7 +793,8 @@ class Charts {
                         let valColor = '#6b7280';
                         if (val != null && !isNaN(val)) {
                             valStr = (val >= 0 ? '+' : '') + Number(val).toFixed(2) + '%';
-                            valColor = val >= 0 ? '#dc2626' : '#16a34a'; // 权威红涨绿跌高对比色
+                            const c = window.APP_CONFIG ? APP_CONFIG.getColors() : { upDark: '#16a34a', downDark: '#dc2626' };
+                            valColor = val >= 0 ? c.upDark : c.downDark;
                         }
 
                         html += `
