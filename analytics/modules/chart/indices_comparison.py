@@ -104,7 +104,7 @@ INDEX_CONFIGS = [
     {
         "code": "HSI",
         "name": "恒生指数",
-        "full_name": "香港恒生指数",
+        "full_name": "中国香港恒生指数",
         "region": "HK",
         "flag": "",
         "color": "#9333EA",  # 港股-经典紫 (QDII tag-hk 紫)
