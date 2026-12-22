@@ -1,6 +1,6 @@
 name: Build and Push Docker Image
 
-# 生产已改用本地至服务器原生双机极速构建 (x-actions/deploy.sh)
+# 手动触发构建并发布容器镜像到 GitHub Packages (GHCR)
 # 此 Actions 构建仅保留作为手动备份与发布到 GitHub Packages (GHCR)
 on:
   workflow_dispatch:

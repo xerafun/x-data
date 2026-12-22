@@ -2,7 +2,7 @@ import os
 import requests
 import pytest
 
-# 默认使用本地 8080 端口，可通过环境变量覆盖，方便在 CI/CD 或 x-actions 中配置
+# 默认使用本地 8080 端口，可通过环境变量覆盖，方便在 CI/CD 或运维脚本中配置
 BASE_URL = os.environ.get("TEST_BASE_URL", "http://127.0.0.1:8080")
 
 def _is_server_reachable() -> bool:

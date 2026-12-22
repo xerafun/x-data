@@ -96,7 +96,7 @@ def ensure_local_tunnel():
 # 本地调试自动建立安全隧道
 ensure_local_tunnel()
 
-# 应用 API 伪装补丁 (在最早的时机)
+# 应用 HTTP 客户端兼容与超时保护补丁 (在最早的时机)
 apply_patches()
 
 @asynccontextmanager

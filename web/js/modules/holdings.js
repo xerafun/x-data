@@ -256,9 +256,9 @@ class HoldingsController {
         const id = item?.id || '';
         const map = {
             xerafun: {
-                institution: '五等分全天候策略',
-                shortInstitution: '五等分全天候策略',
-                manager: '5×20% 对照模型'
+                institution: '五等分等权参考模型',
+                shortInstitution: '五等分等权参考模型',
+                manager: '5×20% 历史研究对照 (非推荐)'
             },
             buffett: {
                 institution: '伯克希尔·哈撒韦 (Berkshire Hathaway)',
@@ -344,7 +344,7 @@ class HoldingsController {
 
         const managers = this.rawManagers;
         if (!managers.length) {
-            utils.renderError('holdings-container', '暂无舵手数据');
+            utils.renderError('holdings-container', '暂无机构持仓数据');
             return;
         }
 
@@ -361,7 +361,7 @@ class HoldingsController {
                 </div>
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;">
                     <div style="display: flex; align-items: center; gap: 6px;">
-                        <span class="section-pill-tag">美股 13F 顶级舵手收益榜</span>
+                        <span class="section-pill-tag">美股 13F 公开机构持仓榜</span>
                         <span style="font-size: 10px; color: var(--text-tertiary); background: var(--bg-card); border: 1px solid var(--border-light); padding: 1px 6px; border-radius: 3px; white-space: nowrap;">近1年基准</span>
                     </div>
                     <button class="info-btn" id="info-holdings-overview" title="说明" style="display: inline-flex; align-items: center;"><i data-lucide="help-circle" width="14"></i></button>
@@ -546,7 +546,7 @@ class HoldingsController {
                             </div>
                         </div>
                         <div class="consensus-item-drawer">
-                            <div class="consensus-drawer-title">重仓舵手配置明细</div>
+                            <div class="consensus-drawer-title">重仓机构配置明细</div>
                             <div class="consensus-drawer-list">
                                 ${holdersHtml}
                             </div>
@@ -595,7 +595,7 @@ class HoldingsController {
                     <div class="card comparison-card" style="width: 100%;">
                         <div class="card-header comparison-header">
                             <div class="comparison-header-info">
-                                <span class="comparison-header-title">顶级舵手组合走势对比</span>
+                                <span class="comparison-header-title">13F 公开持仓组合走势对比</span>
                                 <span class="comparison-date-badge" id="holdings-latest-date" style="display:none;"></span>
                                 <button class="info-btn" id="info-holdings-comparison" title="说明"><i data-lucide="help-circle" width="14"></i></button>
                             </div>
@@ -610,7 +610,7 @@ class HoldingsController {
                         <!-- 舵手/基准多选标签工具栏 -->
                         <div class="index-chips-wrap">
                             <div class="index-chips-toolbar">
-                                <span class="index-chips-label">对比舵手 / 基准:</span>
+                                <span class="index-chips-label">对比机构 / 基准:</span>
                                 <div class="index-chips-actions">
                                     <button class="chip-action-btn" id="btn-select-default-holdings">默认</button>
                                     <button class="chip-action-btn" id="btn-select-all-holdings">全选</button>
@@ -639,7 +639,7 @@ class HoldingsController {
                     <thead>
                         <tr>
                             <th class="col-rank" style="width: 48px; text-align: center;">排名</th>
-                            <th class="col-name" style="text-align: left;">机构 / 投资舵手</th>
+                            <th class="col-name" style="text-align: left;">机构 / 关联管理人</th>
                             <th class="col-return" style="width: 120px; text-align: left;">近1年收益</th>
                             <th style="text-align: left; min-width: 170px;">第一重仓标的 (占比)</th>
                             <th style="text-align: right; width: 110px;">披露规模</th>
@@ -911,10 +911,10 @@ class HoldingsController {
                             <img class="holdings-avatar holdings-avatar--modal" src="img/avatars/xerafun.png" alt="五等分全天候策略" onerror="this.style.display='none'">
                             <div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                    <span style="font-size: 15px; font-weight: 800; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.3px;">五等分全天候策略</span>
+                                    <span style="font-size: 15px; font-weight: 800; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.3px;">五等分等权参考模型</span>
                                     <span style="font-size: 10px; background: rgba(37,99,235,0.12); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37,99,235,0.25); padding: 1px 6px; border-radius: 4px; font-weight: 700;">USD 纯美元持仓</span>
                                 </div>
-                                <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">5×20% 美元多资产对照模型</span>
+                                <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">5×20% 历史量化研究对照 · 非投资建议</span>
                             </div>
                         </div>
                         <button class="qdii-modal-close" aria-label="关闭">&times;</button>
@@ -1480,7 +1480,7 @@ class HoldingsController {
         const infoBtn = document.getElementById("info-holdings-comparison");
         if (infoBtn) {
             infoBtn.style.display = "flex";
-            infoBtn.onclick = () => utils.showInfoModal("顶级舵手收益走势对比说明",
+            infoBtn.onclick = () => utils.showInfoModal("13F 公开持仓走势对比说明",
 `本模块用于直观对比华尔街顶流投资机构（SEC 13F 法定持仓组合）与标普500、纳斯达克100在不同时间跨度下的相对超额收益与回撤走势。
 
 1. 组合收益归一化对比（Normalized % Return）
@@ -1544,15 +1544,15 @@ class HoldingsController {
         const overviewInfoBtn = document.getElementById("info-holdings-overview");
         if (overviewInfoBtn) {
             overviewInfoBtn.style.display = "inline-flex";
-            overviewInfoBtn.onclick = () => utils.showInfoModal("美股 13F 顶级舵手收益榜说明",
+            overviewInfoBtn.onclick = () => utils.showInfoModal("美股 13F 公开机构持仓榜说明",
 `1. 什么是 13F？
 · 机构持仓底牌：依据美国《1934年证券交易法》第13条(f)款设立的法定季度报告；
 · 强制披露标准：所有管理美股资产规模超过 1 亿美元的机构或投资人（包括对冲基金、家族办公室、主权财富基金等），必须在每季度结束后的 45 天内向美国证券交易委员会（SEC）公开全部美股多头持仓明细；
-· 法律效力极高：申报数据具有严格法律责任，隐瞒或作假属于联邦证券欺诈，是全球最具权威性的大佬“明牌”。
+· 法律效力极高：申报数据具有严格法律责任，隐瞒或作假属于联邦证券欺诈，是具有法定披露效力的公开持仓档案。
 
-2. 顶级舵手与收益榜
-· 顶级舵手（Whales）：指掌管巨额资本且具有全球宏观与科技风向标意义的顶尖投资人与机构（涵盖巴菲特、段永平、伯里、阿克曼、木头姐等各流派代表）；
-· 收益表现核算：系统依据各投资人最新在册的法定 13F-HR 持仓权重，每日动态核算组合的综合净值与累计收益率，形成客观的顶级舵手收益表现排行榜；
+2. 公开披露机构与历史回溯
+· 公开披露机构（13F Filers）：指按 SEC 规则公开季度持仓明细的知名投资机构（涵盖伯克希尔、Scion、潘兴广场、方舟投资等不同风格代表）；
+· 收益表现核算：系统依据各机构最新在册的法定 13F-HR 持仓权重，每日动态核算组合的历史参考净值与累计涨跌幅，形成公开持仓历史回溯对比表；
 · 顶流共识挖掘：当多家不同流派的顶尖机构同时重仓同一家公司时，系统自动发掘出最具资金确定性的“重仓共识榜单”。
 
 3. 申报数据特性提示
@@ -1661,7 +1661,7 @@ class HoldingsController {
 
         const selectedItems = this.comparisonRawData.filter(i => this.selectedManagers.has(i.code));
         if (selectedItems.length === 0) {
-            chartContainer.innerHTML = '<div class="loading" style="color: var(--text-tertiary);">请至少选择一位舵手或基准进行对比</div>';
+            chartContainer.innerHTML = '<div class="loading" style="color: var(--text-tertiary);">请至少选择一项机构或基准进行对比</div>';
             return;
         }
 

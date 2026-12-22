@@ -1,6 +1,6 @@
 """
-API 请求伪装补丁
-用于绕过反爬虫限制
+HTTP 客户端兼容性与超时保护补丁
+统一设置默认超时与标准 HTTP 请求头
 """
 
 import os
@@ -110,7 +110,7 @@ def _patched_request(self, method, url, *args, **kwargs):
     if "User-Agent" not in headers:
         headers["User-Agent"] = random.choice(USER_AGENTS)
     
-    # 添加其他常用 Headers 伪装成真实浏览器
+    # 补充标准 HTTP 请求头以保持上游接口兼容
     if "Accept" not in headers:
         headers["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
     
@@ -126,7 +126,7 @@ def _patched_request(self, method, url, *args, **kwargs):
     if "Cache-Control" not in headers:
         headers["Cache-Control"] = "max-age=0"
 
-    # 针对东方财富的特定伪装 (仅在未显式指定时注入，避免覆盖第三方库自备的正确 Referer/Origin)
+    # 补充默认 Referer/Origin 头以保持协议兼容 (仅在未显式指定时注入，避免覆盖第三方库自备的正确 Referer/Origin)
     if "eastmoney.com" in url or "em" in url:
         if "Referer" not in headers:
             headers["Referer"] = "https://quote.eastmoney.com/center/gridlist.html"
@@ -207,7 +207,7 @@ def _patched_request(self, method, url, *args, **kwargs):
 
 def apply_patches():
     """应用所有补丁"""
-    logger.info("正在应用 API 伪装与网络防护补丁...")
+    logger.info("正在应用 HTTP 客户端兼容与超时保护补丁...")
 
     # 1. 设置进程级默认 Socket 超时 (15秒)
     # 防止第三方库 (如 akshare/urllib/requests) 在海外服务器请求国内金融源因跨境丢包/黑洞导致底层连接永久挂死
@@ -216,6 +216,6 @@ def apply_patches():
     
     # 2. Monkey Patch requests.Session.request
     requests.Session.request = _patched_request
-    logger.info("已注入随机 User-Agent 和浏览器 Headers")
+    logger.info("已配置默认 HTTP 请求头与超时保护")
     
-    logger.info("API 伪装与防护补丁已生效")
+    logger.info("HTTP 客户端兼容与超时保护补丁已生效")

@@ -14,7 +14,7 @@ if [ -f "${SCRIPT_DIR}/.env.local" ]; then
   set +a
 fi
 
-SSH_TARGET="${DEPLOY_SSH_ALIAS:-a1}"
+SSH_TARGET="${DEPLOY_SSH_ALIAS:-}"
 
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -23,7 +23,7 @@ RED='\033[0;31m'
 NC='\033[0m'
 
 if [ -z "$SSH_TARGET" ]; then
-  echo -e "${RED}❌ 未检测到 SSH 目标别名，请在 .env.local 中配置 DEPLOY_SSH_ALIAS=\"a1\"${NC}"
+  echo -e "${RED}❌ 未检测到 SSH 目标别名，请在 .env.local 中配置 DEPLOY_SSH_ALIAS=\"remote-server\"${NC}"
   exit 1
 fi
 

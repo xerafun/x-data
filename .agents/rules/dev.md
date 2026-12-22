@@ -50,7 +50,7 @@ Before finishing, you **MUST** perform these final actions:
     -   "Are error messages centered?"
 
 4.  **Deployment Check**:
-    -   When deploying changes to production, **ALWAYS use `x-actions/deploy.sh`** from local domestic SSH connection.
+    -   Keep infrastructure configs and deployment scripts outside this repository; verify locally before production rollout.
     -   `x-data` repository strictly handles code and multi-arch Docker image builds.
 
 5.  **Self-Correction**: If any check fails, fix it immediately.
