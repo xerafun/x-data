@@ -19,7 +19,7 @@ class App {
             'ai': new AIMarketController(),
             'gold': new GoldController(),
             'qdii': new QDIIController(),
-            'holdings': new HoldingsController()
+            '13f': new HoldingsController()
         };
 
         this.init();
@@ -79,7 +79,7 @@ class App {
                         break;
                     case '2':
                         event.preventDefault();
-                        this.switchTab('holdings');
+                        this.switchTab('13f');
                         break;
                     case '3':
                         event.preventDefault();
@@ -129,8 +129,10 @@ class App {
         // 监听浏览器前进/后退
         window.addEventListener('popstate', () => {
             const urlTab = utils.getUrlParam('tab') || 'global';
-            const validTabs = ['holdings', 'global', 'ai', 'gold', 'qdii'];
-            const targetTab = validTabs.includes(urlTab) ? urlTab : 'global';
+            const legacyMap = { 'holdings': '13f' };
+            const validTabs = ['13f', 'global', 'ai', 'gold', 'qdii'];
+            const mappedTab = legacyMap[urlTab] || urlTab;
+            const targetTab = validTabs.includes(mappedTab) ? mappedTab : 'global';
             if (this.currentTab !== targetTab) {
                 this.switchTab(targetTab, false);
             }
@@ -292,9 +294,10 @@ class App {
             'valuation': 'global',
             'index-valuation': 'global',
             'chart': 'global',
-            'charts': 'global'
+            'charts': 'global',
+            'holdings': '13f'
         };
-        const validTabs = ['holdings', 'global', 'ai', 'gold', 'qdii'];
+        const validTabs = ['13f', 'global', 'ai', 'gold', 'qdii'];
         const targetTab = legacyMap[urlTab] || urlTab;
 
         if (targetTab && validTabs.includes(targetTab)) {
