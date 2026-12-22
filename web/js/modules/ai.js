@@ -346,8 +346,8 @@ class AIMarketController {
                                             ${labels.join('')}
                                         </svg>
                                         <div class="svg-radar-legend" style="margin-top: 2px; font-size: 11px; gap: 14px;">
-                                            <span class="legend-item"><span class="legend-dot-us"></span>美国 AI (优势)</span>
-                                            <span class="legend-item"><span class="legend-dot-cn"></span>中国 AI (追赶)</span>
+                                            <span class="legend-item"><span class="legend-dot-us"></span>美国 AI</span>
+                                            <span class="legend-item"><span class="legend-dot-cn"></span>中国 AI</span>
                                         </div>
                                     </div>
                                 </div>
