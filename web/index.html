@@ -62,6 +62,10 @@
                 <a href="https://xerafun.com" target="_blank" rel="noopener noreferrer" class="brand-by" title="前往 XeraFun 官网">XeraFun</a>
             </div>
             <div class="nav-right" style="display: flex; align-items: center; gap: 14px;">
+                <div class="refresh-badge" data-i18n-title="nav.refresh_time" title="Last updated">
+                    <span class="pulse-dot"></span>
+                    <span id="global-update-time">--:--:--</span>
+                </div>
                 <div class="lang-dropdown" data-lang-dropdown>
                     <button type="button" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
                         <svg class="lang-globe-icon" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
@@ -70,12 +74,8 @@
                     </button>
                     <div class="lang-menu" role="listbox" aria-label="Select language"></div>
                 </div>
-                <div class="refresh-badge" data-i18n-title="nav.refresh_time" title="Last updated">
-                    <span class="pulse-dot"></span>
-                    <span id="global-update-time">--:--:--</span>
-                </div>
                 <a href="https://github.com/xerafun/x-data" target="_blank" class="github-link"
-                    title="View on GitHub">
+                    title="View on GitHub" style="display: none;">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
                         fill="currentColor">
                         <path
