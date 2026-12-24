@@ -1,11 +1,12 @@
 /**
- * X-Data Lightweight Bilingual i18n Engine (Default: EN | Optional: ZH)
+ * X-Data Lightweight Bilingual i18n Engine (Auto-detect: Browser Language | Fallback: EN)
  *
  * Resolution order:
  * 1. URL query ?lang=en|zh
  * 2. Legacy shared link ?tab=qdii (without explicit ?lang=en) -> 'zh'
  * 3. localStorage.getItem('xdata_lang')
- * 4. Default: 'en'
+ * 4. Browser primary language (navigator.languages[0] / navigator.language): zh* -> 'zh', else 'en'
+ * 5. Fallback: 'en'
  */
 (function () {
     const STORAGE_KEY = 'xdata_lang';
@@ -19,6 +20,18 @@
         return LANGUAGES.some(l => l.code === code);
     }
 
+    function detectBrowserLang() {
+        try {
+            const primary = (
+                (Array.isArray(navigator.languages) && navigator.languages.length > 0
+                    ? navigator.languages[0]
+                    : (navigator.language || navigator.userLanguage || '')) || ''
+            ).toLowerCase();
+            if (primary.startsWith('zh')) return 'zh';
+        } catch (e) {}
+        return 'en';
+    }
+
     function resolveInitialLang() {
         try {
             const params = new URLSearchParams(window.location.search);
@@ -29,7 +42,7 @@
             const saved = (localStorage.getItem(STORAGE_KEY) || '').toLowerCase();
             if (isSupportedLang(saved)) return saved;
         } catch (e) {}
-        return 'en';
+        return detectBrowserLang();
     }
 
     const DICT = {
