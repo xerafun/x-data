@@ -18,6 +18,13 @@ const APP_CONFIG = {
             if ((params.get('tab') || '').toLowerCase() === 'qdii') return 'red-up-green-down';
             const saved = (localStorage.getItem('xdata_lang') || '').toLowerCase();
             if (saved === 'zh') return 'red-up-green-down';
+            if (saved === 'en') return 'green-up-red-down';
+            const navLang = (
+                (Array.isArray(navigator.languages) && navigator.languages.length > 0
+                    ? navigator.languages[0]
+                    : (navigator.language || navigator.userLanguage || '')) || ''
+            ).toLowerCase();
+            if (navLang.startsWith('zh')) return 'red-up-green-down';
         } catch (e) {}
         return 'green-up-red-down';
     })(),
