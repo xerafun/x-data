@@ -25,7 +25,7 @@ The reviewer verifies pull requests and new features against the authoritative s
 
 1. **Backend Code**: Enforce [Python Development Standards](../skills/python-development/SKILL.md)
    - Python 3.9 syntax compatibility (no `X | Y`, no `dict[K, V]`).
-   - Anti-scraping guard (`akshare_call_with_retry`).
+   - Upstream fetch resilience (explicit timeouts, retry/backoff, optional proxy fallback; wrap any legacy `ak.*` calls with `akshare_call_with_retry`).
    - Stateless business modules with centralized Redis TTLs (`settings.CACHE_TTL`).
    - Defensive parsing (`safe_float`).
 
@@ -33,6 +33,7 @@ The reviewer verifies pull requests and new features against the authoritative s
    - Controller pattern in `web/js/modules/` without loose global listeners.
    - Mobile-first layout (iPhone SE responsive) and market color semantics.
    - Resilient state handling: no infinite loading, unified `utils.renderError()`, null rendered as `--`.
+   - EN/ZH i18n parity (`i18n.pick`) and modern web patterns (skeleton loading, native `<dialog>` for new modals, `replaceChildren()` / `toSorted()`).
 
 3. **Data Integrity & Architecture**: Enforce [Project Standards](../skills/project-standards/SKILL.md)
    - Absolute rule: Error > Misleading > Fake. No hardcoded mock/fallback data in production.

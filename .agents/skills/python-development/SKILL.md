@@ -13,7 +13,7 @@ The backend is organized into three distinct, decoupled layers. AI agents must r
 Houses shared platform capabilities:
 - **Centralized Config & TTLs**: `config.py` holds all timeout, interval, and cache TTL definitions (`settings.CACHE_TTL`).
 - **Caching Engine**: `cache.py` provides the Redis interface and `@cached` decorator.
-- **Data Provider & Anti-Scraping**: `data_provider.py`, `throttler.py`, and `patch.py` encapsulate AkShare wrappers, request rate-limiting, and client impersonation.
+- **Data Provider & Anti-Scraping**: `data_provider.py`, `throttler.py`, and `patch.py` encapsulate upstream data fetchers, legacy library wrappers, request rate-limiting, and client impersonation.
 - **Background Scheduler**: `scheduler.py` manages background tasks for periodic cache warmup and index calculations.
 - **Shared Utilities**: `utils.py` contains defensive helpers like `safe_float`, `akshare_call_with_retry`, and Beijing timezone helpers.
 - **Persistence Bootstrap**: `db.py` initializes Tortoise ORM (`TORTOISE_ORM`).
@@ -22,8 +22,8 @@ Houses shared platform capabilities:
 ### 1.2 Domain Business Layer (`analytics/modules/`)
 Contains domain-specific calculations, financial metrics, and indicator logic organized by asset class or market.
 - **Stateless Mandate**: Business modules MUST NOT hold mutable in-memory state. All cached outputs must be stored in Redis.
-- **Zero Raw External Calls**: Never invoke raw `ak.*` directly in business modules. Always wrap external data access through `akshare_call_with_retry` or core helpers.
-- **Centralized TTL**: Never hardcode cache durations. Always use `settings.CACHE_TTL["category"]`.
+- **Resilient External Calls**: Every external HTTP request MUST enforce explicit timeouts, retry/backoff, and optional forward-proxy fallback. Where legacy `ak.*` calls remain, always wrap them through `akshare_call_with_retry` or core helpers.
+- **Centralized TTL**: Prefer centralized cache durations (`settings.CACHE_TTL["category"]`), use `sync_on_cold=True` when cold-start synchronous return is preferable to `warming_up`, and normalize inputs (e.g., `pair.strip().upper()`) before calling parameterized `@cached` functions so cache keys stay clean.
 - **Defensive Parsing**: Always use `safe_float(val, default=None)` on external API responses to avoid `ValueError` or unexpected null crashes.
 
 ### 1.3 Persistence Layer (`analytics/models/`)
@@ -34,12 +34,12 @@ Tortoise ORM models for long-term historical records and analytics snapshots.
 
 ---
 
-## 2. Data Fetching & Anti-Scraping Rules
+## 2. Upstream Data Fetching & Resilience Rules
 
-Direct, unguarded calls to `akshare` in business logic are **STRICTLY FORBIDDEN**.
+Prefer official regulatory, central-bank, exchange, and public JSON APIs with explicit timeouts, defensive parsing, and optional proxy fallback. For any remaining legacy wrapper calls (`ak.*`), direct unguarded invocation in business logic is **STRICTLY FORBIDDEN**:
 
 ```python
-# ✅ REQUIRED: Wrap external calls with retry and backoff
+# ✅ REQUIRED: Wrap legacy wrapper calls with retry and backoff
 from analytics.core.utils import akshare_call_with_retry
 
 df = akshare_call_with_retry(ak.fund_purchase_em, max_retries=3)

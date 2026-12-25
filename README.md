@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README_zh.md)
 
-An open-source global macro and public financial data dashboard by [XeraFun](https://github.com/xerafun), built with [FastAPI](https://fastapi.tiangolo.com/) and [AKShare](https://github.com/akfamily/akshare).
+An open-source global macro and public financial data dashboard by [XeraFun](https://github.com/xerafun), built with [FastAPI](https://fastapi.tiangolo.com/), Vanilla JS/CSS, [ECharts](https://echarts.apache.org/), Redis, and PostgreSQL — aggregating official regulatory, central-bank, and public market feeds.
 
 - **Live Demo**: [https://data.xerafun.com](https://data.xerafun.com)
 
@@ -12,7 +12,7 @@ An open-source global macro and public financial data dashboard by [XeraFun](htt
 
 ## Core Modules
 
-- **Global**: Macroeconomic calendar, normalized global equity indices comparison (with DXY impact banner), 10-year rolling PE valuation thermometer, major FX rates, China rates (LPR & CGB yields), and US rates (Fed Funds target range, Treasury yields & FOMC dot plot)
+- **Global**: Macroeconomic calendar, normalized global equity indices comparison (with DXY impact banner), 10-year rolling PE valuation thermometer (Nasdaq 100, S&P 500, KRX KOSPI, CSI 300, Hang Seng, Hang Seng Tech, plus CSI Dividend & Consumer in Chinese UI), USD-base major FX rates with 1M relative strength & clickable 5Y history chart modal, and an 8-economy sovereign rate switcher (US, CN, EU, JP, UK, AU, CA, KR policy rates, government bond yields & FOMC dot plot)
 - **13F Holdings**: Quarterly U.S. SEC EDGAR `13F-HR` institutional filings aggregator, top institutional overlap breakdown, and normalized comparison against a neutral `5×20%` equal-weight reference model
 - **AI Supply Chain**: 7-layer AI supply-chain momentum monitor (`L0` Power & Grid through `L6` China A-Share Core), capital rotation classifier, 5-dimension US vs China benchmark, bubble thermometer, historical cycle mapping, and hyperscaler CapEx barometer
 - **Gold & Metals**: Spot and futures quotes, technical heat & multi-factor signals, gold/silver ratio, 10Y Treasury / DXY / US CPI linkages, PBOC and SPDR Gold Trust reserves, plus Official Gold Reserves & Foreign US Treasury Holders (TIC) Top 10

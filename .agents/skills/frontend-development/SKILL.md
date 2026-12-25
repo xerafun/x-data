@@ -1,6 +1,6 @@
 ---
 name: frontend-development
-description: "⚠️ MANDATORY: Read before modifying ANY .js/.html/.css files. Contains critical mobile-first layout, color conventions (CN=red-up, US=green-up), and JS architecture rules."
+description: "⚠️ MANDATORY: Read before modifying ANY .js/.html/.css files. Contains critical mobile-first layout, color conventions (EN default=green-up, ZH=red-up), modern web patterns, and JS architecture rules."
 ---
 
 # Frontend Design Standards
@@ -20,13 +20,13 @@ description: "⚠️ MANDATORY: Read before modifying ANY .js/.html/.css files. 
 
 ### 2.2 Color Tokens & Market Conventions
 The project centralizes color tokens via `web/js/config.js` (`APP_CONFIG`):
-- **Central Theme Controller**: `APP_CONFIG.colorMode` defaults to `'red-up-green-down'` (Chinese investor convention across all tabs: Holdings, Chart, Global, AI, Gold, QDII), dynamically injecting CSS variables `--color-up`, `--color-down`, and `--color-flat` into `:root`.
+- **Central Theme Controller**: `web/js/i18n.js` defaults to **English (`en`)** with `APP_CONFIG.colorMode = 'green-up-red-down'`, and switches to `'red-up-green-down'` in **Chinese (`zh`)** mode across all active tabs (`Global`, `13F` (`?tab=13f`), `AI`, `Gold`, and ZH-only `QDII`), dynamically injecting CSS variables `--color-up`, `--color-down`, and `--color-flat` into `:root`.
 - **Dynamic Helper Functions**: Prefer `APP_CONFIG.getChangeClass(val)` and `APP_CONFIG.getChangeColor(val)` for safe, theme-aware color mapping rather than hardcoding hex values in JS.
 
 | Color Mode | Up / Positive | Down / Negative | CSS Tokens / Classes |
 |:-----------|:--------------|:----------------|:---------------------|
-| **Default (`red-up-green-down`)** | **Red** 🔴 (`#ef4444` / `#dc2626`) | **Green** 🟢 (`#22c55e` / `#16a34a`) | `.text-up`, `.val-up`, `var(--color-up)` |
-| **International (`green-up-red-down`)** | **Green** 🟢 (`#22c55e` / `#16a34a`) | **Red** 🔴 (`#ef4444` / `#dc2626`) | Controlled via `APP_CONFIG.colorMode` |
+| **English / Default (`green-up-red-down`)** | **Green** 🟢 (`#22c55e` / `#16a34a`) | **Red** 🔴 (`#ef4444` / `#dc2626`) | `.text-up`, `.val-up`, `var(--color-up)` |
+| **Chinese (`red-up-green-down`)** | **Red** 🔴 (`#ef4444` / `#dc2626`) | **Green** 🟢 (`#22c55e` / `#16a34a`) | Controlled via `APP_CONFIG.colorMode` |
 
 - **Chart Palette**: ECharts indicators and visual gauges must adhere to `APP_CONFIG.getColors()` or project palette tokens `#16a34a` and `#dc2626`.
 
@@ -47,6 +47,11 @@ Container for UI widgets:
   - `utils.formatPercentage(val)`: Rates, yields, and percentages.
   - `utils.formatTime(ts)`: Timestamps and dates.
 
+### 3.3 Loading, Modals & Modern Web Platform Conventions
+- **Skeleton Screens & Non-Wiping Refresh**: Use pure-CSS skeletons (`utils.renderSkeleton(containerId, variant)`) for initial cold loads and `.tab-content.is-refreshing` subtle dimming when refreshing already-loaded tabs; keep the sticky footer pinned with `min-height: 100vh; min-height: 100dvh;` and `html { scrollbar-gutter: stable; }`.
+- **Native `<dialog>` for New Modals**: Build new modal overlays with `<dialog closedby="any">` + `showModal()`, declarative `<form method="dialog">` close buttons, `overscroll-behavior: contain` on `:modal` and `::backdrop` (`overflow: hidden`), and the Safari pointer-outside light-dismiss fallback (never set `display` unconditionally on `dialog` — scope to `dialog[open]`).
+- **Performance & Modern JS**: Load scripts with `defer` (deprioritize non-critical assets like `lucide.min.js` with `fetchpriority="low"`), apply `content-visibility: auto` + `contain-intrinsic-size` only to strictly below-the-fold pure-DOM blocks (NEVER ECharts containers), and prefer `arr.toSorted()` / `el.replaceChildren()` over `[...arr].sort()` / `el.innerHTML = ''`.
+
 ---
 
 ## 4. JavaScript Architecture (Controller Pattern)
@@ -66,6 +71,7 @@ Acts as the central application shell:
 - **Auto-Staleness Refresh**: Each tab tracks its last loaded timestamp in `this.tabLoadedAt`. If a user navigates back to a tab loaded more than 30 minutes ago, `main.js` automatically triggers a silent background refresh.
 
 ### 4.2 Shared Services
+- **`web/js/i18n.js`**: Bilingual UI manager (`i18n.pick(zh, en)`, `i18n.isEn()`, `i18n.isZh()`, `data-i18n` DOM bindings) driving language-aware labels, visibility (`data-zh-only`), and market color convention.
 - **`web/js/api.js`**: Centralized HTTP client. Automatically handles `status: "ok" | "warming_up" | "error"`.
 - **`web/js/charts.js`**: ECharts lifecycle manager, auto-resize handler, and unified theme configuration.
 - **`web/js/utils.js`**: Shared formatting, DOM helpers, and standard error rendering.

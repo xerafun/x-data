@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-全球宏观周期与公开金融数据看板 (by [XeraFun](https://github.com/xerafun))，基于 [FastAPI](https://fastapi.tiangolo.com/) 与 [AKShare](https://github.com/akfamily/akshare) 构建。
+全球宏观周期与公开金融数据看板 (by [XeraFun](https://github.com/xerafun))，基于 [FastAPI](https://fastapi.tiangolo.com/)、原生 Web UI、[ECharts](https://echarts.apache.org/)、Redis 与 PostgreSQL 构建，聚合多国官方监管/央行及公开市场数据源。
 
 - **线上访问**：[https://data.xerafun.com](https://data.xerafun.com)
 
@@ -12,7 +12,7 @@
 
 ## 核心功能
 
-- **Global 全球宏观**：宏观财经日历、全球主要股指对比（含美元强弱联动）、10 年滚动 PE 估值温度计、主要汇率、中国利率（LPR / 国债收益率）与美国利率（联邦基金利率 / 美债 / FOMC 点阵图）
+- **Global 全球宏观**：宏观财经日历、全球主要股指对比（含美元强弱联动）、10 年滚动 PE 估值温度计（覆盖纳指 100、标普 500、KRX KOSPI、沪深 300、恒生、恒生科技及中文模式下中证红利/中证消费）、美元基准主要汇率（含近 1 月相对强弱与点击弹窗 5 年日线走势）及 8 大经济体主权利率切换（美/中/欧/日/英/澳/加/韩政策利率、国债收益率与 FOMC 点阵图）
 - **13F 公开持仓**：SEC EDGAR 13F-HR 季度公开持仓聚合、共同重仓分布与 5×20% 等权参考模型历史对比（仅作历史研究对照，非投资建议）
 - **AI 产业周期**：覆盖 L0 能源电力至 L6 A 股核心标的的 7 层产业链动能监控、资本轮动监测、五维基准对比、泡沫温度计与云巨头 CapEx 晴雨表
 - **Gold 贵金属与大宗**：现货/期货行情、技术热度、金银比、10Y 美债/DXY/CPI 联动、中国央行与 SPDR ETF 储备、以及全球官方黄金储备与海外美债持有（TIC）Top 10 对照

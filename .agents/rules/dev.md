@@ -27,7 +27,7 @@ If multiple types are involved, read all relevant skills.
 After reading, briefly state the 2-3 most critical constraints from the guidelines that apply to this specific task. Example:
 - "Python 3.9 compatible syntax required"
 - "Mobile-first responsive design"
-- "Use `akshare_call_with_retry` for data fetching"
+- "Enforce timeouts, caching, and resilient error handling on upstream data fetches"
 
 ## 4. Proceed with Development
 
@@ -45,9 +45,11 @@ Before finishing, you **MUST** perform these final actions:
     -   "Did I update `analytics/models/`?" -> "If yes, is the change compatible with existing data?"
     -   "Does the code support both `sqlite://` and `postgres://` connection strings?"
 
-3.  **Resilience Review**:
+3.  **Resilience, i18n & JS Check**:
     -   "If the API fails, does the UI show an error?"
     -   "Are error messages centered?"
+    -   "Do user-facing UI changes preserve EN/ZH i18n parity (`i18n.pick`, `data-i18n`)?"
+    -   "Did modified JS files pass `node --check`?"
 
 4.  **Deployment Check**:
     -   Keep infrastructure configs and deployment scripts outside this repository; verify locally before production rollout.
