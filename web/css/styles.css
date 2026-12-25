@@ -6387,6 +6387,55 @@ body.modal-open {
     white-space: nowrap;
 }
 
+.fx-card-trend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 2px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border-light);
+    min-width: 0;
+}
+
+.fx-trend-window {
+    font-size: 10.5px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.fx-trend-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fx-trend-badge.is-strong {
+    color: var(--color-up, #ef4444);
+    background: rgba(239, 68, 68, 0.08);
+    background: color-mix(in srgb, var(--color-up, #ef4444) 10%, transparent);
+}
+
+.fx-trend-badge.is-weak {
+    color: var(--color-down, #16a34a);
+    background: rgba(22, 163, 74, 0.08);
+    background: color-mix(in srgb, var(--color-down, #16a34a) 10%, transparent);
+}
+
+.fx-trend-badge.is-flat {
+    color: var(--text-secondary);
+    background: var(--bg-subtle);
+}
+
 @media (max-width: 1024px) {
     .fx-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6404,6 +6453,14 @@ body.modal-open {
     }
     .fx-name {
         font-size: 12px;
+    }
+    .fx-card-trend {
+        padding-top: 5px;
+        gap: 4px;
+    }
+    .fx-trend-window,
+    .fx-trend-badge {
+        font-size: 10px;
     }
 }
 
