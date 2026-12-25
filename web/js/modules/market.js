@@ -707,22 +707,20 @@ class WesternMarketController {
         btn.onclick = () => {
             utils.showInfoModal(i18n.pick('全球主要汇率说明', 'Global FX Rates Notes'), i18n.pick(`
 <div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;">汇总全球核心外汇锚与常用人民币交叉汇率（数据源：公开外汇行情，约每 3–5 分钟刷新）：</p>
+    <p style="font-size: 14px; margin-bottom: 8px;">与下方 8 大经济体一一对应，统一以美元为基准报价（数据源：公开外汇行情，约每 3–5 分钟刷新）：</p>
     <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
         <li style="margin-bottom: 4px;"><b>美元指数 (DXY)</b>：衡量美元相对一篮子主要发达货币的强弱，是全球大类资产定价总锚。</li>
-        <li style="margin-bottom: 4px;"><b>离岸 / 在岸人民币 (USD/CNH, USD/CNY)</b>：离岸反映海外市场对人民币的即时定价与情绪，在岸反映境内银行间官方即期汇率；数字下降代表人民币升值。</li>
-        <li style="margin-bottom: 4px;"><b>美元 / 日元 (USD/JPY)</b>：全球套息交易（Carry Trade）核心风向标。</li>
-        <li style="margin-bottom: 4px;"><b>100日元 / 人民币 (100JPY/CNY)</b>：按中国银行常见外汇牌价惯例，统一按每 100 日元兑人民币展示。</li>
+        <li style="margin-bottom: 4px;"><b>统一以 1 美元兑换各国货币报价 (USD/XXX)</b>：覆盖中国 (CNY)、欧元区 (EUR)、日本 (JPY)、英国 (GBP)、澳大利亚 (AUD)、加拿大 (CAD) 与韩国 (KRW)，与下方 8 个经济体利率一一对应。</li>
+        <li style="margin-bottom: 4px;"><b>涨跌方向解读</b>：数值上升代表美元走强、对应货币走弱；数值下降代表对应货币相对美元升值。</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：悬停卡片可查看当日最高、最低及昨收参考价。</p>
 </div>`, `
 <div style="font-family: var(--font-sans); color: var(--text-primary); line-height: 1.5; white-space: normal;">
-    <p style="font-size: 14px; margin-bottom: 8px;">Core global FX anchors and key RMB crosses (refreshed every ~3–5 min):</p>
+    <p style="font-size: 14px; margin-bottom: 8px;">Aligned 1-to-1 with the 8 economies below, using a unified USD base (refreshed every ~3–5 min):</p>
     <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
         <li style="margin-bottom: 4px;"><b>US Dollar Index (DXY)</b>: Measures USD strength against major developed currencies.</li>
-        <li style="margin-bottom: 4px;"><b>USD/CNH &amp; USD/CNY</b>: Offshore and onshore RMB spot rates; lower values indicate RMB appreciation.</li>
-        <li style="margin-bottom: 4px;"><b>USD/JPY</b>: Key barometer for global carry trades.</li>
-        <li style="margin-bottom: 4px;"><b>100JPY/CNY</b>: Quoted per 100 JPY in RMB per standard convention.</li>
+        <li style="margin-bottom: 4px;"><b>All pairs are quoted per 1 USD (USD/XXX)</b>: Covers China (CNY), Eurozone (EUR), Japan (JPY), UK (GBP), Australia (AUD), Canada (CAD), and South Korea (KRW), matching the 8 economies below.</li>
+        <li style="margin-bottom: 4px;"><b>Direction guide</b>: Higher values mean USD strengthens (local currency weakens); lower values indicate local currency appreciation against USD.</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">Tip: Hover any card to view intraday high, low, and previous close.</p>
 </div>`));
@@ -771,16 +769,13 @@ class WesternMarketController {
 
         const fxNameEn = {
             'DXY': 'US Dollar Index',
-            'USD/CNH': 'USD / CNH (Offshore)',
-            'USD/CNY': 'USD / CNY (Onshore)',
-            'EUR/USD': 'EUR / USD',
+            'USD/CNY': 'USD / CNY',
+            'USD/EUR': 'USD / EUR',
             'USD/JPY': 'USD / JPY',
-            'GBP/USD': 'GBP / USD',
-            '100JPY/CNY': '100 JPY / CNY',
-            'HKD/CNY': 'HKD / CNY',
-            'AUD/USD': 'AUD / USD',
+            'USD/GBP': 'USD / GBP',
+            'USD/AUD': 'USD / AUD',
             'USD/CAD': 'USD / CAD',
-            'USD/CHF': 'USD / CHF'
+            'USD/KRW': 'USD / KRW'
         };
 
         container.innerHTML = data.items.map((item) => {
