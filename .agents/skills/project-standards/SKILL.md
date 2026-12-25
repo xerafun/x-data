@@ -35,7 +35,7 @@ Error > Misleading Data > Fake Data
 | Cached stale data (unlabeled) | Showing yesterday's price as current | Misleads trading decisions |
 | Mock data in production | `if DEBUG: return mock_data` | Can leak into production |
 | Placeholder text as data | `"Loading..."` that never updates | Infinite misleading state |
-| Stale high-volatility data | Using yesterday's price for Bitcoin/Gold | Misleads decision making (Time-Sensitive Integrity) |
+| Stale high-volatility data | Using yesterday's price for Gold/FX | Misleads decision making (Time-Sensitive Integrity) |
 
 ### Required Data Handling
 
@@ -69,14 +69,11 @@ element.textContent = price != null ? formatNumber(price) : '--';
 ```
 
 ### Data Source Requirements
-- **STRICT SOURCE POLICY**: Financial quotes and indicators MUST be fetched primarily via the **AkShare** library.
-- **STATUTORY FILINGS (SEC Form 13F-HR)**: Institutional holdings and whale investor tracking MUST be sourced from official SEC EDGAR Form 13F-HR quarterly filings. Verified quarterly filing datasets parsed from official SEC disclosures represent authoritative real data (NOT ungrounded mock data).
-- **EXCEPTION FOR BLOCKED APIS**: If an AkShare interface is strictly rate-limited or permanently blocked (e.g., US market spot data), direct HTTP requests to public JSON APIs (like EastMoney Push2 or Sina) are **PERMITTED** as a fallback, provided they are encapsulated within the `analytics/core/` infrastructure layer.
-- **FORBIDDEN**: Direct web HTML scraping, or reverse-engineering authenticated/private APIs.
-- If AkShare does not provide specific data, you MUST:
-  1. Use an alternative available indicator from AkShare.
-  2. Implement a custom calculation based on other available AkShare data.
-  3. Mark the data as unavailable rather than scraping it yourself.
+- **MULTI-SOURCE PRIORITY POLICY**:
+  1. **Official Regulatory, Central-Bank & Exchange Sources (Preferred)**: Source statutory filings and macro benchmarks directly from authoritative public endpoints whenever available (e.g., SEC EDGAR `13F-HR`, Federal Reserve / FRED, U.S. Treasury TIC, ECB, BoE, BoC, MoF Japan, KRX, BOC).
+  2. **Public Market JSON APIs**: Direct HTTP requests to public market feeds (e.g., Yahoo Finance, Sina, Tencent, EastMoney, Danjuan, ForexFactory) are permitted when paired with caching, explicit timeouts, rate-limiting/backoff, and optional forward-proxy fallback.
+  3. **Legacy Wrapper Libraries**: Where existing domestic modules still rely on helper libraries, wrap calls via `analytics/core/` retry/throttle utilities — never invoke raw unguarded calls in business modules.
+- **FORBIDDEN**: Bypassing authentication, paywalls, or CAPTCHAs, or fabricating/mocking missing data (mark data unavailable honestly instead).
 - Estimation/interpolation logic is **FORBIDDEN** unless:
   1. Clearly labeled as "Estimated" in the UI with visual distinction.
   2. Documented with calculation methodology.
@@ -122,12 +119,11 @@ For 24/7 markets (Crypto, Metals) or high-volatility assets:
 - Avoid cognitive overload: max 5-7 items per list visible without scrolling.
 
 ### 2.5 Color Semantics
-- Colors must convey meaning consistently:
-  | Context | Up/Positive | Down/Negative |
-  |:--------|:------------|:--------------|
-  | CN/HK Market | Red 🔴 | Green 🟢 |
-  | US Market | Green 🟢 | Red 🔴 |
-  | Crypto/Metals | Red 🔴 | Green 🟢 |
+- Colors dynamically follow the active UI language via `APP_CONFIG.colorMode`:
+  | UI Language Mode | `APP_CONFIG.colorMode` | Up / Positive | Down / Negative |
+  |:-----------------|:-----------------------|:--------------|:----------------|
+  | English (default) | `green-up-red-down` | Green 🟢 | Red 🔴 |
+  | Chinese (`?lang=zh`) | `red-up-green-down` | Red 🔴 | Green 🟢 |
 
 ---
 
@@ -216,10 +212,10 @@ For 24/7 markets (Crypto, Metals) or high-volatility assets:
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │                        BACKGROUND / WARMUP                       │
-│  ┌──────────────┐      ┌─────────┐      ┌─────────────────────────┐
-│  │  Scheduler   │ ───► │ AkShare │ ───► │  1. Redis Hot Cache     │
-│  │  (Periodic)  │      │  APIs   │      │  2. PostgreSQL Snapshot │
-│  └──────────────┘      └─────────┘      └────────────┬────────────┘
+│  ┌──────────────┐      ┌────────────┐   ┌─────────────────────────┐
+│  │  Scheduler   │ ───► │ Official / │ ─►│  1. Redis Hot Cache     │
+│  │  (Periodic)  │      │ Public APIs│   │  2. PostgreSQL Snapshot │
+│  └──────────────┘      └────────────┘   └────────────┬────────────┘
 └──────────────────────────────────────────────────────┼─────────────┘
                                                        │
 ┌──────────────────────────────────────────────────────┼─────────────┐
