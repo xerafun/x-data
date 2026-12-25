@@ -47,6 +47,9 @@ class AsiaMarketController {
             return;
         }
         this._lastDepositData = data;
+        if (window.marketController?.updateRatesSwitcherBadges) {
+            window.marketController.updateRatesSwitcherBadges();
+        }
 
         const fmt = (value) => Number(value).toFixed(2);
         const oneYear = items.find(item => item.tenor === '1年') || items[items.length - 1];
@@ -146,6 +149,9 @@ class AsiaMarketController {
         }
 
         this._lastLPRData = data;
+        if (window.marketController?.updateRatesSwitcherBadges) {
+            window.marketController.updateRatesSwitcherBadges();
+        }
         // Bind info button
         const infoBtn = document.getElementById('info-lpr');
         if (infoBtn) {
@@ -309,6 +315,9 @@ class AsiaMarketController {
 
     renderCNBonds(data) {
         this._lastCNBondsData = data;
+        if (window.marketController?.updateRatesSwitcherBadges) {
+            window.marketController.updateRatesSwitcherBadges();
+        }
         const container = document.getElementById('asia-bonds');
         if (!container) return;
 
@@ -891,6 +900,9 @@ class WesternMarketController {
         }
 
         this._lastUSPolicyData = data;
+        if (window.marketController?.updateRatesSwitcherBadges) {
+            window.marketController.updateRatesSwitcherBadges();
+        }
         const fmt = (value) => Number(value).toFixed(2);
         const lower = data.target_lower != null ? fmt(data.target_lower) : '--';
         const upper = fmt(data.target_upper);
@@ -1208,6 +1220,9 @@ class WesternMarketController {
 
     renderUSBondYields(data) {
         this._lastUSTreasuryData = data;
+        if (window.marketController?.updateRatesSwitcherBadges) {
+            window.marketController.updateRatesSwitcherBadges();
+        }
         const container = document.getElementById('western-treasury');
         if (!container) return;
 
@@ -1334,6 +1349,9 @@ Reflects long-run inflation expectations and term premium for sovereign debt sup
         html += `</div>`;
         container.innerHTML = html;
         container.style.display = 'block';
+        if (window.marketController?.activeRatesCountry && !['US', 'CN'].includes(window.marketController.activeRatesCountry)) {
+            window.marketController.renderGlobalRateCountry(window.marketController.activeRatesCountry);
+        }
     }
 
     renderUSLeaders(data) {
@@ -1642,6 +1660,10 @@ class MarketController {
         this.currentMacroPeriod = '20d';
         this.macroPeriodEventsBound = false;
         this.macroChart = null;
+        this.globalRatesData = null;
+        this.activeRatesCountry = (window.i18n && window.i18n.isEn()) ? 'US' : 'CN';
+        this._globalRatesRetryCount = 0;
+        this._globalRatesRetryTimer = null;
         window.marketController = this;
         window.asiaMarketController = this.asiaController;
         window.westernMarketController = this.westernController;
@@ -1663,17 +1685,351 @@ class MarketController {
             if (this.westernController?._lastDotPlotData) this.westernController.renderUSDotPlot(this.westernController._lastDotPlotData);
         } catch (e) {}
         try {
+            this.initRatesSwitcher();
+            if (!['US', 'CN'].includes(this.activeRatesCountry)) {
+                this.renderGlobalRateCountry(this.activeRatesCountry);
+            }
+        } catch (e) {}
+        try {
             if (this.chartController) this.chartController.onLangChange();
         } catch (e) {}
     }
 
     async loadData() {
+        this.initRatesSwitcher();
         await Promise.allSettled([
             this.asiaController.loadData(),
-            this.westernController.loadData()
+            this.westernController.loadData(),
+            this.loadGlobalRates()
         ]);
         if (this.chartController) {
             await this.chartController.loadData();
+        }
+    }
+
+    _getRatesCountriesMeta() {
+        return [
+            { code: 'US', flag: '🇺🇸', zh: '美国', en: 'US' },
+            { code: 'CN', flag: '🇨🇳', zh: '中国', en: 'CN' },
+            { code: 'EU', flag: '🇪🇺', zh: '欧元区', en: 'EU' },
+            { code: 'JP', flag: '🇯🇵', zh: '日本', en: 'JP' },
+            { code: 'UK', flag: '🇬🇧', zh: '英国', en: 'UK' },
+            { code: 'AU', flag: '🇦🇺', zh: '澳大利亚', en: 'AU' },
+            { code: 'CA', flag: '🇨🇦', zh: '加拿大', en: 'CA' },
+            { code: 'KR', flag: '🇰🇷', zh: '韩国', en: 'KR' }
+        ];
+    }
+
+    _escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    initRatesSwitcher() {
+        const container = document.getElementById('rates-country-switcher');
+        if (!container) return;
+        const isEn = window.i18n && window.i18n.isEn();
+        const list = this._getRatesCountriesMeta();
+
+        container.innerHTML = list.map((item) => {
+            const active = item.code === this.activeRatesCountry;
+            const label = isEn ? item.en : item.zh;
+            return `<button type="button" class="rates-pill${active ? ' active' : ''}" role="tab" aria-selected="${active}" data-country="${item.code}"><span class="rates-pill-flag" aria-hidden="true">${item.flag}</span><span class="rates-pill-name">${label}</span><span class="rates-pill-val" data-rate-badge="${item.code}"></span></button>`;
+        }).join('');
+
+        container.querySelectorAll('.rates-pill').forEach((btn) => {
+            btn.addEventListener('click', () => this.selectRatesCountry(btn.dataset.country));
+        });
+
+        this.updateRatesSwitcherBadges();
+        this.selectRatesCountry(this.activeRatesCountry);
+    }
+
+    selectRatesCountry(code) {
+        const valid = this._getRatesCountriesMeta().some(c => c.code === code);
+        this.activeRatesCountry = valid ? code : ((window.i18n && window.i18n.isEn()) ? 'US' : 'CN');
+
+        document.querySelectorAll('#rates-country-switcher .rates-pill').forEach((btn) => {
+            const isActive = btn.dataset.country === this.activeRatesCountry;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+
+        const panelUS = document.getElementById('rates-panel-us');
+        const panelCN = document.getElementById('rates-panel-cn');
+        const panelGlobal = document.getElementById('rates-panel-global');
+
+        if (panelUS) panelUS.style.display = this.activeRatesCountry === 'US' ? '' : 'none';
+        if (panelCN) panelCN.style.display = this.activeRatesCountry === 'CN' ? '' : 'none';
+        if (panelGlobal) panelGlobal.style.display = !['US', 'CN'].includes(this.activeRatesCountry) ? '' : 'none';
+
+        if (this.activeRatesCountry === 'US') {
+            requestAnimationFrame(() => {
+                const dotEl = document.getElementById('western-dot-plot-chart');
+                if (dotEl && window.echarts) {
+                    const chart = window.echarts.getInstanceByDom(dotEl);
+                    if (chart) chart.resize();
+                }
+            });
+        } else if (!['US', 'CN'].includes(this.activeRatesCountry)) {
+            this.renderGlobalRateCountry(this.activeRatesCountry);
+        }
+    }
+
+    _getCN10YYield() {
+        const yc = this.asiaController?._lastCNBondsData?.yield_curve;
+        if (!yc) return null;
+        if (Array.isArray(yc)) {
+            const match = yc.find(item => String(item?.period || item?.name || '').toUpperCase().includes('10Y'));
+            const v = match ? parseFloat(match.yield ?? match.value) : NaN;
+            return Number.isFinite(v) ? v : null;
+        }
+        const raw = yc['10y'] ?? yc['10Y'] ?? yc['10y_yield'];
+        const v = parseFloat(raw);
+        return Number.isFinite(v) ? v : null;
+    }
+
+    updateRatesSwitcherBadges() {
+        const isEn = window.i18n && window.i18n.isEn();
+        const fmtRate = (v) => `${(Math.round(Number(v) * 100) / 100).toFixed(2)}%`;
+        const setBadge = (code, text, title) => {
+            const el = document.querySelector(`[data-rate-badge="${code}"]`);
+            if (el) el.textContent = text || '';
+            const btn = document.querySelector(`#rates-country-switcher .rates-pill[data-country="${code}"]`);
+            if (btn && title) btn.setAttribute('title', title);
+        };
+
+        // 统一规则：全部 8 个经济体均显示 10Y 国债收益率（缺失时兜底政策利率 / 1Y LPR）
+        const us10y = this._getUS10YYield();
+        const usPol = this.westernController?._lastUSPolicyData;
+        if (us10y != null) {
+            setBadge('US', fmtRate(us10y), isEn ? '10Y Treasury Yield' : '10年期美债收益率');
+        } else if (usPol && usPol.target_upper != null) {
+            setBadge('US', fmtRate(usPol.target_upper), isEn ? 'Fed Funds Upper' : '联邦基金利率上限');
+        }
+
+        const cn10y = this._getCN10YYield();
+        const cnLpr1y = this.asiaController?._lastLPRData?.lpr_1y;
+        if (cn10y != null) {
+            setBadge('CN', fmtRate(cn10y), isEn ? '10Y CGB Yield' : '10年期国债收益率');
+        } else if (cnLpr1y != null && Number.isFinite(Number(cnLpr1y))) {
+            setBadge('CN', fmtRate(cnLpr1y), isEn ? '1Y LPR' : '1年期 LPR');
+        }
+
+        const countries = this.globalRatesData?.countries || {};
+        ['EU', 'JP', 'UK', 'AU', 'CA', 'KR'].forEach((code) => {
+            const entry = countries[code];
+            const y10 = entry?.bonds?.y10;
+            if (y10 != null && Number.isFinite(Number(y10))) {
+                setBadge(code, fmtRate(y10), isEn ? '10Y Gov. Bond Yield' : '10年期国债收益率');
+            } else {
+                const pr = entry?.policy_rate;
+                if (pr && pr.value != null && Number.isFinite(Number(pr.value))) {
+                    setBadge(code, fmtRate(pr.value), isEn ? pr.label_en : pr.label_zh);
+                }
+            }
+        });
+    }
+
+    _getUS10YYield() {
+        const data = this.westernController?._lastUSTreasuryData;
+        const metrics = Array.isArray(data) ? data : (data?.metrics || []);
+        for (const item of metrics) {
+            const nm = String(item?.name || '');
+            if (nm.includes('10年期') || nm.includes('10Y Treasury') || (nm.includes('10Y') && !nm.includes('2Y'))) {
+                const v = parseFloat(item.value);
+                if (Number.isFinite(v)) return v;
+            }
+        }
+        return null;
+    }
+
+    async loadGlobalRates() {
+        try {
+            const data = await api.getGlobalRates();
+            if (data && data._warming_up) {
+                this._globalRatesRetryCount = (this._globalRatesRetryCount || 0) + 1;
+                if (this._globalRatesRetryCount <= 6 && !this._globalRatesRetryTimer) {
+                    this._globalRatesRetryTimer = setTimeout(() => {
+                        this._globalRatesRetryTimer = null;
+                        this.loadGlobalRates();
+                    }, 4000);
+                }
+                return;
+            }
+            this._globalRatesRetryCount = 0;
+            if (data && !data.error && !data._error && data.countries) {
+                this.globalRatesData = data;
+                this.updateRatesSwitcherBadges();
+                if (!['US', 'CN'].includes(this.activeRatesCountry)) {
+                    this.renderGlobalRateCountry(this.activeRatesCountry);
+                }
+            }
+        } catch (error) {
+            console.error('加载全球央行利率失败:', error);
+        }
+    }
+
+    renderGlobalRateCountry(code) {
+        const policyCard = document.getElementById('global-rate-policy-card');
+        const bondsCard = document.getElementById('global-rate-bonds-card');
+        if (!policyCard || !bondsCard) return;
+
+        const isEn = window.i18n && window.i18n.isEn();
+        const entry = this.globalRatesData?.countries?.[code];
+
+        if (!this.globalRatesData) {
+            const loadingMsg = isEn ? 'Loading...' : '加载中...';
+            policyCard.innerHTML = `<div class="loading">${loadingMsg}</div>`;
+            bondsCard.innerHTML = `<div class="loading">${loadingMsg}</div>`;
+            return;
+        }
+
+        if (!entry || entry.error) {
+            const errMsg = isEn ? 'Data temporarily unavailable' : '数据暂时不可用';
+            policyCard.innerHTML = `<div class="loading error">${errMsg}</div>`;
+            bondsCard.innerHTML = `<div class="loading error">${errMsg}</div>`;
+            return;
+        }
+
+        const pr = entry.policy_rate;
+        const bd = entry.bonds;
+        const countryName = isEn ? entry.name_en : entry.name_zh;
+        const bankName = isEn ? entry.central_bank_en : entry.central_bank_zh;
+
+        const cadenceBadge = (cadence) => {
+            if (cadence === 'monthly') return isEn ? 'Monthly' : '月度';
+            return isEn ? 'Daily' : '日频';
+        };
+
+        const fmtBp = (bp, suffix = 'bp') => {
+            if (bp == null || !Number.isFinite(Number(bp))) return '--';
+            const n = Number(bp);
+            if (Math.abs(n) < 0.05) return isEn ? 'Unch' : '持平';
+            const sign = n > 0 ? '+' : '';
+            const clean = Number.isInteger(n) ? n.toFixed(0) : n.toFixed(1);
+            return `${sign}${clean}${suffix}`;
+        };
+
+        const getBpClass = (bp) => {
+            const n = Number(bp);
+            if (!Number.isFinite(n) || Math.abs(n) < 0.05) return '';
+            return window.APP_CONFIG ? window.APP_CONFIG.getChangeClass(n) : (n > 0 ? 'text-up' : 'text-down');
+        };
+
+        // Left Card: Policy Rate & US 10Y Spread Comparison
+        const us10y = this._getUS10YYield();
+        const local10y = bd?.y10 != null ? Number(bd.y10) : null;
+        let vsUs10yText = '--';
+        let vsUs10yCls = '';
+        if (local10y != null && us10y != null) {
+            const diffBp = Math.round((local10y - us10y) * 100);
+            vsUs10yText = `${diffBp > 0 ? '+' : ''}${diffBp}bp`;
+            vsUs10yCls = diffBp > 0 ? 'text-up' : diffBp < 0 ? 'text-down' : '';
+        }
+
+        if (pr) {
+            const chgBp = pr.change_bp;
+            const chgLabel = pr.cadence === 'monthly'
+                ? `${fmtBp(chgBp)} ${isEn ? 'MoM' : '环比'}`
+                : fmtBp(chgBp);
+            const effText = pr.cadence === 'monthly'
+                ? (isEn ? `Period: ${pr.as_of}` : `统计月：${pr.as_of}`)
+                : (isEn
+                    ? `Last move: ${pr.effective_date || '--'} · As of ${pr.as_of || '--'}`
+                    : `上次调整：${pr.effective_date || '--'} · 截至 ${pr.as_of || '--'}`);
+
+            policyCard.innerHTML = `
+                <div class="card-header rates-card-header">
+                    <div class="card-title">${entry.flag} ${this._escapeHtml(countryName)} · ${this._escapeHtml(bankName)}</div>
+                </div>
+                <div class="global-rate-hero">
+                    <div class="global-rate-label-row">
+                        <span class="global-rate-label">${this._escapeHtml(isEn ? pr.label_en : pr.label_zh)}</span>
+                        <span class="global-rate-cadence">${cadenceBadge(pr.cadence)}</span>
+                    </div>
+                    <div class="global-rate-val-row">
+                        <span class="global-rate-val">${Number(pr.value).toFixed(2)}%</span>
+                        <span class="global-rate-chg ${getBpClass(chgBp)}">${chgLabel}</span>
+                    </div>
+                    <div class="global-rate-meta">${this._escapeHtml(effText)}</div>
+                </div>
+                <div class="global-rate-spread-row">
+                    <div class="global-rate-stat">
+                        <span class="global-rate-stat-label">${isEn ? '10Y Gov. Bond' : '10年期国债'}</span>
+                        <span class="global-rate-stat-val">${local10y != null ? `${local10y.toFixed(3)}%` : '--'}</span>
+                    </div>
+                    <div class="global-rate-stat">
+                        <span class="global-rate-stat-label">${isEn ? `${entry.short_en}–US 10Y Spread` : `${entry.short_zh}–美债 10Y 利差`}</span>
+                        <span class="global-rate-stat-val ${vsUs10yCls}">${vsUs10yText}</span>
+                    </div>
+                </div>
+                <div class="global-rate-footnote">
+                    <span>${isEn ? 'Source:' : '来源：'} ${this._escapeHtml(pr.source || '--')}</span>
+                    <span>${pr.cadence === 'monthly' ? (isEn ? 'Monthly OECD/official series' : '官方/OECD 月度统计序列') : (isEn ? 'Official central bank data' : '央行官方披露')}</span>
+                </div>
+            `;
+        } else {
+            policyCard.innerHTML = `
+                <div class="card-header rates-card-header">
+                    <div class="card-title">${entry.flag} ${this._escapeHtml(countryName)} · ${this._escapeHtml(bankName)}</div>
+                </div>
+                <div class="loading error">${isEn ? 'Policy rate unavailable' : '政策利率暂无数据'}</div>
+            `;
+        }
+
+        // Right Card: Sovereign Bond Curve & Term Spread
+        if (bd && Array.isArray(bd.items) && bd.items.length > 0) {
+            const spread = bd.spread;
+            let spreadHtml = '';
+            if (spread && spread.value != null) {
+                const sv = Number(spread.value);
+                const slopeNote = sv < 0
+                    ? (isEn ? 'Inverted yield curve' : '收益率曲线倒挂')
+                    : sv < 0.25
+                        ? (isEn ? 'Flat yield curve' : '收益率曲线偏平')
+                        : (isEn ? 'Normal upward-sloping curve' : '收益率曲线形态正常');
+                const slopeColor = sv < 0 ? 'var(--color-down, var(--accent-red))' : 'var(--text-primary)';
+                spreadHtml = `
+                    <div style="font-size: 12px; padding: 10px 8px 4px; color: var(--text-secondary); border-top: 1px solid var(--border-light); text-align: center; margin-top: 10px;">
+                        <div>${this._escapeHtml(spread.label)} ${isEn ? 'Term Spread:' : '期限利差:'} <span style="font-weight: 700; font-family: var(--font-mono);">${sv > 0 ? '+' : ''}${sv.toFixed(3)}%</span></div>
+                        <div style="margin-top: 4px; color: ${slopeColor};">${slopeNote}</div>
+                    </div>
+                `;
+            }
+
+            bondsCard.innerHTML = `
+                <div class="card-header rates-card-header rates-card-header-split">
+                    <div class="card-title">${this._escapeHtml(isEn ? bd.title_en : bd.title_zh)}</div>
+                    <span class="global-rate-cadence">${cadenceBadge(bd.cadence)}</span>
+                </div>
+                <div class="bond-scroll" style="flex-wrap: wrap;">
+                    ${bd.items.map((it) => `
+                        <div class="bond-item" style="flex: 1 0 92px;">
+                            <span class="bond-name">${this._escapeHtml(it.tenor)}</span>
+                            <span class="bond-rate">${Number(it.yield).toFixed(3)}%</span>
+                            <span class="bond-change ${getBpClass(it.change_bp)}" style="font-size: 10px; display: block;">
+                                ${fmtBp(it.change_bp)}
+                            </span>
+                        </div>
+                    `).join('')}
+                </div>
+                ${spreadHtml}
+                <div class="global-rate-footnote">
+                    <span>${isEn ? 'Source:' : '来源：'} ${this._escapeHtml(bd.source || '--')}</span>
+                    <span>${isEn ? 'As of' : '截至'} ${this._escapeHtml(bd.as_of || '--')}</span>
+                </div>
+            `;
+        } else {
+            bondsCard.innerHTML = `
+                <div class="card-header rates-card-header">
+                    <div class="card-title">${this._escapeHtml(countryName)} ${isEn ? 'Gov. Bond Yields' : '国债收益率'}</div>
+                </div>
+                <div class="loading error">${isEn ? 'Bond yield data unavailable' : '国债收益率暂无数据'}</div>
+            `;
         }
     }
 

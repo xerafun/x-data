@@ -219,28 +219,15 @@
                     <div class="loading" data-i18n="common.loading">Loading...</div>
                 </div>
 
-                <!-- 中美基准利率与国债收益率并排对照 -->
-                <div class="rates-grid">
-                    <!-- 中国利率 · LPR 与国债 -->
-                    <div class="card rates-card">
-                        <div class="card-header rates-card-header">
-                            <div class="card-title" data-i18n="global.cn_rates_title">China Rates · LPR &amp; CGB</div>
-                            <button class="info-btn" id="info-lpr" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="14"></i></button>
-                        </div>
-                        <div id="macro-lpr">
-                            <div class="loading" data-i18n="common.loading">Loading...</div>
-                        </div>
-                        <div id="asia-deposit-rates"></div>
-                        <div class="rates-subhead" data-i18n="global.cn_bonds_sub">China Gov. Bond Yields</div>
-                        <div id="asia-bonds">
-                            <div class="loading" data-i18n="common.loading">Loading...</div>
-                        </div>
-                    </div>
+                <!-- 全球央行利率与国债收益率切换栏 -->
+                <div class="rates-switcher-label" data-i18n="global.rates_switcher_label">Sovereign Rates · 10Y Gov. Bond Yield</div>
+                <div id="rates-country-switcher" class="rates-switcher" role="tablist" data-i18n-aria="global.rates_switcher_aria" aria-label="Select country or region rates"></div>
 
-                    <!-- 美国利率 · 联邦基金与美债 -->
+                <!-- 🇺🇸 美国：左(政策利率+贷款+美债) / 右(FOMC点阵图) -->
+                <div id="rates-panel-us" class="rates-grid rates-panel">
                     <div class="card rates-card">
                         <div class="card-header rates-card-header">
-                            <div class="card-title" data-i18n="global.us_rates_title">US Rates · Fed Funds &amp; Treasuries</div>
+                            <div class="card-title" data-i18n="global.us_policy_title">US Policy &amp; Treasury Yields</div>
                             <button class="info-btn" id="info-western-treasury" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="16"></i></button>
                         </div>
                         <div id="western-policy-rate"></div>
@@ -248,9 +235,11 @@
                         <div id="western-treasury">
                             <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
-                        <div class="rates-subhead rates-subhead-split">
+                    </div>
+                    <div class="card rates-card">
+                        <div class="card-header rates-card-header rates-card-header-split">
                             <div class="rates-subhead-title">
-                                <span data-i18n="global.dot_plot_sub">FOMC Rate Projection Dot Plot</span>
+                                <span class="card-title" data-i18n="global.dot_plot_sub">FOMC Rate Projection Dot Plot</span>
                                 <span class="comparison-date-badge" id="dot-plot-date-badge" style="display:none;"></span>
                             </div>
                             <button class="info-btn" id="info-western-dot-plot" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="14"></i></button>
@@ -259,6 +248,38 @@
                         <div id="western-dot-plot-chart" class="dot-plot-chart">
                             <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
+                    </div>
+                </div>
+
+                <!-- 🇨🇳 中国：左(LPR+存款利率) / 右(国债收益率曲线) -->
+                <div id="rates-panel-cn" class="rates-grid rates-panel" style="display:none;">
+                    <div class="card rates-card">
+                        <div class="card-header rates-card-header">
+                            <div class="card-title" data-i18n="global.cn_policy_title">China Policy &amp; Deposit Rates</div>
+                            <button class="info-btn" id="info-lpr" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="14"></i></button>
+                        </div>
+                        <div id="macro-lpr">
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
+                        </div>
+                        <div id="asia-deposit-rates"></div>
+                    </div>
+                    <div class="card rates-card">
+                        <div class="card-header rates-card-header">
+                            <div class="card-title" data-i18n="global.cn_bonds_sub">China Gov. Bond Yields</div>
+                        </div>
+                        <div id="asia-bonds">
+                            <div class="loading" data-i18n="common.loading">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 🇪🇺 / 🇯🇵 / 🇬🇧 / 🇦🇺 / 🇨🇦 / 🇰🇷 通用双栏面板 -->
+                <div id="rates-panel-global" class="rates-grid rates-panel" style="display:none;">
+                    <div class="card rates-card" id="global-rate-policy-card">
+                        <div class="loading" data-i18n="common.loading">Loading...</div>
+                    </div>
+                    <div class="card rates-card" id="global-rate-bonds-card">
+                        <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
                 </div>
             </div>

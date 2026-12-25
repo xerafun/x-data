@@ -6553,3 +6553,196 @@ body.modal-open {
     }
 }
 
+/* Global Sovereign Rates Country Switcher */
+.rates-switcher-label {
+    margin-top: 14px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    letter-spacing: 0.2px;
+}
+
+.rates-switcher {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+.rates-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-subtle, #f3f4f6);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rates-pill:hover {
+    border-color: var(--text-tertiary);
+    color: var(--text-primary);
+}
+
+.rates-pill.active {
+    background: var(--primary, #0a0a0a);
+    border-color: var(--primary, #0a0a0a);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.rates-pill-flag {
+    font-size: 13px;
+    line-height: 1;
+}
+
+.rates-pill-val {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.85;
+}
+
+.rates-pill.active .rates-pill-val {
+    color: rgba(255, 255, 255, 0.92);
+    opacity: 1;
+}
+
+.rates-card-header-split {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.global-rate-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--bg-subtle, #f8fafc);
+    border: 1px solid var(--border-light);
+}
+
+.global-rate-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.global-rate-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.global-rate-cadence {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-card, #ffffff);
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.global-rate-val-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.global-rate-val {
+    font-family: var(--font-mono);
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.global-rate-chg {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--bg-card, #ffffff);
+    border: 1px solid var(--border-light);
+}
+
+.global-rate-meta {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.global-rate-spread-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.global-rate-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 11px;
+    border-radius: 6px;
+    background: var(--bg-subtle, #f8fafc);
+    border: 1px solid var(--border-light);
+}
+
+.global-rate-stat-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.global-rate-stat-val {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.global-rate-footnote {
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--text-tertiary);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+    .rates-switcher {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .rates-pill {
+        padding: 5px 10px;
+        font-size: 11.5px;
+    }
+    .global-rate-val {
+        font-size: 28px;
+    }
+}
+
