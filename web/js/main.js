@@ -428,6 +428,11 @@ class App {
         }
 
         this.loadingTabs.add(targetTab);
+        const tabSectionEl = document.getElementById(targetTab);
+        const isRefreshingLoaded = this.loadedTabs.has(targetTab) && tabSectionEl;
+        if (isRefreshingLoaded) {
+            tabSectionEl.classList.add('is-refreshing');
+        }
         this.currentCycleTimes = [];
         this.currentCycleStale = false;
 
@@ -492,6 +497,9 @@ class App {
             console.error(`刷新 [${targetTab}] 数据失败:`, error);
             isLoadedOk = false;
         } finally {
+            if (isRefreshingLoaded) {
+                tabSectionEl.classList.remove('is-refreshing');
+            }
             if (forceBackend) {
                 api.endForceRefresh();
             }

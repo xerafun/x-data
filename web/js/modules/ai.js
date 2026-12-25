@@ -9,6 +9,9 @@ class AIMarketController {
     }
 
     async loadData() {
+        if (!this._lastData) {
+            utils.renderSkeleton('ai-container', 'ai');
+        }
         try {
             const data = await api.getAIOverview();
             this.renderOverview(data);

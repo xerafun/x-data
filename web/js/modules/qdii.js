@@ -25,9 +25,8 @@ class QDIIController {
 
     async loadData() {
         const container = document.getElementById('qdii-table-container');
-        if (container) {
-            container.innerHTML = '<div class="loading"><i data-lucide="loader-2" class="spin"></i> 数据加载中...</div>';
-            if (window.lucide) lucide.createIcons();
+        if (container && (!this.rawFunds || this.rawFunds.length === 0)) {
+            utils.renderSkeleton('qdii-table-container', 'qdii');
         }
 
         try {

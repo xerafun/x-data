@@ -592,6 +592,190 @@ class Utils {
         };
     }
 
+    /**
+     * Build lightweight pure-CSS skeleton HTML matching each module's layout.
+     * @param {'qdii'|'sec13f'|'ai'|'calendar'|'fx'|'chart'|'list'} variant
+     */
+    static getSkeletonHtml(variant = 'list') {
+        switch (variant) {
+            case 'qdii': {
+                const rows = Array.from({ length: 8 }, (_, i) => `
+                    <div class="sk-table-row">
+                        <div class="sk-row-left">
+                            <div class="sk-row-stack">
+                                <span class="sk sk-line" style="width: ${i % 2 === 0 ? 52 : 44}%; max-width: 240px;"></span>
+                                <div class="sk-row-meta">
+                                    <span class="sk sk-pill" style="width: 48px;"></span>
+                                    <span class="sk sk-pill" style="width: 64px;"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sk-row-right">
+                            <div class="sk-col-metric sk-hide-sm">
+                                <span class="sk sk-line-sm" style="width: 44px;"></span>
+                                <span class="sk sk-line" style="width: 58px;"></span>
+                            </div>
+                            <div class="sk-col-metric sk-hide-sm">
+                                <span class="sk sk-line-sm" style="width: 40px;"></span>
+                                <span class="sk sk-line" style="width: 52px;"></span>
+                            </div>
+                            <div class="sk-col-metric">
+                                <span class="sk sk-line-sm" style="width: 36px;"></span>
+                                <span class="sk sk-line-lg" style="width: 64px;"></span>
+                            </div>
+                        </div>
+                    </div>`).join('');
+                return `<div class="sk-table-wrap" aria-hidden="true"><div class="sk-table-card">${rows}</div></div>`;
+            }
+            case 'sec13f': {
+                const rows = Array.from({ length: 8 }, (_, i) => `
+                    <div class="sk-table-row">
+                        <div class="sk-row-left">
+                            <span class="sk sk-avatar"></span>
+                            <div class="sk-row-stack">
+                                <span class="sk sk-line" style="width: ${i % 2 === 0 ? 48 : 38}%; max-width: 220px;"></span>
+                                <div class="sk-row-meta">
+                                    <span class="sk sk-line-sm" style="width: 84px;"></span>
+                                    <span class="sk sk-pill sk-hide-sm" style="width: 54px;"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sk-row-right">
+                            <div class="sk-col-metric sk-hide-sm">
+                                <span class="sk sk-line" style="width: 110px;"></span>
+                            </div>
+                            <div class="sk-col-metric">
+                                <span class="sk sk-line-lg" style="width: 66px;"></span>
+                                <span class="sk sk-line-sm" style="width: 42px;"></span>
+                            </div>
+                            <span class="sk sk-pill sk-hide-sm" style="width: 56px; height: 26px;"></span>
+                        </div>
+                    </div>`).join('');
+                return `
+                    <div class="sk-table-wrap" aria-hidden="true">
+                        <div class="sk-toolbar-bar">
+                            <div style="display:flex; gap:14px; align-items:center;">
+                                <span class="sk sk-line" style="width: 110px;"></span>
+                                <span class="sk sk-line sk-hide-sm" style="width: 120px;"></span>
+                            </div>
+                            <span class="sk sk-pill sk-hide-sm" style="width: 140px; height: 22px;"></span>
+                        </div>
+                        <div class="sk-table-card">${rows}</div>
+                        <div class="sk-panel-card" style="height: 300px;">
+                            <div class="sk-chart-head">
+                                <span class="sk sk-line-lg" style="width: 180px;"></span>
+                                <span class="sk sk-pill" style="width: 120px; height: 24px;"></span>
+                            </div>
+                            <div class="sk-chart-bars">
+                                <span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span>
+                                <span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span>
+                                <span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span>
+                                <span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span>
+                            </div>
+                        </div>
+                    </div>`;
+            }
+            case 'ai': {
+                const layers = Array.from({ length: 6 }, () => `
+                    <div class="sk-panel-card">
+                        <div class="sk-fx-row">
+                            <span class="sk sk-line" style="width: 42%;"></span>
+                            <span class="sk sk-pill" style="width: 46px;"></span>
+                        </div>
+                        <span class="sk sk-line-sm" style="width: 85%;"></span>
+                        <span class="sk sk-line-sm" style="width: 72%;"></span>
+                        <span class="sk sk-line-sm" style="width: 60%;"></span>
+                    </div>`).join('');
+                return `
+                    <div class="sk-ai-wrap" aria-hidden="true">
+                        <div class="sk-panel-card" style="padding: 20px;">
+                            <div class="sk-chart-head">
+                                <span class="sk sk-line-lg" style="width: 210px;"></span>
+                                <span class="sk sk-pill" style="width: 88px; height: 22px;"></span>
+                            </div>
+                            <span class="sk sk-line" style="width: 68%; max-width: 520px;"></span>
+                            <span class="sk sk-line-sm" style="width: 48%; max-width: 360px;"></span>
+                        </div>
+                        <div class="sk-ai-two-col">
+                            <div class="sk-panel-card" style="height: 220px;">
+                                <span class="sk sk-line" style="width: 140px;"></span>
+                                <div class="sk-chart-bars">
+                                    <span class="sk sk-line-sm" style="width: 100%;"></span>
+                                    <span class="sk sk-line-sm" style="width: 82%;"></span>
+                                    <span class="sk sk-line-sm" style="width: 64%;"></span>
+                                </div>
+                            </div>
+                            <div class="sk-panel-card" style="height: 220px;">
+                                <span class="sk sk-line" style="width: 140px;"></span>
+                                <div class="sk-chart-bars">
+                                    <span class="sk sk-line-sm" style="width: 100%;"></span>
+                                    <span class="sk sk-line-sm" style="width: 76%;"></span>
+                                    <span class="sk sk-line-sm" style="width: 58%;"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sk-ai-layers">${layers}</div>
+                    </div>`;
+            }
+            case 'calendar':
+                return `
+                    <div class="sk-calendar-bar" aria-hidden="true">
+                        <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+                            <span class="sk sk-pill" style="width: 56px; height: 20px;"></span>
+                            <span class="sk sk-line" style="width: 42%; max-width: 240px;"></span>
+                        </div>
+                        <span class="sk sk-line-sm" style="width: 82px;"></span>
+                    </div>`;
+            case 'fx':
+                return Array.from({ length: 8 }, () => `
+                    <div class="sk-fx-card" aria-hidden="true">
+                        <div class="sk-fx-row">
+                            <span class="sk sk-line" style="width: 52%;"></span>
+                            <span class="sk sk-line-sm" style="width: 46px;"></span>
+                        </div>
+                        <div class="sk-fx-row">
+                            <span class="sk sk-line-lg" style="width: 74px;"></span>
+                            <span class="sk sk-line-sm" style="width: 42px;"></span>
+                        </div>
+                        <div class="sk-fx-row">
+                            <span class="sk sk-line-sm" style="width: 34px;"></span>
+                            <span class="sk sk-pill" style="width: 78px; height: 16px;"></span>
+                        </div>
+                    </div>`).join('');
+            case 'chart':
+                return `
+                    <div class="sk-chart-area" aria-hidden="true">
+                        <div class="sk-chart-head">
+                            <span class="sk sk-line" style="width: 140px;"></span>
+                            <span class="sk sk-pill" style="width: 96px;"></span>
+                        </div>
+                        <div class="sk-chart-bars">
+                            <span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span>
+                            <span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span>
+                            <span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span>
+                            <span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span>
+                        </div>
+                    </div>`;
+            default: {
+                const rows = Array.from({ length: 5 }, (_, i) => `
+                    <div class="sk-list-row">
+                        <span class="sk sk-line" style="width: ${i % 2 === 0 ? 48 : 38}%;"></span>
+                        <span class="sk sk-line" style="width: 64px;"></span>
+                    </div>`).join('');
+                return `<div class="sk-list-stack" aria-hidden="true">${rows}</div>`;
+            }
+        }
+    }
+
+    static renderSkeleton(containerId, variant = 'list') {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        Utils.clearWarmingUpTimer(containerId);
+        container.classList.remove('loading');
+        container.setAttribute('aria-busy', 'true');
+        container.innerHTML = Utils.getSkeletonHtml(variant);
+    }
+
     // 颜色工具
     static color = {
         // 根据数值获取颜色 (统一红涨绿跌)

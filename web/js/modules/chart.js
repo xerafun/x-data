@@ -587,8 +587,8 @@ Disclaimer: For informational and research purposes only. Not investment advice.
             window.charts.charts.delete('valuation-chart');
         }
 
-        // 2. 呈现加载状态
-        container.innerHTML = '<div class="loading">Loading...</div>';
+        // 2. 呈现加载骨架状态
+        utils.renderSkeleton('valuation-chart', 'chart');
         if (summaryContainer) {
             summaryContainer.innerHTML = `<span style="color: var(--text-secondary);">${i18n.pick('正在获取估值数据...', 'Loading valuation data...')}</span>`;
         }

@@ -116,7 +116,20 @@
 
             <!-- 持仓模块主容器 -->
             <div id="sec13f-container">
-                <div class="loading"><i data-lucide="loader-2" class="spin"></i> <span data-i18n="common.loading_data">Loading data...</span></div>
+                <div class="sk-table-wrap" aria-hidden="true">
+                    <div class="sk-toolbar-bar">
+                        <span class="sk sk-line" style="width: 180px;"></span>
+                        <span class="sk sk-pill sk-hide-sm" style="width: 140px; height: 22px;"></span>
+                    </div>
+                    <div class="sk-table-card">
+                        <div class="sk-table-row"><div class="sk-row-left"><span class="sk sk-avatar"></span><div class="sk-row-stack"><span class="sk sk-line" style="width: 44%;"></span><span class="sk sk-line-sm" style="width: 28%;"></span></div></div><span class="sk sk-line-lg" style="width: 66px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><span class="sk sk-avatar"></span><div class="sk-row-stack"><span class="sk sk-line" style="width: 38%;"></span><span class="sk sk-line-sm" style="width: 24%;"></span></div></div><span class="sk sk-line-lg" style="width: 66px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><span class="sk sk-avatar"></span><div class="sk-row-stack"><span class="sk sk-line" style="width: 48%;"></span><span class="sk sk-line-sm" style="width: 30%;"></span></div></div><span class="sk sk-line-lg" style="width: 66px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><span class="sk sk-avatar"></span><div class="sk-row-stack"><span class="sk sk-line" style="width: 42%;"></span><span class="sk sk-line-sm" style="width: 26%;"></span></div></div><span class="sk sk-line-lg" style="width: 66px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><span class="sk sk-avatar"></span><div class="sk-row-stack"><span class="sk sk-line" style="width: 36%;"></span><span class="sk sk-line-sm" style="width: 22%;"></span></div></div><span class="sk sk-line-lg" style="width: 66px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><span class="sk sk-avatar"></span><div class="sk-row-stack"><span class="sk sk-line" style="width: 46%;"></span><span class="sk sk-line-sm" style="width: 28%;"></span></div></div><span class="sk sk-line-lg" style="width: 66px;"></span></div>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -127,7 +140,13 @@
             <!-- 全球宏观财经日历 (无标题直接展示) -->
             <div class="market-section" style="margin-bottom: 18px;">
                 <div id="global-economic-calendar" class="calendar-stage">
-                    <div class="loading" data-i18n="common.loading">Loading...</div>
+                    <div class="sk-calendar-bar" aria-hidden="true">
+                        <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+                            <span class="sk sk-pill" style="width: 56px; height: 20px;"></span>
+                            <span class="sk sk-line" style="width: 42%; max-width: 240px;"></span>
+                        </div>
+                        <span class="sk sk-line-sm" style="width: 82px;"></span>
+                    </div>
                 </div>
             </div>
 
@@ -167,7 +186,7 @@
 
                         <!-- 图表容器 -->
                         <div id="indices-comparison-chart" style="width: 100%; height: 460px;">
-                            <div class="loading" data-i18n="common.loading">Loading...</div>
+                            <div class="sk-chart-area" aria-hidden="true"><div class="sk-chart-head"><span class="sk sk-line" style="width: 140px;"></span><span class="sk sk-pill" style="width: 96px;"></span></div><div class="sk-chart-bars"><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span></div></div>
                         </div>
                     </div>
                 </div>
@@ -197,7 +216,7 @@
                         </div>
                         <div id="valuation-summary" class="valuation-summary"></div>
                         <div id="valuation-chart" style="width: 100%; height: 420px;">
-                            <div class="loading" data-i18n="common.loading">Loading...</div>
+                            <div class="sk-chart-area" aria-hidden="true"><div class="sk-chart-head"><span class="sk sk-line" style="width: 140px;"></span><span class="sk sk-pill" style="width: 96px;"></span></div><div class="sk-chart-bars"><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span></div></div>
                         </div>
                     </div>
                 </div>
@@ -213,7 +232,14 @@
                     <button class="info-btn" id="info-global-fx" data-i18n-title="global.fx_info_title" title="Global FX rates info"><i data-lucide="help-circle" width="16"></i></button>
                 </div>
                 <div id="global-fx-rates" class="fx-grid">
-                    <div class="loading" data-i18n="common.loading">Loading...</div>
+                    <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
+                    <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
+                    <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
+                    <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
+                    <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
+                    <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
+                    <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
+                    <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
                 </div>
 
                 <!-- 全球央行利率与国债收益率切换栏 -->
@@ -286,7 +312,27 @@
         <!-- AI Industry -->
         <section class="tab-content" id="ai">
             <h2 class="sr-only">AI · AI 产业链算力与估值全景</h2>
-            <div id="ai-container" class="loading">Loading...</div>
+            <div id="ai-container">
+                <div class="sk-ai-wrap" aria-hidden="true">
+                    <div class="sk-panel-card" style="padding: 20px;">
+                        <div class="sk-chart-head"><span class="sk sk-line-lg" style="width: 210px;"></span><span class="sk sk-pill" style="width: 88px; height: 22px;"></span></div>
+                        <span class="sk sk-line" style="width: 68%; max-width: 520px;"></span>
+                        <span class="sk sk-line-sm" style="width: 48%; max-width: 360px;"></span>
+                    </div>
+                    <div class="sk-ai-two-col">
+                        <div class="sk-panel-card" style="height: 220px;"><span class="sk sk-line" style="width: 140px;"></span><div class="sk-chart-bars"><span class="sk sk-line-sm" style="width: 100%;"></span><span class="sk sk-line-sm" style="width: 82%;"></span><span class="sk sk-line-sm" style="width: 64%;"></span></div></div>
+                        <div class="sk-panel-card" style="height: 220px;"><span class="sk sk-line" style="width: 140px;"></span><div class="sk-chart-bars"><span class="sk sk-line-sm" style="width: 100%;"></span><span class="sk sk-line-sm" style="width: 76%;"></span><span class="sk sk-line-sm" style="width: 58%;"></span></div></div>
+                    </div>
+                    <div class="sk-ai-layers">
+                        <div class="sk-panel-card"><span class="sk sk-line" style="width: 42%;"></span><span class="sk sk-line-sm" style="width: 85%;"></span><span class="sk sk-line-sm" style="width: 68%;"></span></div>
+                        <div class="sk-panel-card"><span class="sk sk-line" style="width: 42%;"></span><span class="sk sk-line-sm" style="width: 85%;"></span><span class="sk sk-line-sm" style="width: 68%;"></span></div>
+                        <div class="sk-panel-card"><span class="sk sk-line" style="width: 42%;"></span><span class="sk sk-line-sm" style="width: 85%;"></span><span class="sk sk-line-sm" style="width: 68%;"></span></div>
+                        <div class="sk-panel-card"><span class="sk sk-line" style="width: 42%;"></span><span class="sk sk-line-sm" style="width: 85%;"></span><span class="sk sk-line-sm" style="width: 68%;"></span></div>
+                        <div class="sk-panel-card"><span class="sk sk-line" style="width: 42%;"></span><span class="sk sk-line-sm" style="width: 85%;"></span><span class="sk sk-line-sm" style="width: 68%;"></span></div>
+                        <div class="sk-panel-card"><span class="sk sk-line" style="width: 42%;"></span><span class="sk sk-line-sm" style="width: 85%;"></span><span class="sk sk-line-sm" style="width: 68%;"></span></div>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <!-- Gold -->
@@ -307,7 +353,7 @@
                                 width="16"></i></button>
                     </div>
                     <div id="metal-prices" class="list-container">
-                        <div class="loading" data-i18n="common.loading">Loading...</div>
+                        <div class="sk-list-stack" aria-hidden="true"><div class="sk-list-row"><span class="sk sk-line" style="width: 48%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 40%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 38%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 46%;"></span><span class="sk sk-line" style="width: 64px;"></span></div></div>
                     </div>
                 </div>
 
@@ -319,7 +365,7 @@
                                 width="16"></i></button>
                     </div>
                     <div id="gold-fear-greed" class="fg-container">
-                        <div class="loading" data-i18n="common.loading">Loading...</div>
+                        <div class="sk-list-stack" aria-hidden="true"><div class="sk-list-row"><span class="sk sk-line-lg" style="width: 96px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 65%;"></span><span class="sk sk-line" style="width: 42px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 58%;"></span><span class="sk sk-line" style="width: 42px;"></span></div></div>
                     </div>
                     <!-- 黄金超买超卖信号 -->
                     <div id="gold-obo-signal" class="obo-container"></div>
@@ -332,7 +378,7 @@
                                 width="16"></i></button>
                     </div>
                     <div id="gold-silver-ratio" class="fg-container">
-                        <div class="loading" data-i18n="common.loading">Loading...</div>
+                        <div class="sk-list-stack" aria-hidden="true"><div class="sk-list-row"><span class="sk sk-line-lg" style="width: 96px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 72%;"></span><span class="sk sk-line" style="width: 42px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line" style="width: 42px;"></span></div></div>
                     </div>
                 </div>
             </div>
@@ -380,7 +426,7 @@
 
                     <!-- 2. ECharts 10Y 美债 / 美元指数与黄金联动走势图 -->
                     <div id="gold-dxy-chart" style="width: 100%; height: 260px;">
-                        <div class="loading" data-i18n="common.loading">Loading...</div>
+                        <div class="sk-chart-area" aria-hidden="true"><div class="sk-chart-bars"><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span><span class="sk sk-line-sm" style="width: 100%; height: 2px;"></span></div></div>
                     </div>
 
                     <!-- 3. 联动研判桥接管道 -->
@@ -482,7 +528,7 @@
                         <button class="info-btn" id="info-global-gold-reserves" data-i18n-title="nav.info" title="Info"><i data-lucide="help-circle" width="16"></i></button>
                     </div>
                     <div id="global-gold-reserves" class="sov-list">
-                        <div class="loading" data-i18n="common.loading">Loading...</div>
+                        <div class="sk-list-stack" aria-hidden="true"><div class="sk-list-row"><span class="sk sk-line" style="width: 48%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 40%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 38%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 46%;"></span><span class="sk sk-line" style="width: 64px;"></span></div></div>
                     </div>
                 </div>
 
@@ -499,7 +545,7 @@
                         </div>
                     </div>
                     <div id="global-us-treasury" class="sov-list">
-                        <div class="loading" data-i18n="common.loading">Loading...</div>
+                        <div class="sk-list-stack" aria-hidden="true"><div class="sk-list-row"><span class="sk sk-line" style="width: 48%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 40%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 38%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 46%;"></span><span class="sk sk-line" style="width: 64px;"></span></div></div>
                     </div>
                 </div>
             </div>
@@ -519,7 +565,18 @@
 
             <!-- 数据表格 -->
             <div id="qdii-table-container">
-                <div class="loading" data-i18n="common.loading">Loading...</div>
+                <div class="sk-table-wrap" aria-hidden="true">
+                    <div class="sk-table-card">
+                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 50%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 42%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 54%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 46%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 48%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 44%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 52%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 40%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                    </div>
+                </div>
             </div>
         </section>
 
