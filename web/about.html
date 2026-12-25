@@ -4,8 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>About X-Data | Open-Source Financial Data Dashboard &amp; Disclaimer</title>
-    <meta name="description" content="About X-Data: platform positioning, public data sources (SEC EDGAR, FRED, SAFE), architecture, and non-advisory disclaimer.">
+    <title>About Data.XeraFun | Open-Source Financial Data Dashboard &amp; Disclaimer</title>
+    <meta name="description" content="About Data.XeraFun: platform positioning, public data sources (SEC EDGAR, FRED, SAFE), architecture, and non-advisory disclaimer.">
     <link rel="canonical" href="https://data.xerafun.com/about.html">
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="css/styles.css?v=108">
@@ -33,12 +33,12 @@
 
     <main class="main-container" style="max-width: 860px; margin: 32px auto; padding: 0 16px;">
         <div class="card" style="padding: 32px 28px;" id="content-en">
-            <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary);">About X-Data</h1>
+            <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary);">About Data.XeraFun</h1>
             <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 24px;">Last Updated: December 2026</p>
 
             <section style="margin-bottom: 28px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
                 <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">1. Overview</h2>
-                <p style="margin-bottom: 12px;">X-Data is an independent, open-source dashboard for visualizing public macroeconomic indicators, U.S. SEC 13F institutional filings, global equity valuation percentiles, AI supply-chain trends, and precious-metal macro linkages.</p>
+                <p style="margin-bottom: 12px;">Data.XeraFun is an independent, open-source dashboard for visualizing public macroeconomic indicators, U.S. SEC 13F institutional filings, global equity valuation percentiles, AI supply-chain trends, and precious-metal macro linkages.</p>
                 <p>It is built purely as a research and data-visualization utility for developers and independent researchers.</p>
             </section>
 
@@ -50,7 +50,7 @@
 
             <section style="margin-bottom: 28px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
                 <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">3. Disclaimer</h2>
-                <p style="margin-bottom: 12px;"><strong>Important:</strong> X-Data is not a licensed securities investment advisor, brokerage, fund manager, or financial product marketing platform. All charts, valuation percentiles, 13F summaries, and reference models are provided strictly for informational and educational purposes only.</p>
+                <p style="margin-bottom: 12px;"><strong>Important:</strong> Data.XeraFun is not a licensed securities investment advisor, brokerage, fund manager, or financial product marketing platform. All charts, valuation percentiles, 13F summaries, and reference models are provided strictly for informational and educational purposes only.</p>
                 <p>Nothing on this site constitutes investment advice, recommendations, or solicitation to buy or sell any security. Users assume full responsibility for their own decisions.</p>
             </section>
 
@@ -65,12 +65,12 @@
         </div>
 
         <div class="card" style="padding: 32px 28px; display: none;" id="content-zh">
-            <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary);">关于 X-Data</h1>
+            <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary);">关于 Data.XeraFun</h1>
             <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 24px;">最后更新：2026年12月</p>
 
             <section style="margin-bottom: 28px; line-height: 1.8; color: var(--text-primary); font-size: 14px;">
                 <h2 style="font-size: 17px; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">1. 平台定位与初衷</h2>
-                <p style="margin-bottom: 12px;">X-Data 是一套开源、轻量级的宏观市场与产业链周期公开数据看板，专为追踪美股 13F 公开机构持仓、全球大类资产周期、AI 硬件基础设施供应链动态、跨境 QDII 基金申赎与大宗商品趋势而开发。</p>
+                <p style="margin-bottom: 12px;">Data.XeraFun 是一套开源、轻量级的宏观市场与产业链周期公开数据看板，专为追踪美股 13F 公开机构持仓、全球大类资产周期、AI 硬件基础设施供应链动态、跨境 QDII 基金申赎与大宗商品趋势而开发。</p>
                 <p>我们致力于通过直观的可视化图表与数据看板，帮助个人研究者与开发者在繁杂的金融市场中理清资产估值分位、资金流动趋势与周期节奏。</p>
             </section>
 
@@ -118,7 +118,7 @@
             if (en) en.style.display = isZh ? 'none' : 'block';
             if (zh) zh.style.display = isZh ? 'block' : 'none';
             if (back) back.innerHTML = isZh ? '&larr; 返回终端' : '&larr; Dashboard';
-            document.title = isZh ? '关于 X-Data | 平台定位、公开数据源与架构免责说明' : 'About X-Data | Open-Source Financial Data Dashboard & Disclaimer';
+            document.title = isZh ? '关于 Data.XeraFun | 平台定位、公开数据源与架构免责说明' : 'About Data.XeraFun | Open-Source Financial Data Dashboard & Disclaimer';
         }
         document.addEventListener('DOMContentLoaded', syncStaticLang);
         window.addEventListener('xdata:langchange', syncStaticLang);

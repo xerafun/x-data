@@ -30,7 +30,7 @@ class App {
     }
 
     getPageTitle(tabId) {
-        return window.i18n ? window.i18n.t('meta.title') : 'X-Data | Global Macro · 13F Holdings · Valuation · AI Supply Chain · Gold';
+        return window.i18n ? window.i18n.t('meta.title') : 'Data.XeraFun | Global Macro · 13F Holdings · Valuation · AI Supply Chain · Gold';
     }
 
     updatePageTitle(tabId) {

@@ -1,6 +1,6 @@
-# X-Data
+# Data.XeraFun
 
-> X-Data：全球宏观财经日历、主要股指对比与估值分位、美元基准外汇与 8 国主权利率、SEC 13F 公开机构持仓、AI 六层产业链、贵金属宏观联动与 QDII 折溢价公开数据看板。
+> Data.XeraFun：全球宏观财经日历、主要股指对比与估值分位、美元基准外汇与 8 国主权利率、SEC 13F 公开机构持仓、AI 六层产业链、贵金属宏观联动与 QDII 折溢价公开数据看板。
 
 ## 核心看板
 
@@ -12,6 +12,6 @@
 
 ## 页面
 
-- [关于 X-Data](https://data.xerafun.com/about.html): 平台与数据来源说明。
+- [关于 Data.XeraFun](https://data.xerafun.com/about.html): 平台与数据来源说明。
 - [隐私政策](https://data.xerafun.com/privacy.html): Cookie 与第三方数据处理说明。
 - [站点地图](https://data.xerafun.com/sitemap.xml): 全站链接索引。
