@@ -1703,7 +1703,7 @@ Disclaimer: Sourced from public SEC EDGAR 13F-HR filings for informational and r
         if (!container || !this.comparisonRawData) return;
 
         const currentPeriodKey = (this.currentPeriod || "1y").toUpperCase();
-        const sortedItems = [...this.comparisonRawData].sort((a, b) => {
+        const sortedItems = this.comparisonRawData.toSorted((a, b) => {
             const va = a.returns?.[currentPeriodKey] ?? -Infinity;
             const vb = b.returns?.[currentPeriodKey] ?? -Infinity;
             return vb - va;
