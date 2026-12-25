@@ -599,6 +599,20 @@ class WesternMarketController {
         }
     }
 
+    _getFXMeta(pair) {
+        const meta = {
+            'DXY': { zh: '美元指数', en: 'US Dollar Index', ccyZh: '美元', ccyEn: 'USD' },
+            'USD/CNY': { zh: '美元 / 人民币', en: 'USD / CNY', ccyZh: '人民币', ccyEn: 'CNY' },
+            'USD/EUR': { zh: '美元 / 欧元', en: 'USD / EUR', ccyZh: '欧元', ccyEn: 'EUR' },
+            'USD/JPY': { zh: '美元 / 日元', en: 'USD / JPY', ccyZh: '日元', ccyEn: 'JPY' },
+            'USD/GBP': { zh: '美元 / 英镑', en: 'USD / GBP', ccyZh: '英镑', ccyEn: 'GBP' },
+            'USD/AUD': { zh: '美元 / 澳元', en: 'USD / AUD', ccyZh: '澳元', ccyEn: 'AUD' },
+            'USD/CAD': { zh: '美元 / 加元', en: 'USD / CAD', ccyZh: '加元', ccyEn: 'CAD' },
+            'USD/KRW': { zh: '美元 / 韩元', en: 'USD / KRW', ccyZh: '韩元', ccyEn: 'KRW' }
+        };
+        return meta[pair] || { zh: pair, en: pair, ccyZh: '', ccyEn: '' };
+    }
+
     renderFXRates(data) {
         const container = document.getElementById('global-fx-rates');
         const badgeEl = document.getElementById('fx-update-badge');
@@ -616,38 +630,6 @@ class WesternMarketController {
             badgeEl.style.display = 'inline-flex';
         }
 
-        const fxNameEn = {
-            'DXY': 'US Dollar Index',
-            'USD/CNY': 'USD / CNY',
-            'USD/EUR': 'USD / EUR',
-            'USD/JPY': 'USD / JPY',
-            'USD/GBP': 'USD / GBP',
-            'USD/AUD': 'USD / AUD',
-            'USD/CAD': 'USD / CAD',
-            'USD/KRW': 'USD / KRW'
-        };
-
-        const fxCcyZh = {
-            'DXY': '美元',
-            'USD/CNY': '人民币',
-            'USD/EUR': '欧元',
-            'USD/JPY': '日元',
-            'USD/GBP': '英镑',
-            'USD/AUD': '澳元',
-            'USD/CAD': '加元',
-            'USD/KRW': '韩元'
-        };
-        const fxCcyEn = {
-            'DXY': 'USD',
-            'USD/CNY': 'CNY',
-            'USD/EUR': 'EUR',
-            'USD/JPY': 'JPY',
-            'USD/GBP': 'GBP',
-            'USD/AUD': 'AUD',
-            'USD/CAD': 'CAD',
-            'USD/KRW': 'KRW'
-        };
-
         container.innerHTML = data.items.map((item) => {
             const decimals = Number(item.decimals ?? 4);
             const priceText = item.price != null ? Number(item.price).toFixed(decimals) : '--';
@@ -659,11 +641,12 @@ class WesternMarketController {
                 pctHtml = `<span class="fx-change ${cls}">${sign}${pct.toFixed(2)}%</span>`;
             }
 
+            const fxMeta = this._getFXMeta(item.pair);
             let trendHtml = '';
             const v20 = item.vs_usd_20d_pct != null ? Number(item.vs_usd_20d_pct) : null;
             const t20 = item.trend_20d;
             if (v20 != null && !Number.isNaN(v20) && t20) {
-                const ccyLabel = i18n.isEn() ? (fxCcyEn[item.pair] || '') : (fxCcyZh[item.pair] || '');
+                const ccyLabel = i18n.isEn() ? fxMeta.ccyEn : fxMeta.ccyZh;
                 const vSign = v20 > 0 ? '+' : '';
                 let badgeText = '';
                 if (t20 === 'strong') {
@@ -690,25 +673,438 @@ class WesternMarketController {
                 tipParts.push(`${i18n.pick('今年以来', 'YTD')} ${ytd > 0 ? '+' : ''}${ytd.toFixed(1)}%`);
             }
             if (item.quote_time) tipParts.push(item.quote_time);
+            tipParts.push(i18n.pick('点击查看走势图', 'Click for chart'));
 
-            const displayName = i18n.isEn() ? (fxNameEn[item.pair] || item.pair || item.name) : item.name;
+            const displayName = i18n.isEn() ? (fxMeta.en || item.pair || item.name) : (item.name || fxMeta.zh);
 
             return `
-                <div class="fx-card" title="${this._escapeHtml(tipParts.join(' · '))}">
+                <button type="button" class="fx-card" data-fx-pair="${this._escapeHtml(item.pair)}" title="${this._escapeHtml(tipParts.join(' · '))}">
                     <div class="fx-card-top">
                         <span class="fx-name">${this._escapeHtml(displayName)}</span>
-                        <span class="fx-pair">${this._escapeHtml(item.pair)}</span>
+                        <span class="fx-pair-wrap">
+                            <span class="fx-pair">${this._escapeHtml(item.pair)}</span>
+                            <svg class="fx-chart-hint" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+                        </span>
                     </div>
                     <div class="fx-card-bottom">
                         <span class="fx-price">${this._escapeHtml(priceText)}</span>
                         ${pctHtml}
                     </div>
                     ${trendHtml}
-                </div>
+                </button>
             `;
         }).join('');
 
+        if (!container._fxClickBound) {
+            container._fxClickBound = true;
+            container.addEventListener('click', (event) => {
+                const card = event.target.closest('.fx-card[data-fx-pair]');
+                if (!card) return;
+                this.openFXHistoryModal(card.dataset.fxPair);
+            });
+        }
+
         this.renderDXYImpactBanner(data.items);
+    }
+
+    _initFXDialog() {
+        const dialog = document.getElementById('fx-history-dialog');
+        if (!dialog) return null;
+        if (this._fxDialogInited) return dialog;
+        this._fxDialogInited = true;
+
+        const periodsEl = document.getElementById('fx-dialog-periods');
+        if (periodsEl) {
+            periodsEl.addEventListener('click', (event) => {
+                const btn = event.target.closest('button[data-fx-period]');
+                if (!btn) return;
+                const nextPeriod = btn.dataset.fxPeriod;
+                if (!nextPeriod || nextPeriod === this._fxModalPeriod) return;
+                this._fxModalPeriod = nextPeriod;
+                periodsEl.querySelectorAll('button[data-fx-period]').forEach((el) => {
+                    el.classList.toggle('active', el.dataset.fxPeriod === nextPeriod);
+                });
+                this._renderFXDialogChart();
+            });
+        }
+
+        dialog.addEventListener('close', () => {
+            dialog.returnValue = '';
+            const chartEl = document.getElementById('fx-dialog-chart');
+            if (chartEl && typeof echarts !== 'undefined') {
+                const inst = echarts.getInstanceByDom(chartEl);
+                if (inst) inst.dispose();
+            }
+        });
+
+        // Safari fallback for closedby="any" light-dismiss
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const isOutside = (e) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            let pressedOutside = false;
+            dialog.addEventListener('pointerdown', (e) => {
+                pressedOutside = isOutside(e);
+            });
+            dialog.addEventListener('pointerup', (e) => {
+                if (pressedOutside && isOutside(e)) dialog.close();
+            });
+        }
+
+        window.addEventListener('resize', () => {
+            if (!dialog.open || typeof echarts === 'undefined') return;
+            const chartEl = document.getElementById('fx-dialog-chart');
+            const inst = chartEl ? echarts.getInstanceByDom(chartEl) : null;
+            if (inst) inst.resize();
+        });
+
+        return dialog;
+    }
+
+    async openFXHistoryModal(pair) {
+        const dialog = this._initFXDialog();
+        if (!dialog || !pair) return;
+
+        this._fxModalPair = pair;
+        this._fxModalPeriod = '1Y';
+        this._fxModalReqSeq = (this._fxModalReqSeq || 0) + 1;
+        const reqSeq = this._fxModalReqSeq;
+        this._fxHistoryMap = this._fxHistoryMap || new Map();
+
+        const meta = this._getFXMeta(pair);
+        const liveItem = (this._lastFXData?.items || []).find((x) => x.pair === pair) || null;
+        const decimals = Number(liveItem?.decimals ?? (pair === 'DXY' || pair === 'USD/JPY' || pair === 'USD/KRW' ? 2 : 4));
+
+        const titleEl = document.getElementById('fx-dialog-title');
+        const pairEl = document.getElementById('fx-dialog-pair');
+        const quoteEl = document.getElementById('fx-dialog-quote');
+        const rangeEl = document.getElementById('fx-dialog-range');
+        const statsEl = document.getElementById('fx-dialog-stats');
+        const footEl = document.getElementById('fx-dialog-foot');
+        const periodsEl = document.getElementById('fx-dialog-periods');
+        const closeBtn = document.getElementById('fx-dialog-close-btn');
+
+        if (titleEl) titleEl.textContent = i18n.isEn() ? meta.en : (liveItem?.name || meta.zh);
+        if (pairEl) pairEl.textContent = pair;
+        if (closeBtn) {
+            const closeLabel = i18n.pick('关闭', 'Close');
+            closeBtn.setAttribute('aria-label', closeLabel);
+            closeBtn.setAttribute('title', closeLabel);
+        }
+
+        if (quoteEl) {
+            const parts = [];
+            if (liveItem && liveItem.price != null) {
+                parts.push(`<span class="fx-dialog-live-price">${Number(liveItem.price).toFixed(decimals)}</span>`);
+            }
+            if (liveItem && liveItem.change_pct != null && !Number.isNaN(Number(liveItem.change_pct))) {
+                const pct = Number(liveItem.change_pct);
+                const sign = pct > 0 ? '+' : '';
+                const cls = pct > 0 ? 'text-up' : pct < 0 ? 'text-down' : '';
+                parts.push(`<span class="fx-change ${cls}">${sign}${pct.toFixed(2)}%</span>`);
+            }
+            if (liveItem && liveItem.vs_usd_20d_pct != null && liveItem.trend_20d) {
+                const v20 = Number(liveItem.vs_usd_20d_pct);
+                const vSign = v20 > 0 ? '+' : '';
+                const ccyLabel = i18n.isEn() ? meta.ccyEn : meta.ccyZh;
+                let badgeText = '';
+                if (liveItem.trend_20d === 'strong') {
+                    badgeText = i18n.pick(`近1月 ${ccyLabel}走强 ${vSign}${v20.toFixed(1)}%`, `1M ${ccyLabel} Strong ${vSign}${v20.toFixed(1)}%`);
+                } else if (liveItem.trend_20d === 'weak') {
+                    badgeText = i18n.pick(`近1月 ${ccyLabel}走弱 ${v20.toFixed(1)}%`, `1M ${ccyLabel} Weak ${v20.toFixed(1)}%`);
+                } else {
+                    badgeText = i18n.pick(`近1月 基本持平 ${vSign}${v20.toFixed(1)}%`, `1M Flat ${vSign}${v20.toFixed(1)}%`);
+                }
+                parts.push(`<span class="fx-trend-badge is-${this._escapeHtml(liveItem.trend_20d)}">${this._escapeHtml(badgeText)}</span>`);
+            }
+            quoteEl.innerHTML = parts.join('');
+        }
+
+        if (periodsEl) {
+            periodsEl.querySelectorAll('button[data-fx-period]').forEach((el) => {
+                el.classList.toggle('active', el.dataset.fxPeriod === '1Y');
+            });
+        }
+        if (rangeEl) rangeEl.textContent = '';
+        if (statsEl) statsEl.replaceChildren();
+        if (footEl) {
+            footEl.textContent = i18n.pick(
+                '数据源：新浪外汇日线收盘价 · 仅供参考，不构成投资建议',
+                'Source: Sina Forex Daily Close · For informational use only'
+            );
+        }
+
+        utils.renderSkeleton('fx-dialog-chart', 'chart');
+        if (!dialog.open) dialog.showModal();
+        if (window.lucide) lucide.createIcons();
+
+        const cached = this._fxHistoryMap.get(pair);
+        if (cached && Array.isArray(cached.dates) && cached.dates.length >= 2) {
+            this._renderFXDialogChart();
+            return;
+        }
+
+        try {
+            const res = await api.getFXHistory(pair);
+            if (reqSeq !== this._fxModalReqSeq || !dialog.open) return;
+
+            if (!res || res.error || res._error || res._warming_up || !Array.isArray(res.dates) || res.dates.length < 2) {
+                const msg = res?._warming_up
+                    ? i18n.pick('数据预热中，请稍后重试', 'Warming up, please try again shortly')
+                    : i18n.pick('暂无该品种历史走势数据', 'Historical FX data unavailable');
+                utils.renderError('fx-dialog-chart', msg);
+                return;
+            }
+
+            this._fxHistoryMap.set(pair, res);
+            this._renderFXDialogChart();
+        } catch (error) {
+            if (reqSeq !== this._fxModalReqSeq || !dialog.open) return;
+            console.error('加载外汇历史走势失败:', error);
+            utils.renderError('fx-dialog-chart', i18n.pick('历史走势加载失败，请稍后重试', 'Failed to load FX history'));
+        }
+    }
+
+    _sliceFXSeries(dates, values, period) {
+        const len = Math.min(dates.length, values.length);
+        if (len < 2) return { dates: [], values: [] };
+        const endDate = dates[len - 1];
+        const [ey, em, ed] = endDate.split('-').map(Number);
+
+        let startIdx = 0;
+        if (period === '1M' || period === '3M') {
+            const days = period === '1M' ? 30 : 90;
+            const d = new Date(Date.UTC(ey, em - 1, ed));
+            d.setUTCDate(d.getUTCDate() - days);
+            const cutoff = d.toISOString().slice(0, 10);
+            const idx = dates.findIndex((dt) => dt >= cutoff);
+            startIdx = idx >= 0 ? idx : Math.max(0, len - 2);
+        } else if (period === 'YTD') {
+            let prevYearLastIdx = -1;
+            for (let i = len - 1; i >= 0; i -= 1) {
+                if (Number(dates[i].slice(0, 4)) < ey) {
+                    prevYearLastIdx = i;
+                    break;
+                }
+            }
+            if (prevYearLastIdx >= 0) {
+                startIdx = prevYearLastIdx;
+            } else {
+                const firstCurrIdx = dates.findIndex((dt) => Number(dt.slice(0, 4)) === ey);
+                startIdx = firstCurrIdx >= 0 ? firstCurrIdx : 0;
+            }
+        } else if (period === '1Y' || period === '3Y') {
+            const years = period === '1Y' ? 1 : 3;
+            const cutoff = `${ey - years}-${String(em).padStart(2, '0')}-${String(ed).padStart(2, '0')}`;
+            const idx = dates.findIndex((dt) => dt >= cutoff);
+            startIdx = idx >= 0 ? idx : 0;
+        }
+
+        if (len - startIdx < 2) startIdx = Math.max(0, len - 2);
+        return {
+            dates: dates.slice(startIdx, len),
+            values: values.slice(startIdx, len)
+        };
+    }
+
+    _renderFXDialogChart() {
+        const pair = this._fxModalPair;
+        const period = this._fxModalPeriod || '1Y';
+        const data = this._fxHistoryMap?.get(pair);
+        const chartEl = document.getElementById('fx-dialog-chart');
+        const statsEl = document.getElementById('fx-dialog-stats');
+        const rangeEl = document.getElementById('fx-dialog-range');
+        if (!data || !chartEl) return;
+
+        const sliced = this._sliceFXSeries(data.dates, data.values, period);
+        const dates = sliced.dates;
+        const vals = sliced.values;
+        if (vals.length < 2) return;
+
+        const decimals = Number(data.decimals ?? 4);
+        const meta = this._getFXMeta(pair);
+        const startVal = Number(vals[0]);
+        const endVal = Number(vals[vals.length - 1]);
+        const ratePct = startVal > 0 ? ((endVal - startVal) / startVal) * 100 : 0;
+        const vsUsdPct = pair === 'DXY'
+            ? ratePct
+            : (endVal > 0 ? ((startVal / endVal) - 1) * 100 : 0);
+        const trend = vsUsdPct >= 0.3 ? 'strong' : (vsUsdPct <= -0.3 ? 'weak' : 'flat');
+
+        let highVal = -Infinity;
+        let highDate = dates[0];
+        let lowVal = Infinity;
+        let lowDate = dates[0];
+        let sum = 0;
+        for (let i = 0; i < vals.length; i += 1) {
+            const v = Number(vals[i]);
+            sum += v;
+            if (v > highVal) {
+                highVal = v;
+                highDate = dates[i];
+            }
+            if (v < lowVal) {
+                lowVal = v;
+                lowDate = dates[i];
+            }
+        }
+        const avgVal = sum / vals.length;
+        const posPct = highVal > lowVal ? Math.max(0, Math.min(100, ((endVal - lowVal) / (highVal - lowVal)) * 100)) : 50;
+
+        if (rangeEl) rangeEl.textContent = `${dates[0]} ~ ${dates[dates.length - 1]}`;
+
+        if (statsEl) {
+            const rSign = ratePct > 0 ? '+' : '';
+            const rCls = ratePct > 0 ? 'text-up' : ratePct < 0 ? 'text-down' : '';
+            const vSign = vsUsdPct > 0 ? '+' : '';
+            const ccyLabel = i18n.isEn() ? meta.ccyEn : meta.ccyZh;
+            let strengthSub = '';
+            if (trend === 'strong') {
+                strengthSub = i18n.pick(`${ccyLabel}走强 ${vSign}${vsUsdPct.toFixed(1)}%`, `${ccyLabel} Strong ${vSign}${vsUsdPct.toFixed(1)}%`);
+            } else if (trend === 'weak') {
+                strengthSub = i18n.pick(`${ccyLabel}走弱 ${vsUsdPct.toFixed(1)}%`, `${ccyLabel} Weak ${vsUsdPct.toFixed(1)}%`);
+            } else {
+                strengthSub = i18n.pick(`基本持平 ${vSign}${vsUsdPct.toFixed(1)}%`, `Flat ${vSign}${vsUsdPct.toFixed(1)}%`);
+            }
+
+            statsEl.innerHTML = `
+                <div class="fx-dialog-stat">
+                    <span class="fx-stat-label">${i18n.pick('区间涨跌', 'Period Change')}</span>
+                    <span class="fx-stat-val ${rCls}">${rSign}${ratePct.toFixed(2)}%</span>
+                    <span class="fx-stat-sub">${this._escapeHtml(strengthSub)}</span>
+                </div>
+                <div class="fx-dialog-stat">
+                    <span class="fx-stat-label">${i18n.pick('区间最高', 'Period High')}</span>
+                    <span class="fx-stat-val">${highVal.toFixed(decimals)}</span>
+                    <span class="fx-stat-sub font-mono">${highDate}</span>
+                </div>
+                <div class="fx-dialog-stat">
+                    <span class="fx-stat-label">${i18n.pick('区间最低', 'Period Low')}</span>
+                    <span class="fx-stat-val">${lowVal.toFixed(decimals)}</span>
+                    <span class="fx-stat-sub font-mono">${lowDate}</span>
+                </div>
+                <div class="fx-dialog-stat">
+                    <span class="fx-stat-label">${i18n.pick('区间分位', 'Range Position')}</span>
+                    <span class="fx-stat-val">${Math.round(posPct)}%</span>
+                    <div class="fx-pos-bar"><div class="fx-pos-fill" style="width:${posPct.toFixed(1)}%"></div></div>
+                </div>
+            `;
+        }
+
+        if (typeof echarts === 'undefined') return;
+        const existing = echarts.getInstanceByDom(chartEl);
+        if (existing) existing.dispose();
+        chartEl.replaceChildren();
+
+        const chart = echarts.init(chartEl);
+        const span = highVal - lowVal;
+        const pad = span > 0 ? span * 0.08 : (endVal * 0.01 || 0.01);
+        const yMin = lowVal - pad;
+        const yMax = highVal + pad;
+        const isEn = i18n.isEn();
+        const avgLabel = isEn ? 'Avg' : '均值';
+        const ccyName = isEn ? meta.ccyEn : meta.ccyZh;
+        const self = this;
+
+        chart.setOption({
+            animationDuration: 280,
+            grid: {
+                left: 8,
+                right: 14,
+                top: 20,
+                bottom: 24,
+                containLabel: true
+            },
+            tooltip: {
+                trigger: 'axis',
+                backgroundColor: 'rgba(255, 255, 255, 0.96)',
+                borderColor: '#e5e7eb',
+                borderWidth: 1,
+                textStyle: { color: '#171717', fontSize: 12 },
+                extraCssText: 'box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1); border-radius: 8px;',
+                formatter: (params) => {
+                    const p = Array.isArray(params) ? params[0] : params;
+                    if (!p) return '';
+                    const dt = p.axisValue;
+                    const v = Number(p.value);
+                    const chg = startVal > 0 ? ((v - startVal) / startVal) * 100 : 0;
+                    const chgSign = chg > 0 ? '+' : '';
+                    let html = `<div style="font-weight:600;margin-bottom:4px;font-family:var(--font-mono);">${self._escapeHtml(dt)}</div>`;
+                    html += `<div style="display:flex;justify-content:space-between;gap:14px;"><span>${self._escapeHtml(pair)}</span><strong style="font-family:var(--font-mono);">${v.toFixed(decimals)}</strong></div>`;
+                    html += `<div style="display:flex;justify-content:space-between;gap:14px;color:#525252;margin-top:2px;"><span>${isEn ? 'Since Start' : '较起点'}</span><span style="font-family:var(--font-mono);">${chgSign}${chg.toFixed(2)}%</span></div>`;
+                    if (pair !== 'DXY' && v > 0) {
+                        const rel = ((startVal / v) - 1) * 100;
+                        const relSign = rel > 0 ? '+' : '';
+                        html += `<div style="display:flex;justify-content:space-between;gap:14px;color:#525252;margin-top:2px;"><span>${self._escapeHtml(isEn ? `${ccyName} vs USD` : `${ccyName}相对美元`)}</span><span style="font-family:var(--font-mono);">${relSign}${rel.toFixed(2)}%</span></div>`;
+                    }
+                    return html;
+                }
+            },
+            xAxis: {
+                type: 'category',
+                data: dates,
+                boundaryGap: false,
+                axisLine: { lineStyle: { color: '#e5e7eb' } },
+                axisTick: { show: false },
+                axisLabel: {
+                    color: '#737373',
+                    fontSize: 10.5,
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                    formatter: (val) => (period === '1M' || period === '3M' ? val.slice(5) : val.slice(0, 7))
+                }
+            },
+            yAxis: {
+                type: 'value',
+                min: yMin,
+                max: yMax,
+                splitNumber: 4,
+                splitLine: { lineStyle: { color: '#f3f4f6', type: 'dashed' } },
+                axisLabel: {
+                    color: '#737373',
+                    fontSize: 10.5,
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                    formatter: (val) => Number(val).toFixed(decimals)
+                }
+            },
+            series: [
+                {
+                    name: pair,
+                    type: 'line',
+                    data: vals,
+                    showSymbol: false,
+                    smooth: false,
+                    lineStyle: { width: 2, color: '#2563eb' },
+                    itemStyle: { color: '#2563eb' },
+                    areaStyle: {
+                        color: {
+                            type: 'linear',
+                            x: 0,
+                            y: 0,
+                            x2: 0,
+                            y2: 1,
+                            colorStops: [
+                                { offset: 0, color: 'rgba(37, 99, 235, 0.16)' },
+                                { offset: 1, color: 'rgba(37, 99, 235, 0.01)' }
+                            ]
+                        }
+                    },
+                    markLine: {
+                        symbol: ['none', 'none'],
+                        silent: true,
+                        lineStyle: { color: '#94a3b8', type: 'dashed', width: 1 },
+                        label: {
+                            show: true,
+                            position: 'insideEndTop',
+                            color: '#64748b',
+                            fontSize: 10,
+                            formatter: `${avgLabel} ${avgVal.toFixed(decimals)}`
+                        },
+                        data: [{ yAxis: avgVal }]
+                    }
+                }
+            ]
+        });
     }
 
     renderDXYImpactBanner(items) {

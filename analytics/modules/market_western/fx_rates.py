@@ -25,6 +25,8 @@ FX_PAIRS: List[Dict[str, Any]] = [
     {"sina": "fx_susdkrw", "pair": "USD/KRW", "name": "美元 / 韩元", "decimals": 2, "scale": 1.0, "yahoo": "KRW=X"},
 ]
 
+_FX_BY_PAIR: Dict[str, Dict[str, Any]] = {cfg["pair"]: cfg for cfg in FX_PAIRS}
+
 _SINA_LINE_RE = re.compile(r'var\s+hq_str_([A-Za-z0-9_]+)\s*=\s*"([^"]*)";?')
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -149,8 +151,8 @@ def _parse_sina_forex_day_kline(raw_text: str) -> List[Tuple[str, float]]:
     return sorted(by_date.items(), key=lambda x: x[0])
 
 
-def _fetch_single_fx_trend(sina_code: str) -> Optional[Dict[str, Any]]:
-    """拉取单一货币对新浪外汇日线并提取近 20 日 / 年初基准收盘价"""
+def _fetch_sina_forex_day_kline_series(sina_code: str) -> List[Tuple[str, float]]:
+    """拉取单一货币对新浪外汇完整日线序列 [(date, close), ...]（失败回退 CF Worker 代理）"""
     from curl_cffi import requests as curl_requests
 
     target_url = (
@@ -176,7 +178,12 @@ def _fetch_single_fx_trend(sina_code: str) -> Optional[Dict[str, Any]]:
             except Exception as exc:
                 logger.warning(f"[FX] 日线代理失败 ({sina_code}): {exc}")
 
-    series = _parse_sina_forex_day_kline(raw_text)
+    return _parse_sina_forex_day_kline(raw_text)
+
+
+def _fetch_single_fx_trend(sina_code: str) -> Optional[Dict[str, Any]]:
+    """拉取单一货币对新浪外汇日线并提取近 20 日 / 年初基准收盘价"""
+    series = _fetch_sina_forex_day_kline_series(sina_code)
     if not series:
         return None
 
@@ -223,8 +230,47 @@ def _compute_vs_usd_trend(
     return pct, trend
 
 
+@cached(
+    "market_us:fx_history_v1",
+    ttl=14400,
+    stale_ttl=86400 * 3,
+    sync_on_cold=True,
+)
+def _get_fx_history_cached(pair: str) -> Dict[str, Any]:
+    cfg = _FX_BY_PAIR[pair]
+    series = _fetch_sina_forex_day_kline_series(cfg["sina"])
+    if not series:
+        return {"error": f"暂无 {pair} 历史走势数据"}
+
+    latest_date = series[-1][0]
+    cutoff = f"{int(latest_date[:4]) - 5}-{latest_date[5:]}"
+    trimmed = [item for item in series if item[0] >= cutoff]
+    if len(trimmed) < 2:
+        trimmed = series
+
+    decimals = int(cfg.get("decimals", 4))
+    return {
+        "pair": cfg["pair"],
+        "name": cfg["name"],
+        "decimals": decimals,
+        "dates": [d for d, _ in trimmed],
+        "values": [round(v, decimals) for _, v in trimmed],
+        "start_date": trimmed[0][0],
+        "end_date": trimmed[-1][0],
+        "source": "新浪外汇",
+        "updated_at": get_beijing_time().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
 class FXRates:
     """全球主要外汇汇率服务"""
+
+    @staticmethod
+    def get_fx_history(pair: str) -> Dict[str, Any]:
+        norm_pair = str(pair or "").strip().upper()
+        if norm_pair not in _FX_BY_PAIR:
+            raise ValueError(f"Unsupported FX pair: {pair}")
+        return _get_fx_history_cached(norm_pair)
 
     @staticmethod
     @cached(

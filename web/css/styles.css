@@ -6348,11 +6348,42 @@ body.modal-open {
     flex-direction: column;
     gap: 6px;
     min-width: 0;
-    transition: border-color 0.15s;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    appearance: none;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 
 .fx-card:hover {
     border-color: var(--text-secondary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.fx-card:focus-visible {
+    outline: 2px solid var(--accent-blue, #3b82f6);
+    outline-offset: 2px;
+}
+
+.fx-pair-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.fx-chart-hint {
+    color: var(--text-tertiary, #a3a3a3);
+    opacity: 0.7;
+    transition: color 0.15s, opacity 0.15s;
+    flex-shrink: 0;
+}
+
+.fx-card:hover .fx-chart-hint {
+    color: var(--text-primary);
+    opacity: 1;
 }
 
 .fx-card-top {
@@ -7084,7 +7115,8 @@ body.modal-open {
 /* Standard thin scrollbars for scrollable modal bodies (WCAG >= 3:1 contrast) */
 .modal-content,
 .qdii-modal-body,
-.holdings-modal-scroll {
+.holdings-modal-scroll,
+.fx-dialog {
     --scrollbar-thumb: #737373;
     --scrollbar-track: var(--bg-subtle, #f5f5f5);
     scrollbar-width: thin;
@@ -7094,28 +7126,253 @@ body.modal-open {
 @supports not (scrollbar-color: auto) {
     .modal-content,
     .qdii-modal-body,
-    .holdings-modal-scroll {
+    .holdings-modal-scroll,
+    .fx-dialog {
         scrollbar-width: auto;
     }
 
     .modal-content::-webkit-scrollbar,
     .qdii-modal-body::-webkit-scrollbar,
-    .holdings-modal-scroll::-webkit-scrollbar {
+    .holdings-modal-scroll::-webkit-scrollbar,
+    .fx-dialog::-webkit-scrollbar {
         width: 8px;
         height: 8px;
     }
 
     .modal-content::-webkit-scrollbar-thumb,
     .qdii-modal-body::-webkit-scrollbar-thumb,
-    .holdings-modal-scroll::-webkit-scrollbar-thumb {
+    .holdings-modal-scroll::-webkit-scrollbar-thumb,
+    .fx-dialog::-webkit-scrollbar-thumb {
         background: var(--scrollbar-thumb);
         border-radius: 4px;
     }
 
     .modal-content::-webkit-scrollbar-track,
     .qdii-modal-body::-webkit-scrollbar-track,
-    .holdings-modal-scroll::-webkit-scrollbar-track {
+    .holdings-modal-scroll::-webkit-scrollbar-track,
+    .fx-dialog::-webkit-scrollbar-track {
         background: var(--scrollbar-track);
+    }
+}
+
+/* Native FX history modal dialog */
+.fx-dialog {
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    width: min(760px, calc(100% - 24px));
+    max-width: none;
+    max-height: 88vh;
+    max-height: 88dvh;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+    overflow-y: auto;
+}
+
+.fx-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+.fx-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.52);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.fx-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.fx-dialog-shell {
+    padding: 18px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.fx-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.fx-dialog-title-group {
+    min-width: 0;
+}
+
+.fx-dialog-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.fx-dialog-title {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.fx-dialog-pair-tag {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: 4px;
+    padding: 1px 6px;
+}
+
+.fx-dialog-quote-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.fx-dialog-live-price {
+    font-size: 20px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+
+.fx-dialog-close {
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s;
+}
+
+.fx-dialog-close:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+}
+
+.fx-dialog-close:focus-visible {
+    outline: 2px solid var(--accent-blue, #3b82f6);
+    outline-offset: 2px;
+}
+
+.fx-dialog-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.fx-dialog-range {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.fx-dialog-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.fx-dialog-stat {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.fx-stat-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.fx-stat-val {
+    font-size: 14px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+}
+
+.fx-stat-sub {
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fx-pos-bar {
+    height: 3px;
+    width: 100%;
+    background: var(--border-light);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 4px;
+}
+
+.fx-pos-fill {
+    height: 100%;
+    background: var(--accent-blue, #2563eb);
+    border-radius: 999px;
+}
+
+.fx-dialog-chart {
+    width: 100%;
+    height: 320px;
+    min-height: 240px;
+}
+
+.fx-dialog-foot {
+    font-size: 11px;
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border-light);
+    padding-top: 10px;
+}
+
+@media (max-width: 640px) {
+    .fx-dialog {
+        width: calc(100% - 16px);
+    }
+
+    .fx-dialog-shell {
+        padding: 14px 14px 12px;
+        gap: 10px;
+    }
+
+    .fx-dialog-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .fx-dialog-chart {
+        height: 250px;
     }
 }
 

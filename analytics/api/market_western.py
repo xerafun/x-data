@@ -5,7 +5,7 @@ Date: 2026/01/20
 Desc: 全球与欧美市场 API 路由
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from typing import Dict, Any
 from ..core.decorators import safe_endpoint
 from ..modules.market_western import USTreasury, DotPlot, EconomicCalendar, FXRates, GlobalRates, PolicyRates
@@ -48,6 +48,13 @@ def get_economic_calendar() -> Dict[str, Any]:
 def get_fx_rates() -> Dict[str, Any]:
     """获取美元指数、美元基准各国货币汇率及近1月相对强弱"""
     return FXRates.get_fx_rates()
+
+
+@router.get("/fx-history", summary="获取单一外汇品种历史日线走势")
+@safe_endpoint
+def get_fx_history(pair: str = Query(..., description="货币对，如 DXY, USD/CNY")) -> Dict[str, Any]:
+    """获取美元指数或主要美元兑货币近5年日线收盘走势"""
+    return FXRates.get_fx_history(pair)
 
 
 @router.get("/global-rates", summary="获取全球主要经济体央行利率与国债收益率")
