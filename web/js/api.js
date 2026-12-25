@@ -353,6 +353,10 @@ class API {
         return this.request('/market-western/fx-rates');
     }
 
+    async getGlobalRates() {
+        return this.request('/market-western/global-rates');
+    }
+
 
     // AI 产业链 API
     async getAIOverview() {

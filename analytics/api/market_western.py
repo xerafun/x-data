@@ -8,7 +8,7 @@ Desc: 欧美市场 API 路由
 from fastapi import APIRouter
 from typing import Dict, Any
 from ..core.decorators import safe_endpoint
-from ..modules.market_western import USFearGreedIndex, USMarketHeat, USTreasury, USMarketLeaders, GlobalLiquidity, DotPlot, EconomicCalendar, FXRates
+from ..modules.market_western import USFearGreedIndex, USMarketHeat, USTreasury, USMarketLeaders, GlobalLiquidity, DotPlot, EconomicCalendar, FXRates, GlobalRates
 from ..modules.market_western.policy_rates import PolicyRates
 
 router = APIRouter(tags=["欧美市场"])
@@ -76,6 +76,13 @@ def get_economic_calendar() -> Dict[str, Any]:
 def get_fx_rates() -> Dict[str, Any]:
     """获取美元指数、离岸/在岸人民币及主要货币实时汇率"""
     return FXRates.get_fx_rates()
+
+
+@router.get("/global-rates", summary="获取全球主要经济体央行利率与国债收益率")
+@safe_endpoint
+def get_global_rates() -> Dict[str, Any]:
+    """获取欧元区、日本、英国、澳大利亚、加拿大、韩国政策利率与国债收益率"""
+    return GlobalRates.get_global_rates()
 
 
 @router.get("/leaders", summary="获取美国市场领涨板块")
