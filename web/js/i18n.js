@@ -47,8 +47,8 @@
 
     const DICT = {
         en: {
-            'meta.title': 'X-Data | Global Macro · 13F Holdings · Valuation · AI Supply Chain · Gold',
-            'meta.desc': 'X-Data: Public SEC 13F institutional holdings, global index comparison, valuation percentiles, AI supply chain monitor, and gold macro dashboard.',
+            'meta.title': 'Data.XeraFun | Global Macro · 13F Holdings · Valuation · AI Supply Chain · Gold',
+            'meta.desc': 'Data.XeraFun: Public SEC 13F institutional holdings, global index comparison, valuation percentiles, AI supply chain monitor, and gold macro dashboard.',
             'nav.home': 'Home',
             'nav.refresh_time': 'Last updated',
             'nav.refresh': 'Refresh',
@@ -131,8 +131,8 @@
             'idx.SH000932': 'CSI Consumer'
         },
         zh: {
-            'meta.title': 'X-Data | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII折溢价',
-            'meta.desc': 'X-Data：美股 13F 公开机构持仓、大类资产比价、指数估值分位、AI 六层产业链与 QDII 折溢价公开数据看板，聚合公开市场流动性与宏观数据。',
+            'meta.title': 'Data.XeraFun | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII折溢价',
+            'meta.desc': 'Data.XeraFun：美股 13F 公开机构持仓、大类资产比价、指数估值分位、AI 六层产业链与 QDII 折溢价公开数据看板，聚合公开市场流动性与宏观数据。',
             'nav.home': '回到首页',
             'nav.refresh_time': '数据刷新时间',
             'nav.refresh': '刷新',
