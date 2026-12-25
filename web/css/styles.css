@@ -369,15 +369,21 @@ body {
 .brand {
     font-weight: 700;
     font-size: 18px;
-    letter-spacing: -0.5px;
+    letter-spacing: -0.3px;
     color: var(--text-inverse);
     text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
     transition: opacity 0.2s ease;
 }
 
 .brand:hover {
     opacity: 0.85;
+}
+
+.brand-domain {
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.72);
 }
 
 a.brand-by,
@@ -4381,7 +4387,7 @@ body.modal-open {
     }
 
     .brand {
-        font-size: 16px;
+        font-size: 15px;
     }
 
     .nav-right {
