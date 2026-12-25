@@ -47,8 +47,8 @@
 
     const DICT = {
         en: {
-            'meta.title': 'Data.XeraFun | Global Macro · 13F Holdings · Valuation · AI Supply Chain · Gold',
-            'meta.desc': 'Data.XeraFun: Public SEC 13F institutional holdings, global index comparison, valuation percentiles, AI supply chain monitor, and gold macro dashboard.',
+            'meta.title': 'Data.XeraFun | Global Macro, SEC 13F, Valuation & AI',
+            'meta.desc': 'Open-source dashboard for global macro, SEC 13F holdings, 10Y index valuation, FX, rates, AI & gold.',
             'nav.home': 'Home',
             'nav.refresh_time': 'Last updated',
             'nav.refresh': 'Refresh',
