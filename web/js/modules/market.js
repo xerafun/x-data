@@ -712,6 +712,7 @@ class WesternMarketController {
         <li style="margin-bottom: 4px;"><b>美元指数 (DXY)</b>：衡量美元相对一篮子主要发达货币的强弱，是全球大类资产定价总锚。</li>
         <li style="margin-bottom: 4px;"><b>统一以 1 美元兑换各国货币报价 (USD/XXX)</b>：覆盖中国 (CNY)、欧元区 (EUR)、日本 (JPY)、英国 (GBP)、澳大利亚 (AUD)、加拿大 (CAD) 与韩国 (KRW)，与下方 8 个经济体利率一一对应。</li>
         <li style="margin-bottom: 4px;"><b>涨跌方向解读</b>：数值上升代表美元走强、对应货币走弱；数值下降代表对应货币相对美元升值。</li>
+        <li style="margin-bottom: 4px;"><b>近 1 月强弱趋势</b>：基于近 20 个交易日日线计算各货币相对美元的实际升贬值幅度（±0.3% 内视为基本持平）；悬停卡片可同时查看今年以来（YTD）相对美元表现。</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：悬停卡片可查看当日最高、最低及昨收参考价。</p>
 </div>`, `
@@ -721,6 +722,7 @@ class WesternMarketController {
         <li style="margin-bottom: 4px;"><b>US Dollar Index (DXY)</b>: Measures USD strength against major developed currencies.</li>
         <li style="margin-bottom: 4px;"><b>All pairs are quoted per 1 USD (USD/XXX)</b>: Covers China (CNY), Eurozone (EUR), Japan (JPY), UK (GBP), Australia (AUD), Canada (CAD), and South Korea (KRW), matching the 8 economies below.</li>
         <li style="margin-bottom: 4px;"><b>Direction guide</b>: Higher values mean USD strengthens (local currency weakens); lower values indicate local currency appreciation against USD.</li>
+        <li style="margin-bottom: 4px;"><b>1M Strength vs USD</b>: Computed from 20-trading-day daily closes as each currency’s actual return vs USD (within ±0.3% shown as Flat). Hover any card for YTD vs USD.</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">Tip: Hover any card to view intraday high, low, and previous close.</p>
 </div>`));
@@ -778,6 +780,27 @@ class WesternMarketController {
             'USD/KRW': 'USD / KRW'
         };
 
+        const fxCcyZh = {
+            'DXY': '美元',
+            'USD/CNY': '人民币',
+            'USD/EUR': '欧元',
+            'USD/JPY': '日元',
+            'USD/GBP': '英镑',
+            'USD/AUD': '澳元',
+            'USD/CAD': '加元',
+            'USD/KRW': '韩元'
+        };
+        const fxCcyEn = {
+            'DXY': 'USD',
+            'USD/CNY': 'CNY',
+            'USD/EUR': 'EUR',
+            'USD/JPY': 'JPY',
+            'USD/GBP': 'GBP',
+            'USD/AUD': 'AUD',
+            'USD/CAD': 'CAD',
+            'USD/KRW': 'KRW'
+        };
+
         container.innerHTML = data.items.map((item) => {
             const decimals = Number(item.decimals ?? 4);
             const priceText = item.price != null ? Number(item.price).toFixed(decimals) : '--';
@@ -788,10 +811,37 @@ class WesternMarketController {
                 const cls = pct > 0 ? 'text-up' : pct < 0 ? 'text-down' : '';
                 pctHtml = `<span class="fx-change ${cls}">${sign}${pct.toFixed(2)}%</span>`;
             }
+
+            let trendHtml = '';
+            const v20 = item.vs_usd_20d_pct != null ? Number(item.vs_usd_20d_pct) : null;
+            const t20 = item.trend_20d;
+            if (v20 != null && !Number.isNaN(v20) && t20) {
+                const ccyLabel = i18n.isEn() ? (fxCcyEn[item.pair] || '') : (fxCcyZh[item.pair] || '');
+                const vSign = v20 > 0 ? '+' : '';
+                let badgeText = '';
+                if (t20 === 'strong') {
+                    badgeText = i18n.pick(`${ccyLabel}走强 ${vSign}${v20.toFixed(1)}%`, `${ccyLabel} Strong ${vSign}${v20.toFixed(1)}%`);
+                } else if (t20 === 'weak') {
+                    badgeText = i18n.pick(`${ccyLabel}走弱 ${v20.toFixed(1)}%`, `${ccyLabel} Weak ${v20.toFixed(1)}%`);
+                } else {
+                    badgeText = i18n.pick(`基本持平 ${vSign}${v20.toFixed(1)}%`, `Flat ${vSign}${v20.toFixed(1)}%`);
+                }
+                trendHtml = `
+                    <div class="fx-card-trend">
+                        <span class="fx-trend-window">${i18n.pick('近1月', '1M')}</span>
+                        <span class="fx-trend-badge is-${this._escapeHtml(t20)}">${this._escapeHtml(badgeText)}</span>
+                    </div>
+                `;
+            }
+
             const tipParts = [];
             if (item.high != null) tipParts.push(`${i18n.pick('高', 'H')} ${Number(item.high).toFixed(decimals)}`);
             if (item.low != null) tipParts.push(`${i18n.pick('低', 'L')} ${Number(item.low).toFixed(decimals)}`);
             if (item.prev_close != null) tipParts.push(`${i18n.pick('昨收', 'Prev')} ${Number(item.prev_close).toFixed(decimals)}`);
+            if (item.vs_usd_ytd_pct != null && !Number.isNaN(Number(item.vs_usd_ytd_pct))) {
+                const ytd = Number(item.vs_usd_ytd_pct);
+                tipParts.push(`${i18n.pick('今年以来', 'YTD')} ${ytd > 0 ? '+' : ''}${ytd.toFixed(1)}%`);
+            }
             if (item.quote_time) tipParts.push(item.quote_time);
 
             const displayName = i18n.isEn() ? (fxNameEn[item.pair] || item.pair || item.name) : item.name;
@@ -806,6 +856,7 @@ class WesternMarketController {
                         <span class="fx-price">${this._escapeHtml(priceText)}</span>
                         ${pctHtml}
                     </div>
+                    ${trendHtml}
                 </div>
             `;
         }).join('');

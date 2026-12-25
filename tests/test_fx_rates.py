@@ -2,7 +2,12 @@
 
 from unittest.mock import patch
 
-from analytics.modules.market_western.fx_rates import FXRates, parse_sina_fx_response
+from analytics.modules.market_western.fx_rates import (
+    FXRates,
+    _compute_vs_usd_trend,
+    _parse_sina_forex_day_kline,
+    parse_sina_fx_response,
+)
 
 
 SAMPLE_SINA_FX = "\n".join([
@@ -79,9 +84,34 @@ def test_parse_sina_fx_response_orders_scales_and_computes_pct():
 
 
 def test_get_fx_rates_returns_parsed_payload():
-    with patch("analytics.modules.market_western.fx_rates._fetch_sina_fx_text", return_value=SAMPLE_SINA_FX):
+    mock_trends = {
+        "DXY": {"base_20d": 104.0, "base_ytd": 101.0},
+        "USD/JPY": {"base_20d": 159.0, "base_ytd": 150.0},
+        "USD/KRW": {"base_20d": 1350.0, "base_ytd": 1300.0},
+    }
+    with patch("analytics.modules.market_western.fx_rates._fetch_sina_fx_text", return_value=SAMPLE_SINA_FX), \
+         patch.object(FXRates, "get_fx_trends", return_value=mock_trends):
         res = FXRates.get_fx_rates.__wrapped__()
 
     assert res["source"] == "新浪外汇"
     assert len(res["items"]) == 8
     assert "updated_at" in res
+
+    by_pair = {it["pair"]: it for it in res["items"]}
+    assert by_pair["DXY"]["trend_20d"] == "strong"
+    assert by_pair["DXY"]["vs_usd_20d_pct"] == 2.06
+    assert by_pair["USD/JPY"]["trend_20d"] == "weak"
+    assert by_pair["USD/JPY"]["vs_usd_20d_pct"] == -1.79
+    assert by_pair["USD/KRW"]["trend_20d"] == "strong"
+    assert by_pair["USD/KRW"]["vs_usd_20d_pct"] == 1.26
+
+
+def test_parse_sina_forex_day_kline_and_vs_usd_trend():
+    raw = 'var _x=("2026-11-26,159,159,160,159.25|2026-12-24,161,161,162,161.94|2026-12-24,161,161,162,162.00");'
+    parsed = _parse_sina_forex_day_kline(raw)
+    assert parsed == [("2026-11-26", 159.25), ("2026-12-24", 162.0)]
+
+    assert _compute_vs_usd_trend("DXY", 106.14, 104.04) == (2.02, "strong")
+    assert _compute_vs_usd_trend("USD/JPY", 161.90, 159.25) == (-1.64, "weak")
+    assert _compute_vs_usd_trend("USD/KRW", 1333.16, 1342.95) == (0.73, "strong")
+    assert _compute_vs_usd_trend("USD/CNY", 6.68, 6.67) == (-0.15, "flat")

@@ -3,9 +3,10 @@
 数据源：新浪外汇批量实时接口 (hq.sinajs.cn)，失败回退 CF Worker 代理。
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 from ...core.cache import cached
@@ -129,12 +130,128 @@ def _fetch_sina_fx_text() -> str:
     raise RuntimeError("无法获取全球主要外汇汇率数据")
 
 
+def _parse_sina_forex_day_kline(raw_text: str) -> List[Tuple[str, float]]:
+    """解析新浪外汇日线 JSONP 为按日期升序的 [(date, close), ...]"""
+    m = re.search(r'"([^"]+)"', str(raw_text or ""))
+    if not m:
+        return []
+    by_date: Dict[str, float] = {}
+    for entry in m.group(1).split("|"):
+        parts = entry.strip().split(",")
+        if len(parts) < 5:
+            continue
+        date_str = parts[0].strip()[:10]
+        if not _DATE_RE.match(date_str):
+            continue
+        close_val = _safe_num(parts[4])
+        if close_val is not None and close_val > 0:
+            by_date[date_str] = close_val
+    return sorted(by_date.items(), key=lambda x: x[0])
+
+
+def _fetch_single_fx_trend(sina_code: str) -> Optional[Dict[str, Any]]:
+    """拉取单一货币对新浪外汇日线并提取近 20 日 / 年初基准收盘价"""
+    from curl_cffi import requests as curl_requests
+
+    target_url = (
+        "https://vip.stock.finance.sina.com.cn/forex/api/jsonp.php/"
+        f"var%20_x=/NewForexService.getDayKLine?symbol={sina_code}"
+    )
+    raw_text = ""
+    try:
+        resp = curl_requests.get(target_url, impersonate="chrome120", timeout=8)
+        if resp.status_code == 200 and resp.text:
+            raw_text = resp.text
+    except Exception as exc:
+        logger.warning(f"[FX] 日线直连失败 ({sina_code}): {exc}")
+
+    if not raw_text:
+        proxy_base = getattr(settings, "CF_WORKER_PROXY_URL", None) or os.getenv("CF_WORKER_PROXY_URL")
+        if proxy_base:
+            try:
+                proxy_url = f"{proxy_base.rstrip('/')}?url={quote(target_url, safe='')}"
+                resp = curl_requests.get(proxy_url, impersonate="chrome120", timeout=10)
+                if resp.status_code == 200 and resp.text:
+                    raw_text = resp.text
+            except Exception as exc:
+                logger.warning(f"[FX] 日线代理失败 ({sina_code}): {exc}")
+
+    series = _parse_sina_forex_day_kline(raw_text)
+    if not series:
+        return None
+
+    latest_date = series[-1][0]
+    latest_year = int(latest_date[:4])
+    idx_20 = -21 if len(series) >= 21 else 0
+    base_20d_date, base_20d = series[idx_20]
+
+    base_ytd_date = None
+    base_ytd = None
+    for d, c in reversed(series):
+        if int(d[:4]) < latest_year:
+            base_ytd_date, base_ytd = d, c
+            break
+
+    return {
+        "base_20d": base_20d,
+        "base_20d_date": base_20d_date,
+        "base_ytd": base_ytd,
+        "base_ytd_date": base_ytd_date,
+    }
+
+
+def _compute_vs_usd_trend(
+    pair: str,
+    price: float,
+    base_price: Optional[float],
+    flat_threshold: float = 0.3,
+) -> Tuple[Optional[float], Optional[str]]:
+    """计算相对美元的涨跌幅与强弱趋势 (正值=该货币走强；DXY 正值=美元走强)"""
+    if price is None or price <= 0 or base_price is None or base_price <= 0:
+        return None, None
+    if pair == "DXY":
+        pct = round(((price - base_price) / base_price) * 100.0, 2)
+    else:
+        # USD/XXX 上涨表示本币贬值，按本币兑美元 (1/rate) 计算相对强弱
+        pct = round(((base_price / price) - 1.0) * 100.0, 2)
+    if pct >= flat_threshold:
+        trend = "strong"
+    elif pct <= -flat_threshold:
+        trend = "weak"
+    else:
+        trend = "flat"
+    return pct, trend
+
+
 class FXRates:
     """全球主要外汇汇率服务"""
 
     @staticmethod
     @cached(
-        "market_us:fx_rates_v2",
+        "market_us:fx_trends_v1",
+        ttl=14400,
+        stale_ttl=86400 * 3,
+        sync_on_cold=True,
+    )
+    def get_fx_trends() -> Dict[str, Dict[str, Any]]:
+        trends: Dict[str, Dict[str, Any]] = {}
+        with ThreadPoolExecutor(max_workers=len(FX_PAIRS)) as ex:
+            future_map = {
+                cfg["pair"]: ex.submit(_fetch_single_fx_trend, cfg["sina"])
+                for cfg in FX_PAIRS
+            }
+            for pair, fut in future_map.items():
+                try:
+                    res = fut.result(timeout=12)
+                    if res:
+                        trends[pair] = res
+                except Exception as exc:
+                    logger.warning(f"[FX] 获取趋势基准失败 ({pair}): {exc}")
+        return trends
+
+    @staticmethod
+    @cached(
+        "market_us:fx_rates_v4",
         ttl=180,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
@@ -145,6 +262,29 @@ class FXRates:
             items = parse_sina_fx_response(raw_text)
             if not items:
                 raise ValueError("解析到的外汇数据为空")
+
+            trends: Dict[str, Dict[str, Any]] = {}
+            try:
+                raw_trends = FXRates.get_fx_trends() or {}
+                if isinstance(raw_trends, dict) and isinstance(raw_trends.get("data"), dict):
+                    trends = raw_trends["data"]
+                elif isinstance(raw_trends, dict):
+                    trends = raw_trends
+            except Exception as exc:
+                logger.warning(f"[FX] 附加 20D/YTD 强弱趋势失败，降级仅返回实时汇率: {exc}")
+
+            for item in items:
+                t_info = trends.get(item["pair"]) or {}
+                pct_20d, trend_20d = _compute_vs_usd_trend(
+                    item["pair"], item.get("price"), t_info.get("base_20d")
+                )
+                pct_ytd, _ = _compute_vs_usd_trend(
+                    item["pair"], item.get("price"), t_info.get("base_ytd")
+                )
+                item["vs_usd_20d_pct"] = pct_20d
+                item["trend_20d"] = trend_20d
+                item["vs_usd_ytd_pct"] = pct_ytd
+
             return {
                 "items": items,
                 "source": "新浪外汇",
