@@ -265,15 +265,7 @@ class Charts {
         const p50 = Number(pLines.p50 || 0);
         const p80 = Number(pLines.p80 || 0);
 
-        // 获取 PE 和价格的最大最小值，用以美化轴间距
-        const peValues = peSeries.map(item => item[1]);
-        const minPe = Math.floor(Math.min(...peValues, pLines.p20) * 0.9);
-        const maxPe = Math.ceil(Math.max(...peValues, pLines.p80) * 1.1);
-
-        const priceValues = priceSeries.map(item => item[1]);
-        const minPrice = Math.floor(Math.min(...priceValues) * 0.95);
-        const maxPrice = Math.ceil(Math.max(...priceValues) * 1.05);
-
+        // 动态按当前可视时间范围缩放双轴，避免历史极端值压扁近 5 年曲线
         const isEn = window.i18n && window.i18n.isEn();
         const peSeriesName = isEn ? 'PE (TTM)' : '市盈率 PE (TTM)';
         const priceSeriesName = isEn ? 'Index Price' : '指数点位';
@@ -344,8 +336,15 @@ class Charts {
                 {
                     type: 'value',
                     name: isEn ? 'PE (TTM)' : '市盈率PE',
-                    min: minPe,
-                    max: maxPe,
+                    scale: true,
+                    min: function (value) {
+                        const lo = Math.min(value.min, p20 > 0 ? p20 : value.min);
+                        return Math.max(0, Math.floor(lo * 0.9));
+                    },
+                    max: function (value) {
+                        const hi = Math.max(value.max, p80 > 0 ? p80 : value.max);
+                        return Math.ceil(hi * 1.1);
+                    },
                     position: 'left',
                     axisLine: {
                         show: true,
@@ -363,8 +362,13 @@ class Charts {
                 {
                     type: 'value',
                     name: isEn ? 'Level (k)' : '点位 (千)',
-                    min: minPrice,
-                    max: maxPrice,
+                    scale: true,
+                    min: function (value) {
+                        return Math.floor(value.min * 0.95);
+                    },
+                    max: function (value) {
+                        return Math.ceil(value.max * 1.05);
+                    },
                     position: 'right',
                     axisLine: {
                         show: true,
@@ -374,7 +378,8 @@ class Charts {
                         color: '#3b82f6',
                         fontWeight: 'bold',
                         formatter: function (value) {
-                            return (value / 1000).toFixed(0);
+                            const k = value / 1000;
+                            return k < 10 ? k.toFixed(1) : k.toFixed(0);
                         }
                     },
                     splitLine: {
