@@ -152,8 +152,7 @@ class Sec13FController {
         if (!container) return false;
 
         if (!this.overviewData) {
-            container.innerHTML = `<div class="loading"><i data-lucide="loader-2" class="spin"></i> ${window.i18n ? i18n.t('common.loading_data') : 'Loading data...'}</div>`;
-            if (window.lucide) lucide.createIcons();
+            utils.renderSkeleton('sec13f-container', 'sec13f');
         }
 
         try {
