@@ -450,7 +450,7 @@ class Sec13FController {
                 : this.formatMoney(item.total_value);
 
             const countDisplay = item.id === 'xerafun'
-                ? `<span class="font-mono" style="font-size: 13px; font-weight: 700; color: var(--text-primary); line-height: 1.2;">${i18n.pick('5 大类 (USD)', '5 Assets (USD)')}</span>`
+                ? `<span class="font-mono" style="font-size: 13px; font-weight: 700; color: var(--text-primary); line-height: 1.2; white-space: nowrap;">${i18n.pick('5 大类', '5 Assets')}</span>`
                 : `<span class="font-mono" style="font-size: 13px; font-weight: 700; color: var(--text-primary); line-height: 1.2;">${i18n.pick(`${item.holding_count} 只`, `${item.holding_count}`)}</span>`;
 
             const crDisplay = item.id === 'xerafun'
