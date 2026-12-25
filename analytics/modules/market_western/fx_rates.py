@@ -15,13 +15,13 @@ from ...core.utils import get_beijing_time
 
 FX_PAIRS: List[Dict[str, Any]] = [
     {"sina": "DINIW", "pair": "DXY", "name": "美元指数", "decimals": 2, "scale": 1.0, "yahoo": "DX-Y.NYB"},
-    {"sina": "fx_susdcnh", "pair": "USD/CNH", "name": "离岸人民币", "decimals": 4, "scale": 1.0, "yahoo": "CNH=X"},
-    {"sina": "fx_susdcny", "pair": "USD/CNY", "name": "在岸人民币", "decimals": 4, "scale": 1.0, "yahoo": "CNY=X"},
+    {"sina": "fx_susdcny", "pair": "USD/CNY", "name": "美元 / 人民币", "decimals": 4, "scale": 1.0, "yahoo": "CNY=X"},
+    {"sina": "fx_susdeur", "pair": "USD/EUR", "name": "美元 / 欧元", "decimals": 4, "scale": 1.0, "yahoo": "EUR=X"},
     {"sina": "fx_susdjpy", "pair": "USD/JPY", "name": "美元 / 日元", "decimals": 2, "scale": 1.0, "yahoo": "JPY=X"},
-    {"sina": "fx_seurusd", "pair": "EUR/USD", "name": "欧元 / 美元", "decimals": 4, "scale": 1.0, "yahoo": "EURUSD=X"},
-    {"sina": "fx_sgbpusd", "pair": "GBP/USD", "name": "英镑 / 美元", "decimals": 4, "scale": 1.0, "yahoo": "GBPUSD=X"},
-    {"sina": "fx_shkdcny", "pair": "HKD/CNY", "name": "港元 / 人民币", "decimals": 4, "scale": 1.0, "yahoo": "HKDCNY=X"},
-    {"sina": "fx_sjpycny", "pair": "100JPY/CNY", "name": "100日元 / 人民币", "decimals": 4, "scale": 100.0, "yahoo": "JPYCNY=X"},
+    {"sina": "fx_susdgbp", "pair": "USD/GBP", "name": "美元 / 英镑", "decimals": 4, "scale": 1.0, "yahoo": "GBP=X"},
+    {"sina": "fx_susdaud", "pair": "USD/AUD", "name": "美元 / 澳元", "decimals": 4, "scale": 1.0, "yahoo": "AUD=X"},
+    {"sina": "fx_susdcad", "pair": "USD/CAD", "name": "美元 / 加元", "decimals": 4, "scale": 1.0, "yahoo": "CAD=X"},
+    {"sina": "fx_susdkrw", "pair": "USD/KRW", "name": "美元 / 韩元", "decimals": 2, "scale": 1.0, "yahoo": "KRW=X"},
 ]
 
 _SINA_LINE_RE = re.compile(r'var\s+hq_str_([A-Za-z0-9_]+)\s*=\s*"([^"]*)";?')
@@ -134,7 +134,7 @@ class FXRates:
 
     @staticmethod
     @cached(
-        "market_us:fx_rates_v1",
+        "market_us:fx_rates_v2",
         ttl=180,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
