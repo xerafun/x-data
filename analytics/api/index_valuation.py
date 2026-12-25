@@ -19,7 +19,11 @@ def get_valuation(index_code: str) -> Dict[str, Any]:
     支持的指数代码包括：
     - **SH000300**: 沪深300
     - **HSI**: 恒生指数
+    - **HSTECH**: 恒生科技
     - **NDX**: 纳斯达克100
     - **SP500**: 标普500
+    - **KOSPI**: 韩国综合 (KRX)
+    - **SH000015**: 中证红利
+    - **SH000932**: 中证消费
     """
     return get_index_valuation(index_code)

@@ -275,16 +275,16 @@ Disclaimer: For informational and research purposes only. Not investment advice.
         const name = i18n.indexName(indexCode.toUpperCase(), rawName);
         const date = res.data_date || '';
         const peVal = res.current_pe != null ? Number(res.current_pe).toFixed(2) : '--';
-        const pct = res.percentile != null ? (Number(res.percentile) * 100).toFixed(0) : '--';
+        const pct = res.percentile != null ? (Number(res.percentile) * 100).toFixed(1) : '--';
         const level = res.eval_level || 'medium';
 
-        let levelName = i18n.pick('估值适中', 'Neutral');
+        let levelName = i18n.pick('历史中位', 'Neutral');
         let badgeClass = 'medium';
         if (level === 'low') {
-            levelName = i18n.pick('低估', 'Low');
+            levelName = i18n.pick('历史低位', 'Low');
             badgeClass = 'low';
         } else if (level === 'high') {
-            levelName = i18n.pick('高估', 'High');
+            levelName = i18n.pick('历史高位', 'High');
             badgeClass = 'high';
         }
 
@@ -300,6 +300,8 @@ Disclaimer: For informational and research purposes only. Not investment advice.
             'NDX': '纳斯达克100指数由纳斯达克市场中100家最具创新力的非金融大企业组成，是全球科技股和成长股的黄金标杆。',
             'SP500': '标普500指数代表美国最具影响力的500家行业龙头企业，被视为衡量美国股市大盘整体健康状况的最佳基准。',
             'HSI': '恒生指数由中国香港交易所最大、流动性最好的蓝筹股组成，综合反映了中国香港及海外中概核心资产的整体表现。',
+            'HSTECH': '恒生科技指数追踪在香港上市的30家最大型科技及互联网龙头企业，反映中国离岸科技板块估值周期。',
+            'KOSPI': '韩国综合股价指数（KOSPI）涵盖韩国交易所主板上市的全体核心企业，是观察韩国股市及半导体出口周期的重要基准（数据来源：KRX 韩国交易所）。',
             'SH000300': '沪深300指数精选沪深市场中规模大、流动性好的最具代表性的300只龙头股票，是中国A股大盘走势的晴雨表。',
             'SH000015': '中证红利指数挑选沪深市场中分红高、股息率稳定、规模居前的100只股票，反映高股息资产在市场震荡下的稳健表现。',
             'SH000688': '科创50指数由科创板中市值大、流动性好的50只硬科技证券组成，涵盖半导体、生物医药、高端制造等关键前沿科技。',
@@ -312,6 +314,8 @@ Disclaimer: For informational and research purposes only. Not investment advice.
             'NDX': 'Tracks 100 of the largest non-financial companies listed on Nasdaq, serving as the flagship benchmark for global technology and growth equities.',
             'SP500': 'Measures 500 leading U.S. large-cap companies and serves as the primary benchmark for overall U.S. equity market performance.',
             'HSI': 'Tracks the largest and most liquid blue-chip stocks listed in Hong Kong, China, reflecting major Hong Kong and offshore Chinese equities.',
+            'HSTECH': 'Tracks the 30 largest technology and internet companies listed in Hong Kong, China, capturing offshore Chinese tech valuation cycles.',
+            'KOSPI': 'Tracks all common stocks traded on the Korea Exchange (KRX) main board, serving as the primary benchmark for South Korean equities and Asia’s semiconductor cycle (Source: KRX).',
             'SH000300': 'Tracks the 300 largest and most liquid A-share stocks across Shanghai and Shenzhen, widely used as the core Mainland China equity benchmark.',
             'SH000015': 'Selects 100 high-dividend, liquid A-share stocks with consistent payout histories, tracking defensive income-oriented equities.',
             'SH000688': 'Tracks the 50 largest, most liquid hard-tech companies on the Shanghai STAR Market (semiconductors, biotech, advanced manufacturing).',
