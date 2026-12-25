@@ -449,10 +449,36 @@ a.brand-by:active {
     display: none;
 }
 
+.tabs-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.global-share-btn,
 .global-refresh-btn {
     flex-shrink: 0;
     padding: 6px 8px;
     border-radius: 6px;
+    transition: color 0.15s, background-color 0.15s;
+}
+
+.global-share-btn:hover,
+.global-refresh-btn:hover {
+    background: var(--bg-subtle);
+    color: var(--primary);
+}
+
+.global-share-btn:focus-visible,
+.global-refresh-btn:focus-visible {
+    outline: 2px solid var(--accent-blue, #3b82f6);
+    outline-offset: 2px;
+}
+
+.share-x-icon {
+    display: block;
+    flex-shrink: 0;
 }
 
 .section-toolbar {
@@ -475,6 +501,24 @@ a.brand-by:active {
 @media (max-width: 768px) {
     .tabs-list {
         gap: 18px;
+    }
+}
+
+@media (max-width: 640px) {
+    .tabs {
+        gap: 8px;
+    }
+
+    .tabs-list {
+        gap: 16px;
+    }
+
+    .global-share-btn {
+        padding: 6px;
+    }
+
+    .global-share-btn .share-btn-label {
+        display: none;
     }
 }
 
