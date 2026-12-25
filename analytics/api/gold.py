@@ -20,14 +20,6 @@ def get_gold_fear_greed() -> Dict[str, Any]:
     return GoldFearGreedIndex.calculate()
 
 
-@router.get("/silver-fear-greed", summary="获取白银技术热度指数")
-@safe_endpoint
-def get_silver_fear_greed() -> Dict[str, Any]:
-    """获取白银技术热度指数 (Custom)"""
-    from ..modules.gold.fear_greed import SilverFearGreedIndex
-    return SilverFearGreedIndex.calculate()
-
-
 @router.get("/gold-silver-ratio", summary="获取金银比")
 @safe_endpoint
 def get_gold_silver_ratio() -> Dict[str, Any]:
@@ -85,16 +77,3 @@ def get_gold_obo_signal(period: str = "daily") -> Dict[str, Any]:
     """
     from ..modules.signals.overbought_oversold import OverboughtOversoldSignal
     return OverboughtOversoldSignal.get_gold_signal(period=period)
-
-
-@router.get("/silver/signals/overbought-oversold", summary="获取白银超买超卖信号")
-@safe_endpoint
-def get_silver_obo_signal(period: str = "daily") -> Dict[str, Any]:
-    """
-    获取白银超买超卖综合信号
-
-    Args:
-        period: "daily" (日线) 或 "60min" (60分钟)
-    """
-    from ..modules.signals.overbought_oversold import OverboughtOversoldSignal
-    return OverboughtOversoldSignal.get_silver_signal(period=period)

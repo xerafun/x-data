@@ -304,10 +304,6 @@ Disclaimer: For informational and research purposes only. Not investment advice.
             'KOSPI': '韩国综合股价指数（KOSPI）涵盖韩国交易所主板上市的全体核心企业，是观察韩国股市及半导体出口周期的重要基准（数据来源：KRX 韩国交易所）。',
             'SH000300': '沪深300指数精选沪深市场中规模大、流动性好的最具代表性的300只龙头股票，是中国A股大盘走势的晴雨表。',
             'SH000015': '中证红利指数挑选沪深市场中分红高、股息率稳定、规模居前的100只股票，反映高股息资产在市场震荡下的稳健表现。',
-            'SH000688': '科创50指数由科创板中市值大、流动性好的50只硬科技证券组成，涵盖半导体、生物医药、高端制造等关键前沿科技。',
-            'SZ399006': '创业板指代表深交所创业板中市值与流动性排名前100的企业，聚焦新能源、生物医药、TMT等战略性高成长新兴产业。',
-            'SH000905': '中证500指数扣除大盘蓝筹后，选取沪深市场中日均总市值排名前500的中小市值企业，反映成长型中盘骨干企业的整体面貌。',
-            'SH000016': '上证50指数挑选沪市最具市场影响力的50只超大型核心蓝筹，集中分布于金融、消费等传统实体行业巨头。',
             'SH000932': '中证消费指数精选主要消费行业中实力雄厚的代表性股票（如高端白酒、食品饮料），是长期收益优异的刚需消费赛道。'
         };
         const descEn = {
@@ -318,10 +314,6 @@ Disclaimer: For informational and research purposes only. Not investment advice.
             'KOSPI': 'Tracks all common stocks traded on the Korea Exchange (KRX) main board, serving as the primary benchmark for South Korean equities and Asia’s semiconductor cycle (Source: KRX).',
             'SH000300': 'Tracks the 300 largest and most liquid A-share stocks across Shanghai and Shenzhen, widely used as the core Mainland China equity benchmark.',
             'SH000015': 'Selects 100 high-dividend, liquid A-share stocks with consistent payout histories, tracking defensive income-oriented equities.',
-            'SH000688': 'Tracks the 50 largest, most liquid hard-tech companies on the Shanghai STAR Market (semiconductors, biotech, advanced manufacturing).',
-            'SZ399006': 'Tracks the top 100 companies on Shenzhen’s ChiNext board, concentrated in EVs, clean energy, biotech, and TMT growth sectors.',
-            'SH000905': 'Tracks 500 mid-cap A-share companies ranked immediately below the CSI 300, reflecting domestic mid-cap growth momentum.',
-            'SH000016': 'Tracks the 50 largest, most liquid mega-cap stocks in Shanghai, weighted heavily toward financials and traditional industry leaders.',
             'SH000932': 'Tracks leading Mainland China consumer staples companies including food, beverages, and household essentials.'
         };
         const map = i18n.isEn() ? descEn : descZh;

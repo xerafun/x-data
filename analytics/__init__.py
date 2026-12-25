@@ -10,11 +10,7 @@ from .core import cache, scheduler, settings
 from .core.cache import cached, warmup_cache
 
 # 业务模块
-from .modules.market_asia import (
-    CNFearGreedIndex,
-    CNMarketLeaders,
-    CNBonds,
-)
+from .modules.market_asia import CNBonds
 from .modules.gold import GoldSilverAnalysis
 
 __all__ = [
@@ -24,9 +20,7 @@ __all__ = [
     "settings",
     "cached",
     "warmup_cache",
-    # 新版本业务模块
-    "CNFearGreedIndex",
-    "CNMarketLeaders",
+    # 业务模块
     "CNBonds",
     "GoldSilverAnalysis",
 ]

@@ -19,7 +19,7 @@ class App {
             'ai': new AIMarketController(),
             'gold': new GoldController(),
             'qdii': new QDIIController(),
-            '13f': new HoldingsController()
+            '13f': new Sec13FController()
         };
 
         this.init();
@@ -387,7 +387,7 @@ class App {
         const hooks = [
             window.marketController,
             window.chartController,
-            window.holdingsController,
+            window.sec13fController,
             window.aiMarketController,
             window.goldController,
             window.qdiiController

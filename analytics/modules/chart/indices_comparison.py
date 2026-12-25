@@ -210,9 +210,9 @@ def _calc_return_pct(current_val: float, base_val: float) -> Optional[float]:
     return round((current_val - base_val) / base_val * 100, 2)
 
 
-def fetch_eastmoney_index_kline(secid: str = "100.VNINDEX") -> Optional[pd.DataFrame]:
+def fetch_eastmoney_index_kline(secid: str = "100.UDI") -> Optional[pd.DataFrame]:
     """
-    抓取东方财富全球大盘指数历史日线收盘价数据 (支持 VNINDEX 等)，含 30 分钟模块级冷却保护
+    抓取东方财富全球大盘指数历史日线收盘价数据，含 30 分钟模块级冷却保护
     """
     global _EM_KLINE_COOLDOWN_UNTIL
     with _EM_KLINE_LOCK:

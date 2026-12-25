@@ -1,14 +1,14 @@
 """
-Unit tests for Holdings module (13F whale investor holdings & consensus)
+Unit tests for SEC 13F module (public institutional holdings & consensus)
 """
 
 import unittest
-from analytics.modules.holdings.service import HoldingsService
-from analytics.modules.holdings.config import TRACKED_MANAGERS
-from analytics.modules.holdings.ticker_map import resolve_ticker
+from analytics.modules.sec_13f.service import Sec13FService
+from analytics.modules.sec_13f.config import TRACKED_MANAGERS
+from analytics.modules.sec_13f.ticker_map import resolve_ticker
 
 
-class TestHoldingsModule(unittest.TestCase):
+class TestSec13FModule(unittest.TestCase):
 
     def test_tracked_managers_config(self):
         """Verify all tracked managers have valid configurations"""
@@ -35,7 +35,7 @@ class TestHoldingsModule(unittest.TestCase):
 
     def test_holdings_overview(self):
         """Verify holdings overview API returns valid managers and whale consensus"""
-        res = HoldingsService.get_overview()
+        res = Sec13FService.get_overview()
         self.assertEqual(res.get("status"), "ok")
         data = res.get("data", {})
         managers = data.get("managers", [])
@@ -58,7 +58,7 @@ class TestHoldingsModule(unittest.TestCase):
 
     def test_manager_detail_duan(self):
         """Verify detail for Duan Yongping"""
-        detail = HoldingsService.get_manager_detail("duan")
+        detail = Sec13FService.get_manager_detail("duan")
         self.assertIsNotNone(detail)
         self.assertEqual(detail["status"], "ok")
         mgr = detail["data"]["manager"]
@@ -72,7 +72,7 @@ class TestHoldingsModule(unittest.TestCase):
     def test_manager_detail_ackman_and_wood(self):
         """Verify detail for Bill Ackman and Cathie Wood"""
         # Bill Ackman
-        ackman_detail = HoldingsService.get_manager_detail("ackman")
+        ackman_detail = Sec13FService.get_manager_detail("ackman")
         self.assertIsNotNone(ackman_detail)
         self.assertEqual(ackman_detail["status"], "ok")
         self.assertEqual(ackman_detail["data"]["manager"]["name"], "比尔·阿克曼")
@@ -81,7 +81,7 @@ class TestHoldingsModule(unittest.TestCase):
         self.assertEqual(ackman_holdings[0]["symbol"], "BROOK")
 
         # Cathie Wood
-        wood_detail = HoldingsService.get_manager_detail("wood")
+        wood_detail = Sec13FService.get_manager_detail("wood")
         self.assertIsNotNone(wood_detail)
         self.assertEqual(wood_detail["status"], "ok")
         self.assertEqual(wood_detail["data"]["manager"]["name"], "木头姐")
@@ -91,7 +91,7 @@ class TestHoldingsModule(unittest.TestCase):
 
     def test_manager_detail_aschenbrenner(self):
         """Verify detail and overview inclusion for Leopold Aschenbrenner (Situational Awareness LP)"""
-        detail = HoldingsService.get_manager_detail("aschenbrenner")
+        detail = Sec13FService.get_manager_detail("aschenbrenner")
         self.assertIsNotNone(detail)
         self.assertEqual(detail["status"], "ok")
         mgr = detail["data"]["manager"]
@@ -101,7 +101,7 @@ class TestHoldingsModule(unittest.TestCase):
         self.assertEqual(len(holdings), 9)
         self.assertEqual(holdings[0]["symbol"], "SHAZ")
 
-        overview = HoldingsService.get_overview()
+        overview = Sec13FService.get_overview()
         ids = [m["id"] for m in overview["data"]["managers"]]
         self.assertIn("aschenbrenner", ids)
 

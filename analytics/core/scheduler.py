@@ -303,48 +303,14 @@ def setup_default_jobs():
     logger.info("设置默认预热任务...")
     
     from .cache import warmup_cache
-    from ..modules.market_asia import (
-        CNFearGreedIndex,
-        CNMarketLeaders,
-        CNIndices,
-        CNBonds,
-        LPRAnalysis,
-    )
-    from ..modules.market_western import (
-        USFearGreedIndex,
-        USMarketHeat,
-        USTreasury,
-        USMarketLeaders
-    )
+    from ..modules.market_asia import CNBonds, LPRAnalysis, DepositRates
+    from ..modules.market_western import USTreasury, PolicyRates, DotPlot, EconomicCalendar, FXRates, GlobalRates
     from ..modules.gold import GoldSilverAnalysis, MetalSpotPrice, GoldFearGreedIndex
 
 
     # =========================================================================
     # 亚洲市场 (Asia Market)
     # =========================================================================
-    
-    # 1. 恐慌贪婪指数 (10分/4小时)
-    scheduler.add_market_job(
-        job_id="warmup:asia:fear_greed",
-        func=CNFearGreedIndex.calculate,
-        market="market_asia",
-        use_warmup_cache=True,
-        trading_interval_minutes=5,
-        non_trading_max_age_seconds=settings.CACHE_TTL["fear_greed_stale"],
-        symbol="sh000001",
-        days=14,
-    )
-
-
-
-
-    scheduler.add_market_job(
-        job_id="warmup:asia:indices",
-        func=CNIndices.get_indices,
-        market="market_asia",
-        use_warmup_cache=True,
-    )
-
     scheduler.add_simple_job(
         job_id="warmup:asia:bonds",
         func=lambda: warmup_cache(CNBonds.get_bond_market_analysis),
@@ -355,7 +321,6 @@ def setup_default_jobs():
         func=lambda: warmup_cache(LPRAnalysis.get_lpr_rates),
         interval_minutes=240
     )
-    from ..modules.market_asia.deposit_rates import DepositRates
     scheduler.add_simple_job(
         job_id="warmup:asia:deposit_rates",
         func=lambda: warmup_cache(DepositRates.get_cn_deposit_rates),
@@ -363,72 +328,37 @@ def setup_default_jobs():
     )
 
     # =========================================================================
-    # 欧美市场 (Western Market)
+    # 全球与欧美市场 (Global / Western Market)
     # =========================================================================
-
-    # 1. 自定义恐慌指数 (开盘期 5 分钟刷新，休市保留最近有效值)
-    scheduler.add_market_job(
-        job_id="warmup:western:fear_custom",
-        func=USFearGreedIndex.calculate_custom_index,
-        market="market_western",
-        use_warmup_cache=True,
-        trading_interval_minutes=5,
-        non_trading_max_age_seconds=settings.CACHE_TTL["fear_greed_stale"],
-    )
-
-    # 3. 板块热度 & 领涨 (每10分钟)
-    scheduler.add_market_job(
-        job_id="warmup:western:heat",
-        func=USMarketHeat.get_sector_performance,
-        market="market_western",
-        use_warmup_cache=True,
-        trading_interval_minutes=10,
-        non_trading_max_age_seconds=settings.CACHE_TTL.get("market_heat", 7200),
-    )
-    scheduler.add_market_job(
-        job_id="warmup:western:leaders",
-        func=USMarketLeaders.get_leaders,
-        market="market_western",
-        use_warmup_cache=True,
-        trading_interval_minutes=10,
-        non_trading_max_age_seconds=settings.CACHE_TTL.get("market_heat", 7200),
-    )
-
-    # 4. 美债与宏观流动性 (低频)
-    from ..modules.market_western import GlobalLiquidity
     scheduler.add_simple_job(
         job_id="warmup:western:treasury",
         func=lambda: warmup_cache(USTreasury.get_us_bond_yields),
         interval_minutes=240
     )
-    from ..modules.market_western.policy_rates import PolicyRates
     scheduler.add_simple_job(
         job_id="warmup:western:policy_rate",
         func=lambda: warmup_cache(PolicyRates.get_us_policy_rate),
         interval_minutes=240
     )
-    from ..modules.market_western.dot_plot import DotPlot
     scheduler.add_simple_job(
         job_id="warmup:western:dot_plot",
         func=lambda: warmup_cache(DotPlot.get_dot_plot),
         interval_minutes=720
     )
-    from ..modules.market_western.economic_calendar import EconomicCalendar
     scheduler.add_simple_job(
         job_id="warmup:western:economic_calendar",
         func=lambda: warmup_cache(EconomicCalendar.get_calendar),
         interval_minutes=15
     )
     scheduler.add_simple_job(
-        job_id="warmup:global:liquidity",
-        func=lambda: warmup_cache(GlobalLiquidity.get_liquidity_overview),
-        interval_minutes=120
-    )
-    from ..modules.market_western.fx_rates import FXRates
-    scheduler.add_simple_job(
         job_id="warmup:western:fx_rates",
         func=lambda: warmup_cache(FXRates.get_fx_rates),
         interval_minutes=5
+    )
+    scheduler.add_simple_job(
+        job_id="warmup:western:global_rates",
+        func=lambda: warmup_cache(GlobalRates.get_global_rates),
+        interval_minutes=360
     )
 
     # 5. AI 产业链
@@ -501,28 +431,6 @@ def setup_default_jobs():
     # =========================================================================
     from ..modules.signals.overbought_oversold import OverboughtOversoldSignal
     
-    # A股超买超卖 (日线级，60分钟低频保鲜)
-    scheduler.add_market_job(
-        job_id="warmup:signals:cn",
-        func=OverboughtOversoldSignal.get_cn_signal,
-        market="market_asia",
-        use_warmup_cache=True,
-        trading_interval_minutes=60,
-        non_trading_max_age_seconds=settings.CACHE_TTL.get("signals_daily", 14400),
-        period="daily",
-    )
-    
-    # 美股超买超卖 (日线级，60分钟低频保鲜)
-    scheduler.add_market_job(
-        job_id="warmup:signals:us",
-        func=OverboughtOversoldSignal.get_us_signal,
-        market="market_western",
-        use_warmup_cache=True,
-        trading_interval_minutes=60,
-        non_trading_max_age_seconds=settings.CACHE_TTL.get("signals_daily", 14400),
-        period="daily",
-    )
-    
     # 黄金超买超卖 (日线级，60分钟低频保鲜)
     scheduler.add_market_job(
         job_id="warmup:signals:gold",
@@ -542,11 +450,11 @@ def setup_default_jobs():
         interval_minutes=30
     )
 
-    # 13F 顶级舵手看板保鲜 (每 6 小时)
-    from ..modules.holdings.service import HoldingsService
+    # SEC 13F 公开机构持仓看板保鲜 (每 6 小时)
+    from ..modules.sec_13f.service import Sec13FService
     scheduler.add_simple_job(
-        job_id="warmup:holdings:overview",
-        func=lambda: warmup_cache(HoldingsService.get_overview),
+        job_id="warmup:sec_13f:overview",
+        func=lambda: warmup_cache(Sec13FService.get_overview),
         interval_minutes=360
     )
 
@@ -650,35 +558,12 @@ def initial_warmup():
     logger.info("🔥 开始初始缓存预热...")
     
     from .cache import warmup_cache
-    from ..modules.market_asia import (
-        CNFearGreedIndex,
-        CNMarketLeaders,
-        CNIndices,
-        CNBonds,
-        LPRAnalysis,
-    )
-    from ..modules.market_western import (
-        USFearGreedIndex,
-        USMarketHeat,
-        USTreasury,
-        USMarketLeaders
-    )
+    from ..modules.market_asia import CNBonds, LPRAnalysis, DepositRates
+    from ..modules.market_western import USTreasury, PolicyRates, DotPlot, EconomicCalendar, FXRates, GlobalRates
     from ..modules.gold import GoldSilverAnalysis, MetalSpotPrice, GoldFearGreedIndex
 
     
     try:
-        # 使用线程池或简单顺序执行 (这里为了简单使用顺序，因 warmup_cache 内部有锁且 Server 是异步启动)
-        # 也可以考虑并行，但 akshare 某些接口有并发限制
-        
-        # CN
-        warmup_cache(CNFearGreedIndex.calculate, symbol="sh000001", days=14)
-        warmup_cache(CNIndices.get_indices)
-
-        # US
-        warmup_cache(USFearGreedIndex.calculate_custom_index)
-        warmup_cache(USMarketHeat.get_sector_performance)
-        warmup_cache(USMarketLeaders.get_leaders)
-
         # Metals
         warmup_cache(GoldSilverAnalysis.get_gold_silver_ratio)
         warmup_cache(MetalSpotPrice.get_spot_prices)
@@ -691,9 +576,9 @@ def initial_warmup():
         from ..modules.ai import AIOverview
         warmup_cache(AIOverview.get_overview)
 
-        # Holdings (13F 顶级舵手看板，纯本地文件毫秒级)
-        from ..modules.holdings.service import HoldingsService
-        warmup_cache(HoldingsService.get_overview)
+        # SEC 13F 公开机构持仓看板 (纯本地快照文件毫秒级)
+        from ..modules.sec_13f.service import Sec13FService
+        warmup_cache(Sec13FService.get_overview)
 
         # Gold DXY / US10Y 联动 & 全球主权储备对照
         from ..modules.gold.dxy_correlation import GoldDxyCorrelation
@@ -707,37 +592,26 @@ def initial_warmup():
 
         logger.info("✅ 核心指标预热完成")
         
-        # 超买超卖信号 (延迟执行，避免与核心数据预热同时请求导致 IP 被封)
+        # 黄金超买超卖信号 (延迟执行，避免与核心数据预热同时请求)
         import time
-        logger.info("⏳ 等待 60s 后预热超买超卖信号...")
-        time.sleep(60)
+        logger.info("⏳ 等待 30s 后预热黄金超买超卖信号...")
+        time.sleep(30)
         
         from ..modules.signals.overbought_oversold import OverboughtOversoldSignal
-        warmup_cache(OverboughtOversoldSignal.get_cn_signal, period="daily")
-        time.sleep(5)  # 每个信号间隔 5s
-        warmup_cache(OverboughtOversoldSignal.get_us_signal, period="daily")
-        time.sleep(5)
         warmup_cache(OverboughtOversoldSignal.get_gold_signal, period="daily")
         
         logger.info("✅ 超买超卖信号预热完成")
         
         # 后台继续预热次要数据
-
         warmup_cache(CNBonds.get_bond_market_analysis)
         warmup_cache(LPRAnalysis.get_lpr_rates)
-        from ..modules.market_asia.deposit_rates import DepositRates
         warmup_cache(DepositRates.get_cn_deposit_rates)
         warmup_cache(USTreasury.get_us_bond_yields)
-        from ..modules.market_western.policy_rates import PolicyRates
         warmup_cache(PolicyRates.get_us_policy_rate)
-        from ..modules.market_western.dot_plot import DotPlot
         warmup_cache(DotPlot.get_dot_plot)
-        from ..modules.market_western.economic_calendar import EconomicCalendar
         warmup_cache(EconomicCalendar.get_calendar)
-        from ..modules.market_western import GlobalLiquidity
-        warmup_cache(GlobalLiquidity.get_liquidity_overview)
-        from ..modules.market_western.fx_rates import FXRates
         warmup_cache(FXRates.get_fx_rates)
+        warmup_cache(GlobalRates.get_global_rates)
 
         # 全球主要指数走势对比预热
         from ..modules.chart import get_indices_comparison
@@ -816,11 +690,7 @@ def snapshot_daily_metrics() -> None:
 
     try:
         logger.info("📸 开始执行数据库快照...")
-        from analytics.modules.market_asia import CNFearGreedIndex
-        from analytics.modules.market_western import USFearGreedIndex
-        from analytics.modules.market_hk.fear_greed import HKFearGreed
         from analytics.modules.gold import GoldFearGreedIndex
-        from analytics.modules.gold.fear_greed import SilverFearGreedIndex
         from analytics.modules.signals.overbought_oversold import OverboughtOversoldSignal
         from datetime import date
 
@@ -832,43 +702,14 @@ def snapshot_daily_metrics() -> None:
         today = date.today()
         snapshots = []
 
-        # 1. ASIA
-        cn_res = _extract(CNFearGreedIndex.calculate(symbol="sh000001", days=14))
-        if cn_res and "score" in cn_res:
-            snapshots.append({"market": "ASIA", "indicator": "fear_greed", "score": cn_res["score"], "level": cn_res.get("level", "中性")})
-
-        # 2. WESTERN
-        us_res = _extract(USFearGreedIndex.calculate_custom_index())
-        if us_res and "score" in us_res:
-            snapshots.append({"market": "WESTERN", "indicator": "fear_greed", "score": us_res["score"], "level": us_res.get("level", "中性")})
-
-        # 3. HK
-        hk_res = _extract(HKFearGreed.get_data())
-        if hk_res and "score" in hk_res:
-            snapshots.append({"market": "HK", "indicator": "fear_greed", "score": hk_res["score"], "level": hk_res.get("level", "中性")})
-
-        # 4. Gold
+        # Gold sentiment & OBO signal
         gold_res = _extract(GoldFearGreedIndex.calculate())
         if gold_res and "score" in gold_res:
             snapshots.append({"market": "Gold", "indicator": "fear_greed", "score": gold_res["score"], "level": gold_res.get("level", "中性")})
 
-        # 5. Silver
-        silver_res = _extract(SilverFearGreedIndex.calculate())
-        if silver_res and "score" in silver_res:
-            snapshots.append({"market": "Silver", "indicator": "fear_greed", "score": silver_res["score"], "level": silver_res.get("level", "中性")})
-            
-        # OBO Signals
-        cn_obo = _extract(OverboughtOversoldSignal.get_cn_signal("daily"))
-        if cn_obo and "score" in cn_obo:
-            snapshots.append({"market": "ASIA", "indicator": "overbought_oversold", "score": cn_obo["score"], "level": cn_obo.get("signal", "neutral")})
-            
-        us_obo = _extract(OverboughtOversoldSignal.get_us_signal("daily"))
-        if us_obo and "score" in us_obo:
-            snapshots.append({"market": "WESTERN", "indicator": "overbought_oversold", "score": us_obo["score"], "level": us_obo.get("signal", "neutral")})
-            
-        hk_obo = _extract(OverboughtOversoldSignal.get_hk_signal("daily"))
-        if hk_obo and "score" in hk_obo:
-            snapshots.append({"market": "HK", "indicator": "overbought_oversold", "score": hk_obo["score"], "level": hk_obo.get("signal", "neutral")})
+        gold_obo = _extract(OverboughtOversoldSignal.get_gold_signal("daily"))
+        if gold_obo and "score" in gold_obo:
+            snapshots.append({"market": "Gold", "indicator": "overbought_oversold", "score": gold_obo["score"], "level": gold_obo.get("signal", "neutral")})
 
         async def _db_write():
             from analytics.models.sentiment import SentimentHistory
