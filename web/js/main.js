@@ -548,5 +548,6 @@ class App {
 
 // Global App Instance
 window.addEventListener('DOMContentLoaded', () => {
+    if (window.lucide) lucide.createIcons();
     window.app = new App();
 });

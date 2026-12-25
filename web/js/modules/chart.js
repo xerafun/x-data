@@ -347,7 +347,7 @@ Disclaimer: For informational and research purposes only. Not investment advice.
         if (!container || !this.indicesRawData) return;
 
         const currentPeriodKey = (this.currentPeriod || '1y').toUpperCase();
-        const sortedItems = [...this.indicesRawData].sort((a, b) => {
+        const sortedItems = this.indicesRawData.toSorted((a, b) => {
             const va = a.returns?.[currentPeriodKey] ?? -Infinity;
             const vb = b.returns?.[currentPeriodKey] ?? -Infinity;
             return vb - va;
@@ -614,12 +614,12 @@ Disclaimer: For informational and research purposes only. Not investment advice.
             if (res._error) {
                 const isEn = window.i18n && window.i18n.isEn();
                 container.innerHTML = `<div class="loading error">${isEn ? 'Failed to load data' : (res.message || '数据获取失败')}</div>`;
-                if (summaryContainer) summaryContainer.innerHTML = '';
+                if (summaryContainer) summaryContainer.replaceChildren();
                 return false;
             }
             if (!res.pe_series || res.pe_series.length === 0) {
                 container.innerHTML = `<div class="loading error">${i18n.pick('数据不可用', 'Data unavailable')}</div>`;
-                if (summaryContainer) summaryContainer.innerHTML = '';
+                if (summaryContainer) summaryContainer.replaceChildren();
                 return false;
             }
 
@@ -641,7 +641,7 @@ Disclaimer: For informational and research purposes only. Not investment advice.
             this._valuationRetryCount = 0;
             console.error('加载指数估值失败:', error);
             container.innerHTML = `<div class="loading error">指数估值数据加载失败: ${error.message || error}</div>`;
-            if (summaryContainer) summaryContainer.innerHTML = '';
+            if (summaryContainer) summaryContainer.replaceChildren();
             return false;
         }
     }

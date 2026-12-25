@@ -43,7 +43,7 @@ class AsiaMarketController {
 
         const items = (data && !data.error && Array.isArray(data.items)) ? data.items : [];
         if (!items.length) {
-            container.innerHTML = '';
+            container.replaceChildren();
             return;
         }
         this._lastDepositData = data;
@@ -533,7 +533,7 @@ class WesternMarketController {
             return;
         }
 
-        const sorted = [...upcomingEvents].sort((a, b) => {
+        const sorted = upcomingEvents.toSorted((a, b) => {
             if (a.date !== b.date) return a.date.localeCompare(b.date);
             if ((a.time || '') !== (b.time || '')) return (a.time || '').localeCompare(b.time || '');
             return Number(Boolean(b.is_core)) - Number(Boolean(a.is_core));
@@ -1048,7 +1048,7 @@ Reflects long-run inflation expectations and term premium for sovereign debt sup
         this._dotPlotRetryCount = 0;
 
         if (!data || data.error || !Array.isArray(data.dots) || !Array.isArray(data.columns)) {
-            if (summaryEl) summaryEl.innerHTML = '';
+            if (summaryEl) summaryEl.replaceChildren();
             utils.renderError('western-dot-plot-chart', (data && (data.error || data.message)) || '暂无美联储点阵图数据');
             return;
         }
@@ -1112,7 +1112,7 @@ Reflects long-run inflation expectations and term premium for sovereign debt sup
         if (typeof echarts === 'undefined') return;
         let chart = echarts.getInstanceByDom(chartEl);
         if (!chart) {
-            chartEl.innerHTML = '';
+            chartEl.replaceChildren();
             chart = echarts.init(chartEl);
             if (!this._dotPlotResizeBound) {
                 this._dotPlotResizeBound = true;

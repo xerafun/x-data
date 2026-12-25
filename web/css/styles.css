@@ -56,6 +56,10 @@ body {
     /* Disable elastic scrolling */
 }
 
+html {
+    scrollbar-gutter: stable;
+}
+
 body {
     font-family: var(--font-sans);
     background: var(--bg-body);
@@ -64,6 +68,7 @@ body {
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
 }
@@ -1377,6 +1382,7 @@ footer a:hover {
     align-items: center;
     padding: 20px;
     animation: fadeIn 0.2s ease;
+    overscroll-behavior: contain;
 }
 
 .modal-content {
@@ -1386,6 +1392,7 @@ footer a:hover {
     max-width: 500px;
     width: 100%;
     max-height: 80vh;
+    max-height: 80dvh;
     overflow-y: auto;
     position: relative;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
@@ -3935,8 +3942,9 @@ body.modal-open {
     position: fixed;
     top: 0;
     left: 0;
-    width: 100vw;
+    width: 100%;
     height: 100vh;
+    height: 100dvh;
     background: rgba(0, 0, 0, 0.55);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
@@ -5060,6 +5068,7 @@ body.modal-open {
 
 .holdings-modal-scroll {
     max-height: 65vh;
+    max-height: 65dvh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
@@ -7070,5 +7079,64 @@ body.modal-open {
         padding: 9px 10px;
         gap: 6px;
     }
+}
+
+/* Standard thin scrollbars for scrollable modal bodies (WCAG >= 3:1 contrast) */
+.modal-content,
+.qdii-modal-body,
+.holdings-modal-scroll {
+    --scrollbar-thumb: #737373;
+    --scrollbar-track: var(--bg-subtle, #f5f5f5);
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+    .modal-content,
+    .qdii-modal-body,
+    .holdings-modal-scroll {
+        scrollbar-width: auto;
+    }
+
+    .modal-content::-webkit-scrollbar,
+    .qdii-modal-body::-webkit-scrollbar,
+    .holdings-modal-scroll::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    .modal-content::-webkit-scrollbar-thumb,
+    .qdii-modal-body::-webkit-scrollbar-thumb,
+    .holdings-modal-scroll::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: 4px;
+    }
+
+    .modal-content::-webkit-scrollbar-track,
+    .qdii-modal-body::-webkit-scrollbar-track,
+    .holdings-modal-scroll::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+    }
+}
+
+/* Below-the-fold rendering deferral (pure-DOM blocks only, excludes ECharts containers) */
+.ai-stream-row:nth-child(n + 3) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 110px;
+}
+
+.qdii-mobile-card:nth-child(n + 5) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 190px;
+}
+
+.holdings-mcard-item:nth-child(n + 6) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 78px;
+}
+
+.sov-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 420px;
 }
 

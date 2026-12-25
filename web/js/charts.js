@@ -206,7 +206,7 @@ class Charts {
         const instance = {
             resize: () => {},
             dispose: () => {
-                container.innerHTML = '';
+                container.replaceChildren();
             }
         };
 
@@ -780,7 +780,7 @@ class Charts {
                     const dateStr = params[0].axisValue;
 
                     // 按照累计收益率从高到低倒序排序
-                    const sorted = [...params].sort((a, b) => {
+                    const sorted = params.toSorted((a, b) => {
                         const valA = (a.value != null && !isNaN(a.value)) ? a.value : -99999;
                         const valB = (b.value != null && !isNaN(b.value)) ? b.value : -99999;
                         return valB - valA;
