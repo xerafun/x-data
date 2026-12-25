@@ -14,8 +14,8 @@ from .config import TRACKED_MANAGERS
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 
 
-class HoldingsService:
-    """顶级机构持仓业务模型"""
+class Sec13FService:
+    """SEC 13F 公开机构持仓业务模型"""
 
     @staticmethod
     def _load_manager_snapshot(manager_id: str) -> Optional[Dict[str, Any]]:
@@ -32,20 +32,20 @@ class HoldingsService:
 
     @staticmethod
     @cached(
-        "holdings:overview_v13",
+        "sec_13f:overview_v1",
         ttl=86400,
         stale_ttl=86400 * 7,
         sync_on_cold=True
     )
     def get_overview() -> Dict[str, Any]:
         """
-        获取全量投资人概况看板与顶流共识榜单（按近一年表现降序排名，类似 QDII 榜单模式）
+        获取全量 13F 机构概况看板与共识持仓榜单（按近一年表现降序排名）
         """
         managers_list = []
         consensus_map: Dict[str, Dict[str, Any]] = {}
 
         for m_id, meta in TRACKED_MANAGERS.items():
-            data = HoldingsService._load_manager_snapshot(m_id)
+            data = Sec13FService._load_manager_snapshot(m_id)
             if not data:
                 continue
 
@@ -140,14 +140,14 @@ class HoldingsService:
         """
         获取指定投资人的完整持仓明细（优先从 overview 内存极速复用）
         """
-        overview = HoldingsService.get_overview()
+        overview = Sec13FService.get_overview()
         data = overview.get("data", {}) if isinstance(overview, dict) and "data" in overview else overview
         managers = data.get("managers", [])
         target = next((m for m in managers if m.get("id") == manager_id), None)
         
         if not target:
             # Fallback 从快照读取
-            raw = HoldingsService._load_manager_snapshot(manager_id)
+            raw = Sec13FService._load_manager_snapshot(manager_id)
             if not raw:
                 return None
             target = raw

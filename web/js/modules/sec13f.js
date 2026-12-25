@@ -127,7 +127,7 @@ const EXTRA_MANAGERS_FALLBACK = [
     }
 ];
 
-class HoldingsController {
+class Sec13FController {
     constructor() {
         this.overviewData = null;
         this.rawManagers = [];
@@ -141,14 +141,14 @@ class HoldingsController {
         this.currentPeriod = "1y";
         this.selectedManagers = this.getDefaultSelectedManagers();
         this.comparisonRawData = null;
-        window.holdingsController = this;
+        window.sec13fController = this;
         if (typeof document !== 'undefined') {
             this.bindOverviewInfoEvent();
         }
     }
 
     async loadData() {
-        const container = document.getElementById('holdings-container');
+        const container = document.getElementById('sec13f-container');
         if (!container) return false;
 
         if (!this.overviewData) {
@@ -163,11 +163,11 @@ class HoldingsController {
                 return null;
             });
 
-            const overviewRes = await api.getHoldingsOverview();
+            const overviewRes = await api.getSec13FOverview();
             const data = (overviewRes && overviewRes.data) ? overviewRes.data : overviewRes;
 
             if (data && data.status === 'warming_up') {
-                utils.renderWarmingUp('holdings-container');
+                utils.renderWarmingUp('sec13f-container');
                 this._retryCount = (this._retryCount || 0) + 1;
                 if (this._retryCount <= 10 && !this._retryTimer) {
                     this._retryTimer = setTimeout(() => {
@@ -180,7 +180,7 @@ class HoldingsController {
             this._retryCount = 0;
 
             if (!data || (!data.managers && !Array.isArray(data))) {
-                utils.renderError('holdings-container', (data && (data.message || data.error)) || '暂无顶级机构持仓数据');
+                utils.renderError('sec13f-container', (data && (data.message || data.error)) || '暂无顶级机构持仓数据');
                 return false;
             }
 
@@ -216,7 +216,7 @@ class HoldingsController {
             // 先立刻渲染首屏排行榜与共识图
             this.renderTable();
 
-            // 异步增量就绪后补充绘制舵手收益率对比折线图
+            // 异步增量就绪后补充绘制 13F 机构收益率对比折线图
             const applyComparison = (compRes) => {
                 const compPayload = (compRes && compRes.data) ? compRes.data : compRes;
                 if (compPayload && compPayload.status === 'warming_up') {
@@ -236,7 +236,7 @@ class HoldingsController {
             return true;
         } catch (error) {
             console.error('加载机构持仓失败:', error);
-            utils.renderError('holdings-container', '顶级机构持仓数据加载失败');
+            utils.renderError('sec13f-container', '顶级机构持仓数据加载失败');
             return false;
         }
     }
@@ -386,12 +386,12 @@ class HoldingsController {
     }
 
     renderTable() {
-        const container = document.getElementById('holdings-container');
+        const container = document.getElementById('sec13f-container');
         if (!container || !this.overviewData) return;
 
         const managers = this.rawManagers;
         if (!managers.length) {
-            utils.renderError('holdings-container', '暂无机构持仓数据');
+            utils.renderError('sec13f-container', '暂无机构持仓数据');
             return;
         }
 
@@ -667,7 +667,7 @@ class HoldingsController {
             `;
         }
 
-        // 4.5 顶级舵手收益走势对比卡片 (对标 tab=chart 全球主要指数走势对比)
+        // 4.5 13F 机构收益走势对比卡片 (对标 tab=global 全球主要指数走势对比)
         let comparisonCardHtml = "";
         if (this.comparisonRawData && this.comparisonRawData.length > 0) {
             comparisonCardHtml = `
@@ -687,7 +687,7 @@ class HoldingsController {
                             </div>
                         </div>
 
-                        <!-- 舵手/基准多选标签工具栏 -->
+                        <!-- 13F 机构/基准多选标签工具栏 -->
                         <div class="index-chips-wrap">
                             <div class="index-chips-toolbar">
                                 <span class="index-chips-label">${i18n.pick('对比机构 / 基准:', 'Compare / Benchmarks:')}</span>
@@ -697,7 +697,7 @@ class HoldingsController {
                                 </div>
                             </div>
                             <div class="index-chips-list" id="holdings-chips-container">
-                                <!-- 动态渲染舵手多选标签 -->
+                                <!-- 动态渲染 13F 机构多选标签 -->
                             </div>
                         </div>
 
@@ -932,10 +932,10 @@ class HoldingsController {
     }
 
     openHoldingsModal(managerId) {
-        let overlay = document.getElementById('holdings-modal');
+        let overlay = document.getElementById('sec13f-modal');
         if (!overlay) {
             overlay = document.createElement('div');
-            overlay.id = 'holdings-modal';
+            overlay.id = 'sec13f-modal';
             overlay.className = 'qdii-modal-overlay';
             document.body.appendChild(overlay);
 
@@ -1229,7 +1229,7 @@ class HoldingsController {
     }
 
     closeHoldingsModal() {
-        const overlay = document.getElementById('holdings-modal');
+        const overlay = document.getElementById('sec13f-modal');
         if (overlay) {
             overlay.classList.remove('active');
         }
@@ -1237,7 +1237,7 @@ class HoldingsController {
     }
 
     // =========================================================================
-    // 顶级舵手收益走势对比核心逻辑 (对标 tab=chart 全球主要指数走势对比)
+    // 13F 机构收益走势对比核心逻辑 (对标 tab=global 全球主要指数走势对比)
     // =========================================================================
 
     initComparisonData(indices) {
@@ -1331,7 +1331,7 @@ class HoldingsController {
             r_xera[i] = 0.20 * r_xau[i] + 0.20 * r_ndx[i] + 0.20 * r_sp[i] + 0.20 * r_mega10[i] + 0.20 * r_cash[i];
         }
 
-        // 校准 XeraFun 美元全天候基准目标回报 (近1年 +24.80%, 近3年 +72.50%)，与其他13F舵手保持同一基准口径
+        // 校准 XeraFun 美元全天候基准目标回报 (近1年 +24.80%, 近3年 +72.50%)，与其他 13F 机构保持同一基准口径
         const target_xera_1y = Math.log(1 + 24.80 / 100.0);
         const target_xera_3y = Math.log(1 + 72.50 / 100.0);
         let sum_xera_p3 = 0;

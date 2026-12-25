@@ -11,7 +11,6 @@ router = APIRouter(tags=["全球图表中心"])
 
 
 @router.get("/indices-comparison", summary="获取全球主要指数对比数据")
-@router.get("/indices/comparison", summary="获取全球主要指数对比数据 (别名)")
 @safe_endpoint
 def get_global_indices_comparison() -> Dict[str, Any]:
     """

@@ -12,7 +12,6 @@ import pandas as pd
 import analytics.core.patch as patch_mod
 import analytics.modules.chart.indices_comparison as idx_cmp
 from analytics.core.data_provider import SharedDataProvider
-from analytics.modules.market_western.liquidity import GlobalLiquidity
 
 
 def test_worker_proxy_domain_cooldown_and_recovery(monkeypatch):
@@ -99,64 +98,12 @@ def test_eastmoney_kline_cooldown_skips_requests_after_all_subdomains_fail(monke
     monkeypatch.setattr(idx_cmp.requests, "get", fake_get)
 
     # 首次尝试 3 个子域全部失败 -> 进入冷却
-    assert idx_cmp.fetch_eastmoney_index_kline("100.VNINDEX") is None
+    assert idx_cmp.fetch_eastmoney_index_kline("100.UDI") is None
     assert len(attempts) == 3
 
     # 冷却期内不再发起任何网络请求
     attempts.clear()
-    assert idx_cmp.fetch_eastmoney_index_kline("100.VNINDEX") is None
+    assert idx_cmp.fetch_eastmoney_index_kline("100.UDI") is None
     assert len(attempts) == 0
 
     idx_cmp._EM_KLINE_COOLDOWN_UNTIL = 0.0
-
-
-def test_liquidity_overview_uses_sync_save_snapshot():
-    """GlobalLiquidity.get_liquidity_overview 应同步调用 save_snapshot 而非跨循环 create_task/run"""
-    raw_fn = GlobalLiquidity.get_liquidity_overview
-    while hasattr(raw_fn, "__wrapped__"):
-        raw_fn = raw_fn.__wrapped__
-
-    fake_assets = [
-        {
-            "code": "SP500",
-            "name": "标普500",
-            "color": "#3B82F6",
-            "category": "equity",
-            "latest_close": 7066.17,
-            "returns": {"5d": 1.0, "20d": 2.0, "60d": 5.0},
-            "history": [["2026-12-10", 7000.0], ["2026-12-11", 7066.17]],
-        },
-        {
-            "code": "GOLD",
-            "name": "现货黄金",
-            "color": "#EAB308",
-            "category": "commodity",
-            "latest_close": 3753.1,
-            "returns": {"5d": 0.8, "20d": -1.0, "60d": 4.0},
-            "history": [["2026-12-10", 3740.0], ["2026-12-11", 3753.1]],
-        },
-        {
-            "code": "DXY",
-            "name": "美元指数",
-            "color": "#8B5CF6",
-            "category": "cash",
-            "latest_close": 105.49,
-            "returns": {"5d": 0.5, "20d": 1.2, "60d": 2.1},
-            "history": [["2026-12-10", 105.68], ["2026-12-11", 105.49]],
-        },
-    ]
-    mock_save = MagicMock(return_value=True)
-
-    with (
-        patch("analytics.modules.market_western.liquidity._load_local_file", return_value={}),
-        patch.object(GlobalLiquidity, "_fetch_macro_assets_data", return_value=fake_assets),
-        patch.object(GlobalLiquidity, "_fetch_fred_series", return_value=None),
-        patch("analytics.core.data_provider.data_provider.get_global_indices_spot", return_value=pd.DataFrame()),
-        patch("analytics.modules.market_western.treasury.USTreasury.get_us_bond_yields", return_value={}),
-        patch("analytics.modules.market_western.liquidity.save_snapshot", mock_save),
-    ):
-        payload = raw_fn()
-
-    assert payload["dxy"]["value"] == 105.49
-    mock_save.assert_called_once()
-    assert mock_save.call_args[0][0] == "market_global:liquidity"

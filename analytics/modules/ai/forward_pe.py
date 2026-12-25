@@ -3,7 +3,7 @@ AI 产业链远期市盈率（PE-NTM / Forward PE）聚合服务
 
 数据来源与缓存策略：
 1. 美股 AI（L0~L5）：Yahoo Finance v7 quote 批量接口，单次请求拉取全量美股 AI 标的 forwardPE。
-   若境内节点直连被 403 拦截，自动通过 CF_WORKER_PROXY_URL（x-worker）转发三步会话。
+   若境内节点直连被 403 拦截，自动通过 CF_WORKER_PROXY_URL 代理转发三步会话。
 2. A 股 AI（L6）：AKShare 同花顺一致盈利预测（stock_profit_forecast_ths），
    提取当年与明年机构一致预测动态市盈率，按当年剩余自然日占比计算日历化 NTM PE（调和时间加权）。
 3. 缓存与降级：12 小时热缓存 + 7 天过期兜底 + 后台预热；异常时静默降级返回空映射，不阻塞主概览。

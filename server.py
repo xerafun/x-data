@@ -24,7 +24,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from analytics.core.cache import cache, request_refresh_var
 from analytics.core import scheduler, settings
 from analytics.core.scheduler import setup_default_jobs, initial_warmup
-from analytics.api import market_asia, gold, market_western, market_hk, ai, qdii, index_valuation, chart, holdings
+from analytics.api import market_asia, gold, market_western, ai, qdii, index_valuation, chart, sec_13f
 from analytics.core.patch import apply_patches
 from analytics.core.logger import logger
 from analytics.core.security import SecurityMiddleware
@@ -201,13 +201,12 @@ app.add_middleware(RefreshMiddleware)
 app.include_router(market_asia.router, prefix="/market-asia", tags=["Asia Market"])
 app.include_router(market_western.router, prefix="/market-western", tags=["Western Market"])
 app.include_router(gold.router, prefix="/gold", tags=["Gold Market"])
-app.include_router(gold.router, prefix="/metals", tags=["Precious Metals (Alias)"])
-app.include_router(market_hk.router, prefix="/market-hk", tags=["HK Market"])
 app.include_router(ai.router, prefix="/ai", tags=["AI 产业链"])
 app.include_router(qdii.router, prefix="/qdii", tags=["QDII基金"])
 app.include_router(index_valuation.router, prefix="/index-valuation", tags=["指数估值"])
 app.include_router(chart.router, prefix="/chart", tags=["全球图表中心"])
-app.include_router(holdings.router, prefix="/holdings", tags=["机构持仓"])
+app.include_router(sec_13f.router, prefix="/sec-13f", tags=["13F 公开机构持仓"])
+app.include_router(sec_13f.router, prefix="/holdings", include_in_schema=False)
 
 
 

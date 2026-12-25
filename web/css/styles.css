@@ -4829,7 +4829,7 @@ body.modal-open {
     color: var(--text-tertiary);
 }
 
-/* 舵手排行榜表格与操作 */
+/* 13F 机构排行榜表格与操作 */
 .holdings-rank-table {
     width: 100%;
 }
@@ -4893,7 +4893,7 @@ body.modal-open {
     }
 }
 
-/* 移动端舵手精简金融卡片 (轻量化单行金融列表) */
+/* 移动端 13F 机构精简金融卡片 (轻量化单行金融列表) */
 .holdings-mcard-item {
     background: var(--bg-card);
     border: 1px solid var(--border-light);
@@ -4996,7 +4996,7 @@ body.modal-open {
     flex-shrink: 0;
 }
 
-/* 13F 机构主行 / 舵手副行与像素化头像 */
+/* 13F 机构主行 / 投资人副行与像素化头像 */
 .holdings-entity-cell {
     display: flex;
     align-items: center;

@@ -27,10 +27,9 @@ def test_health_check():
 
 def test_asia_market_routes():
     routes = [
-        "/market-asia/indices",
-        "/market-asia/fear-greed",
         "/market-asia/bonds/treasury",
-        "/market-asia/lpr"
+        "/market-asia/lpr",
+        "/market-asia/deposit-rates"
     ]
     for route in routes:
         response = requests.get(f"{BASE_URL}{route}")
@@ -38,18 +37,10 @@ def test_asia_market_routes():
 
 def test_western_market_routes():
     routes = [
-        "/market-western/fear-greed/custom",
-        "/market-western/market-heat",
-        "/market-western/bond-yields"
-    ]
-    for route in routes:
-        response = requests.get(f"{BASE_URL}{route}")
-        assert response.status_code in (200, 503)
-
-def test_hk_market_routes():
-    routes = [
-        "/market-hk/indices",
-        "/market-hk/fear-greed"
+        "/market-western/bond-yields",
+        "/market-western/policy-rate",
+        "/market-western/fx-rates",
+        "/market-western/global-rates"
     ]
     for route in routes:
         response = requests.get(f"{BASE_URL}{route}")
@@ -59,12 +50,9 @@ def test_gold_routes():
     routes = [
         "/gold/spot-prices",
         "/gold/fear-greed",
-        "/gold/silver-fear-greed",
         "/gold/central-bank-reserves",
         "/gold/etf-holdings",
-        "/gold/gold-silver-ratio",
-        "/metals/spot-prices",
-        "/metals/fear-greed"
+        "/gold/gold-silver-ratio"
     ]
     for route in routes:
         response = requests.get(f"{BASE_URL}{route}")
@@ -82,13 +70,11 @@ def test_index_valuation_routes():
     routes = [
         "/index-valuation/valuation/NDX",
         "/index-valuation/valuation/SP500",
+        "/index-valuation/valuation/KOSPI",
         "/index-valuation/valuation/HSI",
+        "/index-valuation/valuation/HSTECH",
         "/index-valuation/valuation/SH000300",
         "/index-valuation/valuation/SH000015",
-        "/index-valuation/valuation/SH000688",
-        "/index-valuation/valuation/SZ399006",
-        "/index-valuation/valuation/SH000905",
-        "/index-valuation/valuation/SH000016",
         "/index-valuation/valuation/SH000932"
     ]
     for route in routes:
@@ -106,13 +92,13 @@ def test_qdii_routes():
         assert response.status_code in (200, 503, 202)
 
 
-def test_holdings_routes():
+def test_sec_13f_routes():
     routes = [
-        "/holdings/overview",
-        "/holdings/investor/duan",
-        "/holdings/investor/buffett",
-        "/holdings/investor/ackman",
-        "/holdings/investor/wood"
+        "/sec-13f/overview",
+        "/sec-13f/investor/duan",
+        "/sec-13f/investor/buffett",
+        "/sec-13f/investor/ackman",
+        "/sec-13f/investor/wood"
     ]
     for route in routes:
         response = requests.get(f"{BASE_URL}{route}")

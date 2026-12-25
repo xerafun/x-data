@@ -252,38 +252,13 @@ class API {
         this.forceRefreshToken = null;
     }
 
-    // 亚洲市场 API
-    async getCNFearGreed(symbol = 'sh000001', days = 14) {
-        return this.request(`/market-asia/fear-greed?symbol=${symbol}&days=${days}`);
-    }
-
     async getCNTreasuryYields() {
         return this.request('/market-asia/bonds/treasury');
     }
 
-    async getCNIndices() {
-        return this.request('/market-asia/indices');
-    }
-
     // 欧美市场 API
-    async getUSCustomFearGreed() {
-        return this.request('/market-western/fear-greed/custom');
-    }
-
-    async getUSMarketLeaders() {
-        return this.request('/market-western/leaders');
-    }
-
-    async getUSMarketHeat() {
-        return this.request('/market-western/market-heat');
-    }
-
     async getUSBondYields() {
         return this.request('/market-western/bond-yields');
-    }
-
-    async getGlobalLiquidity() {
-        return this.request('/market-western/liquidity');
     }
 
     // Gold Market
@@ -312,14 +287,6 @@ class API {
     }
 
     // 超买超卖信号 API
-    async getCNOverboughtOversold(period = 'daily') {
-        return this.request(`/market-asia/signals/overbought-oversold?period=${period}`);
-    }
-
-    async getUSOverboughtOversold(period = 'daily') {
-        return this.request(`/market-western/signals/overbought-oversold?period=${period}`);
-    }
-
     async getGoldOverboughtOversold(period = 'daily') {
         return this.request(`/gold/gold/signals/overbought-oversold?period=${period}`);
     }
@@ -382,9 +349,9 @@ class API {
         return this.request('/chart/indices-comparison', { timeout: 30000 });
     }
 
-    // 顶级机构持仓 13F API
-    async getHoldingsOverview() {
-        return this.request('/holdings/overview');
+    // SEC 13F 公开机构持仓 API
+    async getSec13FOverview() {
+        return this.request('/sec-13f/overview');
     }
 }
 

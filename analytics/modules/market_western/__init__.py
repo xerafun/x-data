@@ -1,16 +1,20 @@
 """
-美国市场模块
-包含：恐慌贪婪指数、市场热度、美债
+全球与欧美市场模块
+包含：美债收益率、联邦基金利率、FOMC 点阵图、宏观财经日历、全球汇率与主权利率
 """
 
-from .fear_greed import USFearGreedIndex
-from .heat import USMarketHeat
 from .treasury import USTreasury
-from .leaders import USMarketLeaders
-from .liquidity import GlobalLiquidity
 from .dot_plot import DotPlot
 from .economic_calendar import EconomicCalendar
 from .fx_rates import FXRates
 from .global_rates import GlobalRates
+from .policy_rates import PolicyRates
 
-__all__ = ["USFearGreedIndex", "USMarketHeat", "USTreasury", "USMarketLeaders", "GlobalLiquidity", "DotPlot", "EconomicCalendar", "FXRates", "GlobalRates"]
+__all__ = [
+    "USTreasury",
+    "DotPlot",
+    "EconomicCalendar",
+    "FXRates",
+    "GlobalRates",
+    "PolicyRates",
+]

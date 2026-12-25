@@ -2,43 +2,15 @@
 # -*- coding:utf-8 -*-
 """
 Date: 2026/01/20
-Desc: 欧美市场 API 路由
+Desc: 全球与欧美市场 API 路由
 """
 
 from fastapi import APIRouter
 from typing import Dict, Any
 from ..core.decorators import safe_endpoint
-from ..modules.market_western import USFearGreedIndex, USMarketHeat, USTreasury, USMarketLeaders, GlobalLiquidity, DotPlot, EconomicCalendar, FXRates, GlobalRates
-from ..modules.market_western.policy_rates import PolicyRates
+from ..modules.market_western import USTreasury, DotPlot, EconomicCalendar, FXRates, GlobalRates, PolicyRates
 
 router = APIRouter(tags=["欧美市场"])
-
-
-@router.get("/fear-greed", summary="获取美国恐慌贪婪指数(替代CNN)")
-@safe_endpoint
-def get_fear_greed() -> Dict[str, Any]:
-    """
-    获取美国市场恐慌贪婪指数 (自定义替代CNN)
-    """
-    return USFearGreedIndex.get_cnn_fear_greed()
-
-
-@router.get("/fear-greed/custom", summary="获取自定义美国市场恐慌贪婪指数")
-@safe_endpoint
-def get_custom_fear_greed() -> Dict[str, Any]:
-    """
-    获取自定义美国市场恐慌贪婪指数 (基于VIX等)
-    """
-    return USFearGreedIndex.calculate_custom_index()
-
-
-@router.get("/market-heat", summary="获取美国市场板块热度")
-@safe_endpoint
-def get_market_heat() -> Any:
-    """
-    获取美国市场各板块涨跌幅 (基于 SPDR Sector ETFs)
-    """
-    return USMarketHeat.get_sector_performance()
 
 
 @router.get("/bond-yields", summary="获取美债收益率")
@@ -74,7 +46,7 @@ def get_economic_calendar() -> Dict[str, Any]:
 @router.get("/fx-rates", summary="获取全球主要外汇汇率")
 @safe_endpoint
 def get_fx_rates() -> Dict[str, Any]:
-    """获取美元指数、离岸/在岸人民币及主要货币实时汇率"""
+    """获取美元指数、美元基准各国货币汇率及近1月相对强弱"""
     return FXRates.get_fx_rates()
 
 
@@ -83,34 +55,3 @@ def get_fx_rates() -> Dict[str, Any]:
 def get_global_rates() -> Dict[str, Any]:
     """获取欧元区、日本、英国、澳大利亚、加拿大、韩国政策利率与国债收益率"""
     return GlobalRates.get_global_rates()
-
-
-@router.get("/leaders", summary="获取美国市场领涨板块")
-@safe_endpoint
-def get_market_leaders() -> Dict[str, Any]:
-    """
-    获取美国市场领涨股票 (知名美国市场)
-    """
-    return USMarketLeaders.get_leaders()
-
-
-@router.get("/signals/overbought-oversold", summary="获取超买超卖信号")
-@safe_endpoint
-def get_us_obo_signal(period: str = "daily") -> Dict[str, Any]:
-    """
-    获取美股超买超卖综合信号 (基于标普500)
-
-    Args:
-        period: "daily" (日线)
-    """
-    from ..modules.signals.overbought_oversold import OverboughtOversoldSignal
-    return OverboughtOversoldSignal.get_us_signal(period=period)
-
-
-@router.get("/liquidity", summary="获取全球宏观流动性与资金风向")
-@safe_endpoint
-def get_global_liquidity() -> Dict[str, Any]:
-    """
-    获取全球宏观流动性、美元高息吸水与资金流向预警
-    """
-    return GlobalLiquidity.get_liquidity_overview()

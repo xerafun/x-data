@@ -1,17 +1,17 @@
 # X-Data
 
-> X-Data：美股 13F 公开机构持仓、大类资产比价、指数估值分位、AI 六层产业链与 QDII 折溢价公开数据看板，聚合公开市场流动性与宏观数据。
+> X-Data：全球宏观财经日历、主要股指对比与估值分位、美元基准外汇与 8 国主权利率、SEC 13F 公开机构持仓、AI 六层产业链、贵金属宏观联动与 QDII 折溢价公开数据看板。
 
 ## 核心看板
 
-- [全球市场与宏观流动性](https://data.xerafun.com/): 全球宏观流动性、美元与 TIPS 实际利率诊断、亚洲与欧美股债看板、中国国有大行存款挂牌利率与美联储 FOMC 目标区间（默认主看板）。
-- [13F 公开机构持仓](https://data.xerafun.com/?tab=13f): 聚合 SEC 13F 季度公开持仓与等权参考模型历史数据对比（仅作公开数据研究，非投资建议）。
-- [全球大类资产与估值](https://data.xerafun.com/): 标普500、纳指、沪深300、黄金等走势对比，以及全球核心股指 PE-TTM / PB 历史分位温度计。
-- [AI 产业链](https://data.xerafun.com/?tab=ai): 涵盖算力芯片、光模块、数据中心、云巨头与软件应用的六层产业链监控。
-- [贵金属与黄金宏观联动](https://data.xerafun.com/?tab=gold): COMEX/现货金银行情、金银比、美联储 FOMC 利率预测点阵图、10Y 美债 & 美元指数与黄金联动（含美国 CPI 与实际利率对照）、央行购金与 SPDR ETF 持仓。
-- [QDII 折溢价](https://data.xerafun.com/?tab=qdii): 支持主动型、纳斯达克、标普分类筛选，跟踪场外 A 类 QDII 基金实时折溢价、限购状态与底层持仓。
+- [Global · 全球市场](https://data.xerafun.com/): 宏观财经日历、全球主要指数走势对比与美元指数强弱提示、指数估值温度计（含纳指100、标普500、KRX KOSPI、沪深300、恒生、恒生科技、中证红利、中证消费）、美元基准外汇与近1月相对强弱、8 国政策利率与国债收益率曲线（含美联储 FOMC 利率预测点阵图）。
+- [13F · 公开机构持仓](https://data.xerafun.com/?tab=13f): 聚合 SEC 13F 季度公开持仓与等权参考模型历史数据对比（仅作公开数据研究，非投资建议）。
+- [AI · 产业链监控](https://data.xerafun.com/?tab=ai): 涵盖算力芯片、光模块、数据中心、云巨头与软件应用的六层产业链监控。
+- [Gold · 贵金属与宏观联动](https://data.xerafun.com/?tab=gold): COMEX/现货金银行情、金银比、10Y 美债 & 美元指数与黄金联动（含美国 CPI 与实际利率对照）、央行购金与 SPDR ETF 持仓。
+- [QDII · 折溢价看板（中文模式）](https://data.xerafun.com/?tab=qdii): 支持主动型、纳斯达克、标普分类筛选，跟踪场外 A 类 QDII 基金实时折溢价、限购状态与底层持仓。
 
 ## 页面
 
 - [关于 X-Data](https://data.xerafun.com/about.html): 平台与数据来源说明。
+- [隐私政策](https://data.xerafun.com/privacy.html): Cookie 与第三方数据处理说明。
 - [站点地图](https://data.xerafun.com/sitemap.xml): 全站链接索引。
