@@ -524,18 +524,18 @@ class App {
         }
 
         const copyEn = {
-            global: 'Tracking global macro, equity valuations, USD FX & sovereign rates across 8 economies on Data.XeraFun (@xerafun)',
-            '13f': 'Exploring quarterly U.S. SEC 13F institutional holdings & overlap on Data.XeraFun (@xerafun)',
-            ai: 'Monitoring the 7-layer AI supply chain & hyperscaler CapEx cycle on Data.XeraFun (@xerafun)',
-            gold: 'Tracking spot gold, 10Y Treasury / DXY linkages & central bank reserves on Data.XeraFun (@xerafun)',
-            qdii: 'Tracking cross-border QDII fund premiums & holdings on Data.XeraFun (@xerafun)'
+            global: 'Data.XeraFun — Global Macro, Valuation & FX (@xerafun)',
+            '13f': 'Data.XeraFun — SEC 13F Holdings (@xerafun)',
+            ai: 'Data.XeraFun — AI Supply Chain (@xerafun)',
+            gold: 'Data.XeraFun — Gold & Macro (@xerafun)',
+            qdii: 'Data.XeraFun — QDII Tracker (@xerafun)'
         };
         const copyZh = {
-            global: '在 Data.XeraFun 看全球宏观、主要指数估值、美元基准汇率与 8 大经济体利率数据 (@xerafun)',
-            '13f': '在 Data.XeraFun 查看美股 SEC 13F 季度公开机构持仓与共同重仓分布 (@xerafun)',
-            ai: '在 Data.XeraFun 追踪 7 层 AI 产业链动能与云巨头 CapEx 周期数据 (@xerafun)',
-            gold: '在 Data.XeraFun 看黄金现货、美债/美元联动与各国央行黄金储备数据 (@xerafun)',
-            qdii: '在 Data.XeraFun 查看 QDII 基金估值折溢价、限购状态与持仓拆解 (@xerafun)'
+            global: 'Data.XeraFun｜全球宏观、估值与汇率 (@xerafun)',
+            '13f': 'Data.XeraFun｜美股 13F 公开持仓 (@xerafun)',
+            ai: 'Data.XeraFun｜AI 产业链监控 (@xerafun)',
+            gold: 'Data.XeraFun｜黄金与宏观联动 (@xerafun)',
+            qdii: 'Data.XeraFun｜QDII 估值折溢价 (@xerafun)'
         };
 
         const text = (isZh ? copyZh[tab] : copyEn[tab]) || (isZh ? copyZh.global : copyEn.global);
