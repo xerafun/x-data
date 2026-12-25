@@ -2,9 +2,12 @@
 
 from unittest.mock import patch
 
+import pytest
+
 from analytics.modules.market_western.fx_rates import (
     FXRates,
     _compute_vs_usd_trend,
+    _get_fx_history_cached,
     _parse_sina_forex_day_kline,
     parse_sina_fx_response,
 )
@@ -115,3 +118,31 @@ def test_parse_sina_forex_day_kline_and_vs_usd_trend():
     assert _compute_vs_usd_trend("USD/JPY", 161.90, 159.25) == (-1.64, "weak")
     assert _compute_vs_usd_trend("USD/KRW", 1333.16, 1342.95) == (0.73, "strong")
     assert _compute_vs_usd_trend("USD/CNY", 6.68, 6.67) == (-0.15, "flat")
+
+
+def test_get_fx_history_trims_5y_and_rounds():
+    mock_series = [
+        ("2019-01-02", 6.85123),
+        ("2021-12-26", 6.37004),
+        ("2025-06-10", 7.18996),
+        ("2026-12-25", 6.68184),
+    ]
+    with patch(
+        "analytics.modules.market_western.fx_rates._fetch_sina_forex_day_kline_series",
+        return_value=mock_series,
+    ):
+        res = _get_fx_history_cached.__wrapped__("USD/CNY")
+
+    assert res["pair"] == "USD/CNY"
+    assert res["decimals"] == 4
+    assert res["dates"] == ["2021-12-26", "2025-06-10", "2026-12-25"]
+    assert res["values"] == [6.37, 7.19, 6.6818]
+    assert res["start_date"] == "2021-12-26"
+    assert res["end_date"] == "2026-12-25"
+    assert res["source"] == "新浪外汇"
+    assert "updated_at" in res
+
+
+def test_get_fx_history_rejects_unknown_pair():
+    with pytest.raises(ValueError, match="Unsupported FX pair"):
+        FXRates.get_fx_history("BAD/PAIR")

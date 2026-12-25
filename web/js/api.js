@@ -320,6 +320,10 @@ class API {
         return this.request('/market-western/fx-rates');
     }
 
+    async getFXHistory(pair) {
+        return this.request(`/market-western/fx-history?pair=${encodeURIComponent(pair)}`);
+    }
+
     async getGlobalRates() {
         return this.request('/market-western/global-rates');
     }
