@@ -422,12 +422,20 @@ body {
 }
 
 .brand-sub:hover,
-.brand-sub:hover + .brand-root,
-.brand-root:hover {
+.brand-sub:hover + .brand-root .brand-root-name,
+.brand-root:hover .brand-root-name {
     text-decoration: underline;
     text-underline-offset: 4px;
     text-decoration-thickness: 1.5px;
     text-decoration-color: rgba(255, 255, 255, 0.85);
+}
+
+.brand-sub:hover + .brand-root .brand-domain,
+.brand-root:hover .brand-domain {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: currentColor;
 }
 
 .brand-sub:focus-visible,
@@ -438,8 +446,8 @@ body {
 }
 
 .brand-domain {
-    font-weight: 500;
-    color: rgba(255, 255, 255, 0.72);
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.42);
 }
 
 a.brand-by,
