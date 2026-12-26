@@ -669,7 +669,7 @@ class QDIIController {
                         </div>
                     `;
                     const retryBtn = bodyEl.querySelector('.qdii-retry-btn');
-                    if (retryBtn) retryBtn.onclick = () => this.showHoldingsModal(code, name);
+                    if (retryBtn) retryBtn.onclick = () => this.openHoldingsModal(code, name);
                     if (window.lucide) lucide.createIcons();
                 }
                 return;
@@ -685,7 +685,7 @@ class QDIIController {
                         </div>
                     `;
                     const retryBtn = bodyEl.querySelector('.qdii-retry-btn');
-                    if (retryBtn) retryBtn.onclick = () => this.showHoldingsModal(code, name);
+                    if (retryBtn) retryBtn.onclick = () => this.openHoldingsModal(code, name);
                     if (window.lucide) lucide.createIcons();
                 }
                 return;
@@ -956,7 +956,7 @@ class QDIIController {
                     </div>
                 `;
                 const retryBtn = bodyEl.querySelector('.qdii-retry-btn');
-                if (retryBtn) retryBtn.onclick = () => this.showHoldingsModal(code, name);
+                if (retryBtn) retryBtn.onclick = () => this.openHoldingsModal(code, name);
                 if (window.lucide) lucide.createIcons();
             }
         }

@@ -1257,7 +1257,7 @@ def fetch_fund_asset_allocation(session: requests.Session, code: str) -> Optiona
     try:
         time.sleep(0.2)  # 延时分散并发请求，防代理超时
         url = f"https://fundf10.eastmoney.com/zcpz_{fetch_code}.html"
-        res = fetch_url_via_proxy(url, session=session, timeout=10)
+        res = fetch_url_via_proxy(url, session=session, timeout=5, max_retries=1)
         if not res or res.status_code != 200:
             return None
         soup = bs4.BeautifulSoup(res.content.decode("utf-8", errors="ignore"), "html.parser")
@@ -1970,13 +1970,21 @@ def _fetch_full_holdings_count(session: requests.Session, fetch_code: str, defau
     current_year = datetime.now().year
     years_to_check = [current_year - 1, current_year - 2]
     months_to_check = [12, 6]
-    
+    deadline = time.monotonic() + 4.0
+    had_network_miss = False
+
     final_count = default_count
     for y in years_to_check:
         for m in months_to_check:
+            if time.monotonic() >= deadline:
+                had_network_miss = True
+                break
             url_full = f"http://fundf10.eastmoney.com/FundArchivesDatas.aspx?type=jjcc&code={fetch_code}&topline=1000&year={y}&month={m}"
-            res = fetch_url_via_proxy(url_full, session=session, timeout=10)
-            if res and res.status_code == 200:
+            res = fetch_url_via_proxy(url_full, session=session, timeout=3, max_retries=1)
+            if res is None:
+                had_network_miss = True
+                break
+            if res.status_code == 200:
                 match = re.search(r'content:\"(.*?)\"', res.text, re.DOTALL)
                 if match:
                     soup = bs4.BeautifulSoup(match.group(1), "html.parser")
@@ -1986,13 +1994,14 @@ def _fetch_full_holdings_count(session: requests.Session, fetch_code: str, defau
                         if cnt > default_count:
                             final_count = cnt
                             break
-        if final_count > default_count:
+        if final_count > default_count or had_network_miss:
             break
 
-    try:
-        cache.set(cache_key, final_count, ttl=86400 * 30)  # 缓存 30 天
-    except Exception:
-        pass
+    if final_count > default_count or not had_network_miss:
+        try:
+            cache.set(cache_key, final_count, ttl=86400 * 30)  # 缓存 30 天
+        except Exception:
+            pass
     return final_count
 
 
