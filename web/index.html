@@ -53,20 +53,20 @@
     </script>
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="css/styles.css?v=111">
+    <link rel="stylesheet" href="css/styles.css?v=112">
     <script src="js/config.js?v=3" defer></script>
-    <script src="js/i18n.js?v=4" defer></script>
+    <script src="js/i18n.js?v=5" defer></script>
     <script src="js/echarts.min.js?v=33" defer></script>
     <script src="js/api.js?v=45" defer></script>
     <script src="js/charts.js?v=54" defer></script>
     <script src="js/utils.js?v=37" defer></script>
     <script src="js/modules/market.js?v=60" defer></script>
     <script src="js/modules/chart.js?v=14" defer></script>
-    <script src="js/modules/ai.js?v=66" defer></script>
+    <script src="js/modules/ai.js?v=67" defer></script>
     <script src="js/modules/gold.js?v=59" defer></script>
     <script src="js/modules/qdii.js?v=85" defer></script>
-    <script src="js/modules/sec13f.js?v=2" defer></script>
-    <script src="js/main.js?v=53" defer></script>
+    <script src="js/modules/sec13f.js?v=3" defer></script>
+    <script src="js/main.js?v=54" defer></script>
     <script src="js/lucide.min.js?v=33" defer fetchpriority="low"></script>
 </head>
 
@@ -133,6 +133,16 @@
             </div>
         </nav>
 
+        <div id="section-toc-sentinel" class="section-toc-sentinel" aria-hidden="true"></div>
+        <nav id="section-toc" class="section-toc" data-i18n-aria="toc.aria" aria-label="On this page navigation">
+            <span class="section-toc-eyebrow" data-i18n="toc.label">On this page</span>
+            <div class="section-toc-links" id="section-toc-links"></div>
+            <button type="button" class="section-toc-top" id="section-toc-top" data-i18n-title="toc.top" title="Top" aria-label="Back to top">
+                <span class="section-toc-top-arrow" aria-hidden="true">↑</span>
+                <span class="section-toc-top-text" data-i18n="toc.top">Top</span>
+            </button>
+        </nav>
+
         <!-- 顶级机构持仓 (13F Whale Holdings) -->
         <section class="tab-content" id="13f">
             <h2 class="sr-only">13F · 美股公开机构持仓与回溯数据</h2>
@@ -174,7 +184,7 @@
             </div>
 
             <!-- 全球主要指数走势对比 -->
-            <div class="market-section" style="margin-bottom: 24px;">
+            <div class="market-section anchor-section" id="sec-global-indices" tabindex="-1" style="margin-bottom: 24px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                     <div class="comparison-header-info">
                         <h3 class="subsection-title" style="margin: 0;" data-i18n="global.indices_title">Global Indices Comparison</h3>
@@ -216,7 +226,7 @@
             </div>
 
             <!-- 指数估值温度计 -->
-            <div class="market-section" style="margin-bottom: 24px;">
+            <div class="market-section anchor-section" id="sec-global-valuation" tabindex="-1" style="margin-bottom: 24px;">
                 <h3 class="subsection-title" data-i18n="global.val_title">Index Valuation Thermometer</h3>
                 <div class="grid">
                     <div class="card" style="grid-column: 1 / -1;">
@@ -247,6 +257,7 @@
 
             <!-- 全球汇率与利率 -->
             <div class="market-section" style="margin-bottom: 24px;">
+                <div id="sec-global-fx" class="anchor-section" tabindex="-1">
                 <div class="fx-section-head">
                     <div class="fx-head-title">
                         <h3 class="subsection-title" style="margin: 0;" data-i18n="global.fx_rates_title">Global FX &amp; Interest Rates</h3>
@@ -264,8 +275,10 @@
                     <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
                     <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
                 </div>
+                </div>
 
                 <!-- 全球央行利率与国债收益率切换栏 -->
+                <div id="sec-global-rates" class="anchor-section" tabindex="-1">
                 <div class="rates-switcher-label" data-i18n="global.rates_switcher_label">Sovereign Rates · 10Y Gov. Bond Yield</div>
                 <div id="rates-country-switcher" class="rates-switcher" role="tablist" data-i18n-aria="global.rates_switcher_aria" aria-label="Select country or region rates"></div>
 
@@ -328,6 +341,7 @@
                         <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
                 </div>
+                </div>
             </div>
 
         </section>
@@ -363,6 +377,7 @@
             <h2 class="sr-only">Gold · 黄金价格、技术热度与央行储备</h2>
 
             <!-- Sub-section: 价格与技术面 -->
+            <div id="sec-gold-prices" class="anchor-section" tabindex="-1">
             <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
                 <span data-i18n="gold.sec_price">Prices &amp; Technicals</span>
@@ -405,9 +420,10 @@
                     </div>
                 </div>
             </div>
+            </div>
 
             <!-- Sub-section: 10Y 美债 & 美元指数与黄金联动 -->
-            <div class="market-section" style="margin-top: 28px; margin-bottom: 24px;">
+            <div class="market-section anchor-section" id="sec-gold-macro" tabindex="-1" style="margin-top: 28px; margin-bottom: 24px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <h3 class="subsection-title" id="gold-dxy-section-title" style="margin: 0; display: flex; align-items: center; gap: 6px;" data-i18n="gold.corr_title">
@@ -482,6 +498,7 @@
             </div>
 
             <!-- Sub-section: 资金与基本面 -->
+            <div id="sec-gold-flows" class="anchor-section" tabindex="-1">
             <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
                 <span data-i18n="gold.sec_flows">Flows &amp; Fundamentals</span>
@@ -536,8 +553,10 @@
                     <div id="spdr-etf-chart" style="width: 100%; height: 135px; margin-top: 8px;"></div>
                 </div>
             </div>
+            </div>
 
             <!-- Sub-section: 全球黄金与美债持有对照 -->
+            <div id="sec-gold-reserves" class="anchor-section" tabindex="-1">
             <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
                 <span data-i18n="gold.sec_sov">Global Gold &amp; US Treasury Holders</span>
@@ -571,6 +590,7 @@
                         <div class="sk-list-stack" aria-hidden="true"><div class="sk-list-row"><span class="sk sk-line" style="width: 48%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 40%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 38%;"></span><span class="sk sk-line" style="width: 64px;"></span></div><div class="sk-list-row"><span class="sk sk-line" style="width: 46%;"></span><span class="sk sk-line" style="width: 64px;"></span></div></div>
                     </div>
                 </div>
+            </div>
             </div>
         </section>
 

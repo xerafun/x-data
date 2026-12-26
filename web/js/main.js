@@ -12,6 +12,13 @@ class App {
         this.currentCycleTimes = [];
         this.currentCycleStale = false;
         this._retriedStale = false;
+        this.tocObserver = null;
+        this.tocSentinelObserver = null;
+        this.tocActiveId = null;
+        this.tocScrollRaf = null;
+        this.tocSupportsNative = Boolean(
+            window.CSS && typeof window.CSS.supports === 'function' && window.CSS.supports('scroll-target-group: auto')
+        );
 
         // Controllers
         this.modules = {
@@ -43,6 +50,9 @@ class App {
 
         // 初始化标签切换
         this.initTabSwitching();
+
+        // 初始化吸顶本页目录 (Scrollspy TOC)
+        this.initSectionToc();
 
         // 初始化卡片标签切换
         this.initCardTabs();
@@ -164,6 +174,7 @@ class App {
         this.currentTab = tabId;
         this.updatePageTitle(tabId);
         this.updateRefreshButtonState();
+        this.refreshSectionToc(tabId);
 
         // 更新URL并清除其他非当前 Tab 的子级参数（如 filter, subtab 等）
         const url = new URL(window.location.href);
@@ -383,6 +394,8 @@ class App {
             this.switchTab('global', false);
         }
 
+        this.refreshSectionToc(this.currentTab);
+
         // Re-render all loaded controllers in-place from cached data (zero redundant API scrapes)
         const hooks = [
             window.marketController,
@@ -467,6 +480,7 @@ class App {
 
             // 若当前用户正停留在此 Tab，且含有图表，触发一次尺寸适配重绘
             if (this.currentTab === targetTab) {
+                this.refreshSectionToc(targetTab);
                 requestAnimationFrame(() => {
                     if (window.charts && typeof window.charts.resize === 'function') {
                         window.charts.resize();
@@ -509,6 +523,263 @@ class App {
         }
 
         return isLoadedOk;
+    }
+
+    getSectionTocConfig(tabId) {
+        const configs = {
+            global: [
+                { id: 'sec-global-indices', labelKey: 'toc.global.indices', fallbackEn: 'Indices', fallbackZh: '指数走势' },
+                { id: 'sec-global-valuation', labelKey: 'toc.global.valuation', fallbackEn: 'Valuation', fallbackZh: '估值温度计' },
+                { id: 'sec-global-fx', labelKey: 'toc.global.fx', fallbackEn: 'FX Rates', fallbackZh: '全球汇率' },
+                { id: 'sec-global-rates', labelKey: 'toc.global.rates', fallbackEn: 'Sovereign Rates', fallbackZh: '各国利率' }
+            ],
+            '13f': [
+                { id: 'sec-13f-rankings', labelKey: 'toc.13f.rankings', fallbackEn: 'Filers', fallbackZh: '机构榜单' },
+                { id: 'sec-13f-comparison', labelKey: 'toc.13f.comparison', fallbackEn: 'Performance', fallbackZh: '走势对比' },
+                { id: 'sec-13f-consensus', labelKey: 'toc.13f.consensus', fallbackEn: 'Overlap', fallbackZh: '重仓共识' }
+            ],
+            ai: [
+                { id: 'sec-ai-momentum', labelKey: 'toc.ai.momentum', fallbackEn: 'Momentum', fallbackZh: '动能评分' },
+                { id: 'sec-ai-rotation', labelKey: 'toc.ai.rotation', fallbackEn: 'Rotation', fallbackZh: '资金轮动' },
+                { id: 'sec-ai-matrix', labelKey: 'toc.ai.matrix', fallbackEn: 'US vs CN & Bubble', fallbackZh: '对比与泡沫' },
+                { id: 'sec-ai-cycle', labelKey: 'toc.ai.cycle', fallbackEn: 'Cycle & CapEx', fallbackZh: '周期与开支' },
+                { id: 'sec-ai-layers', labelKey: 'toc.ai.layers', fallbackEn: '7-Layer Chain', fallbackZh: '7层产业链' }
+            ],
+            gold: [
+                { id: 'sec-gold-prices', labelKey: 'toc.gold.prices', fallbackEn: 'Prices & Heat', fallbackZh: '价格与技术' },
+                { id: 'sec-gold-macro', labelKey: 'toc.gold.macro', fallbackEn: '10Y Yield vs Gold', fallbackZh: '美债联动' },
+                { id: 'sec-gold-flows', labelKey: 'toc.gold.flows', fallbackEn: 'PBOC & ETF', fallbackZh: '央行与ETF' },
+                { id: 'sec-gold-reserves', labelKey: 'toc.gold.reserves', fallbackEn: 'Global Top 10', fallbackZh: '全球储备' }
+            ],
+            qdii: []
+        };
+        return configs[tabId] || [];
+    }
+
+    initSectionToc() {
+        const tocEl = document.getElementById('section-toc');
+        const sentinel = document.getElementById('section-toc-sentinel');
+        const topBtn = document.getElementById('section-toc-top');
+        if (!tocEl) return;
+
+        if (sentinel && 'IntersectionObserver' in window) {
+            if (this.tocSentinelObserver) {
+                this.tocSentinelObserver.disconnect();
+            }
+            this.tocSentinelObserver = new IntersectionObserver((entries) => {
+                const entry = entries[0];
+                if (!entry) return;
+                tocEl.classList.toggle('is-stuck', !entry.isIntersecting);
+            }, {
+                rootMargin: '-48px 0px 0px 0px',
+                threshold: 0
+            });
+            this.tocSentinelObserver.observe(sentinel);
+        }
+
+        const updateTopBtn = () => {
+            if (topBtn) {
+                topBtn.classList.toggle('visible', window.scrollY > 240);
+            }
+        };
+        updateTopBtn();
+
+        window.addEventListener('scroll', () => {
+            if (this.tocScrollRaf) return;
+            this.tocScrollRaf = requestAnimationFrame(() => {
+                this.tocScrollRaf = null;
+                updateTopBtn();
+                if (this.tocSupportsNative) {
+                    this.syncTocAriaCurrent();
+                } else {
+                    this.syncTocEdgeState();
+                }
+            });
+        }, { passive: true });
+
+        if (topBtn) {
+            topBtn.addEventListener('click', () => {
+                const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+            });
+        }
+
+        if (this.tocSupportsNative) {
+            document.addEventListener('scrollend', () => {
+                this.syncTocAriaCurrent();
+            }, { passive: true });
+        }
+
+        this.refreshSectionToc(this.currentTab);
+    }
+
+    refreshSectionToc(tabId = this.currentTab) {
+        if (tabId !== this.currentTab) return;
+        const tocEl = document.getElementById('section-toc');
+        const linksEl = document.getElementById('section-toc-links');
+        if (!tocEl || !linksEl) return;
+
+        const items = this.getSectionTocConfig(tabId);
+        if (!items || items.length === 0) {
+            tocEl.hidden = true;
+            tocEl.classList.remove('is-stuck');
+            linksEl.innerHTML = '';
+            this.tocActiveId = null;
+            if (this.tocObserver) {
+                this.tocObserver.disconnect();
+                this.tocObserver = null;
+            }
+            return;
+        }
+
+        const isZh = Boolean(window.i18n && window.i18n.isZh());
+        tocEl.hidden = false;
+        linksEl.innerHTML = items.map(item => {
+            const label = (window.i18n && typeof window.i18n.t === 'function')
+                ? window.i18n.t(item.labelKey)
+                : (isZh ? item.fallbackZh : item.fallbackEn);
+            const finalLabel = (!label || label === item.labelKey)
+                ? (isZh ? item.fallbackZh : item.fallbackEn)
+                : label;
+            return `<a class="section-toc-link" href="#${item.id}" data-toc-target="${item.id}" aria-current="false"><span class="section-toc-dot" aria-hidden="true"></span><span>${finalLabel}</span></a>`;
+        }).join('');
+
+        linksEl.querySelectorAll('.section-toc-link').forEach(link => {
+            link.addEventListener('click', (event) => {
+                event.preventDefault();
+                const targetId = link.dataset.tocTarget;
+                const target = targetId ? document.getElementById(targetId) : null;
+                const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (target) {
+                    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+                    try {
+                        target.focus({ preventScroll: true });
+                    } catch (e) {}
+                    if (this.tocSupportsNative) {
+                        requestAnimationFrame(() => this.syncTocAriaCurrent());
+                    } else {
+                        this.setTocActiveLink(targetId);
+                    }
+                } else {
+                    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+                }
+            });
+        });
+
+        this.bindTocScrollSpy(items);
+    }
+
+    bindTocScrollSpy(items) {
+        if (this.tocObserver) {
+            this.tocObserver.disconnect();
+            this.tocObserver = null;
+        }
+
+        if (this.tocSupportsNative) {
+            requestAnimationFrame(() => this.syncTocAriaCurrent());
+            return;
+        }
+
+        const targets = items
+            .map(item => document.getElementById(item.id))
+            .filter(Boolean);
+
+        if (targets.length === 0 || !('IntersectionObserver' in window)) {
+            if (items[0]) {
+                this.setTocActiveLink(items[0].id);
+            }
+            return;
+        }
+
+        const visibleIds = new Set();
+        this.tocObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    visibleIds.add(entry.target.id);
+                } else {
+                    visibleIds.delete(entry.target.id);
+                }
+            });
+            const match = items.find(item => visibleIds.has(item.id));
+            if (match) {
+                this.setTocActiveLink(match.id);
+            } else {
+                this.syncTocEdgeState();
+            }
+        }, {
+            rootMargin: '-104px 0px -55% 0px',
+            threshold: 0
+        });
+
+        targets.forEach(el => this.tocObserver.observe(el));
+        this.setTocActiveLink(targets[0].id);
+    }
+
+    syncTocEdgeState() {
+        const items = this.getSectionTocConfig(this.currentTab);
+        if (!items || items.length === 0) return;
+        const targets = items.map(item => document.getElementById(item.id)).filter(Boolean);
+        if (targets.length === 0) return;
+
+        if (window.scrollY < 40) {
+            this.setTocActiveLink(targets[0].id);
+            return;
+        }
+        const atBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 24);
+        if (atBottom) {
+            this.setTocActiveLink(targets[targets.length - 1].id);
+        }
+    }
+
+    setTocActiveLink(targetId) {
+        if (!targetId) return;
+        const linksEl = document.getElementById('section-toc-links');
+        if (!linksEl) return;
+
+        const changed = this.tocActiveId !== targetId;
+        this.tocActiveId = targetId;
+
+        linksEl.querySelectorAll('.section-toc-link').forEach(link => {
+            const isActive = link.dataset.tocTarget === targetId;
+            link.classList.toggle('target-current', isActive);
+            link.setAttribute('aria-current', isActive ? 'true' : 'false');
+            if (isActive && changed && typeof link.scrollIntoView === 'function') {
+                try {
+                    link.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+                } catch (e) {}
+            }
+        });
+    }
+
+    syncTocAriaCurrent() {
+        const linksEl = document.getElementById('section-toc-links');
+        if (!linksEl) return;
+
+        let currentLink = null;
+        try {
+            currentLink = linksEl.querySelector('.section-toc-link:target-current');
+        } catch (e) {
+            return;
+        }
+
+        const items = this.getSectionTocConfig(this.currentTab);
+        if (!currentLink && window.scrollY < 40 && items.length > 0) {
+            currentLink = linksEl.querySelector(`.section-toc-link[data-toc-target="${items[0].id}"]`);
+        }
+
+        const newId = currentLink ? currentLink.dataset.tocTarget : null;
+        const changed = this.tocActiveId !== newId;
+        this.tocActiveId = newId;
+
+        linksEl.querySelectorAll('.section-toc-link').forEach(link => {
+            const isActive = link === currentLink;
+            link.setAttribute('aria-current', isActive ? 'true' : 'false');
+            if (isActive && changed && typeof link.scrollIntoView === 'function') {
+                try {
+                    link.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+                } catch (e) {}
+            }
+        });
     }
 
     getShareToXUrl(tabId = this.currentTab) {

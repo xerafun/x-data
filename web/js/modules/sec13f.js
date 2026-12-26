@@ -639,7 +639,7 @@ class Sec13FController {
             const col2 = consensus.slice(mid);
 
             consensusHtml = `
-                <div class="card consensus-card" style="height: auto !important; margin-top: 14px;">
+                <div id="sec-13f-consensus" class="card consensus-card anchor-section" tabindex="-1" style="height: auto !important; margin-top: 14px;">
                     <div class="consensus-header">
                         <div class="consensus-title">
                             <i data-lucide="compass" width="15"></i>
@@ -670,7 +670,7 @@ class Sec13FController {
         let comparisonCardHtml = "";
         if (this.comparisonRawData && this.comparisonRawData.length > 0) {
             comparisonCardHtml = `
-                <div class="market-section" style="margin-top: 14px; margin-bottom: 14px;">
+                <div id="sec-13f-comparison" class="market-section anchor-section" tabindex="-1" style="margin-top: 14px; margin-bottom: 14px;">
                     <div class="card comparison-card" style="width: 100%;">
                         <div class="card-header comparison-header">
                             <div class="comparison-header-info">
@@ -710,6 +710,7 @@ class Sec13FController {
         }
 
         container.innerHTML = `
+            <div id="sec-13f-rankings" class="anchor-section" tabindex="-1">
             ${benchmarkNotice}
 
             <!-- 桌面端宽屏大表格 -->
@@ -736,6 +737,7 @@ class Sec13FController {
             <!-- 移动端金融卡片流 -->
             <div class="holdings-mobile-cards-wrapper holdings-mobile-only" style="margin-bottom: 14px;">
                 ${mobileCardsHtml}
+            </div>
             </div>
 
             ${comparisonCardHtml}
@@ -773,6 +775,10 @@ class Sec13FController {
 
         if (consensus && consensus.length > 0) {
             this.renderConsensusChart(consensus);
+        }
+
+        if (window.app && typeof window.app.refreshSectionToc === 'function') {
+            window.app.refreshSectionToc('13f');
         }
     }
 
