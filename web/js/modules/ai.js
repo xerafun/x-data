@@ -111,7 +111,7 @@ class AIMarketController {
 
         let html = `
             <!-- 1. AI 全球产业周期总评分 Dashboard Header -->
-            <div class="card hero ai-hero-card" style="margin-bottom: 16px;">
+            <div id="sec-ai-momentum" class="card hero ai-hero-card anchor-section" tabindex="-1" style="margin-bottom: 16px;">
                 <div class="ai-header-grid">
                     <!-- 左侧：AI Market Heat (占据更多空间，突出核心指数地位) -->
                     <div class="ai-score-box">
@@ -292,7 +292,7 @@ class AIMarketController {
             </div>
 
             <!-- 2. AI 资金轮动健康度与扩散路径 (Capital Rotation) -->
-            <div class="card ai-card-module" style="margin-bottom: 16px;">
+            <div id="sec-ai-rotation" class="card ai-card-module anchor-section" tabindex="-1" style="margin-bottom: 16px;">
                 <div class="card-header" style="margin-bottom: 8px;">
                     <div class="card-title">
                         <i data-lucide="refresh-cw" width="16" style="vertical-align: middle;"></i> ${i18n.pick('AI 资金轮动健康度监测 (Capital Rotation)', 'AI Capital Rotation Monitor')}
@@ -338,7 +338,7 @@ class AIMarketController {
             </div>
 
             <!-- 3. 中美 AI 对比与泡沫风险 (对称双卡片栅格) -->
-            <div class="ai-grid-row">
+            <div id="sec-ai-matrix" class="ai-grid-row anchor-section" tabindex="-1">
                 <!-- 左卡：中美 AI 产业五维对比 -->
                 <div class="card ai-card-module">
                     <div class="card-header" style="margin-bottom: 4px;">
@@ -564,7 +564,7 @@ class AIMarketController {
             </div>
 
             <!-- 4. 宏观推演与资本开支底座 (Row 2: 对称双卡片栅格) -->
-            <div class="ai-grid-row">
+            <div id="sec-ai-cycle" class="ai-grid-row anchor-section" tabindex="-1">
                 <!-- 左卡：历史科技周期推演映射 (宏观坐标系) -->
                 <div class="card ai-card-module">
                     <div class="card-header" style="margin-bottom: 6px;">
@@ -652,7 +652,7 @@ class AIMarketController {
             </div>
 
             <!-- 6. AI 产业链 7 层全景精简拆解 (L0 - L6 代表成分股) -->
-            <div class="card ai-card-module" style="margin-bottom: 16px;">
+            <div id="sec-ai-layers" class="card ai-card-module anchor-section" tabindex="-1" style="margin-bottom: 16px;">
                 <div class="card-header" style="margin-bottom: 4px; flex-wrap: wrap; gap: 6px;">
                     <div class="card-title">
                         <i data-lucide="layers" width="16" style="vertical-align: middle;"></i> ${i18n.pick('AI 产业链 7 层全景拆解', '7-Layer AI Supply Chain Breakdown')}
@@ -777,6 +777,10 @@ class AIMarketController {
 
         if (window.lucide) {
             lucide.createIcons();
+        }
+
+        if (window.app && typeof window.app.refreshSectionToc === 'function') {
+            window.app.refreshSectionToc('ai');
         }
     }
 

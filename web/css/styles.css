@@ -429,7 +429,7 @@ a.brand-by:active {
     align-items: center;
     justify-content: space-between;
     border-bottom: 2px solid var(--primary);
-    margin-bottom: 16px;
+    margin-bottom: 8px;
     gap: 12px;
 }
 
@@ -7439,5 +7439,186 @@ body.modal-open {
 .sov-card {
     content-visibility: auto;
     contain-intrinsic-size: auto none auto 420px;
+}
+
+/* Sticky In-Page Section Anchor Bar (Scrollspy TOC) */
+.anchor-section {
+    scroll-margin-top: 104px;
+}
+
+.anchor-section:focus {
+    outline: none;
+}
+
+.section-toc-sentinel {
+    height: 1px;
+    margin-bottom: -1px;
+    pointer-events: none;
+}
+
+.section-toc {
+    position: sticky;
+    top: 48px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 -16px 14px -16px;
+    padding: 7px 16px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border-light);
+    transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.section-toc[hidden] {
+    display: none;
+}
+
+.section-toc.is-stuck {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    border-bottom-color: #d4d4d4;
+}
+
+.section-toc-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.section-toc-links {
+    scroll-target-group: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    min-width: 0;
+    flex: 1;
+}
+
+.section-toc-links::-webkit-scrollbar {
+    display: none;
+}
+
+.section-toc-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.section-toc-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.35;
+    flex-shrink: 0;
+}
+
+.section-toc-link:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+}
+
+.section-toc-link:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+}
+
+.section-toc-link:is(:target-current, .target-current) {
+    background: #171717;
+    color: #ffffff;
+    font-weight: 600;
+    border-color: #171717;
+}
+
+.section-toc-link:is(:target-current, .target-current) .section-toc-dot {
+    opacity: 1;
+    background: #22c55e;
+}
+
+.section-toc-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.section-toc-top.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.section-toc-top:hover {
+    color: var(--text-primary);
+    border-color: #a3a3a3;
+    background: var(--bg-subtle);
+}
+
+.section-toc-top:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+    .section-toc {
+        gap: 6px;
+        margin: 0 -12px 12px -12px;
+        padding: 6px 12px;
+    }
+
+    .section-toc-eyebrow,
+    .section-toc-top-text {
+        display: none;
+    }
+
+    .section-toc-link {
+        padding: 3px 9px;
+        font-size: 11.5px;
+    }
+
+    .section-toc-top {
+        padding: 3px 7px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .section-toc,
+    .section-toc-link,
+    .section-toc-top {
+        transition: none;
+    }
 }
 
