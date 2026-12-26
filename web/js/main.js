@@ -634,6 +634,11 @@ class App {
         }
 
         const isZh = Boolean(window.i18n && window.i18n.isZh());
+        const eyebrowEl = document.getElementById('section-toc-eyebrow');
+        if (eyebrowEl) {
+            const tabLabels = { global: 'Global', '13f': '13F', ai: 'AI', gold: 'Gold', qdii: 'QDII' };
+            eyebrowEl.textContent = tabLabels[tabId] || tabId;
+        }
         tocEl.hidden = false;
         linksEl.innerHTML = items.map(item => {
             const label = (window.i18n && typeof window.i18n.t === 'function')
