@@ -7,6 +7,7 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
 import pandas as pd
 
 import analytics.core.patch as patch_mod
@@ -15,7 +16,68 @@ from analytics.core.data_provider import SharedDataProvider
 
 
 def test_worker_proxy_domain_cooldown_and_recovery(monkeypatch):
-    """Worker 代理对同一域名连续失败 3 次后应进入冷却直连，成功后复位"""
+    """默认 fallback 模式直连优先；直连失败时回退代理并按归一子域共享冷却"""
+    patch_mod._PROXY_HOST_FAILURES.clear()
+    patch_mod._PROXY_HOST_COOLDOWN_UNTIL.clear()
+
+    monkeypatch.setenv("CF_WORKER_PROXY_URL", "https://proxy.example.com")
+    monkeypatch.setenv("CF_WORKER_SECRET_KEY", "secret")
+    monkeypatch.delenv("CF_WORKER_PROXY_MODE", raising=False)
+
+    calls = []
+    direct_ok = {"flag": True}
+
+    def fake_orig(self, method, url, *args, **kwargs):
+        calls.append((url, dict(kwargs.get("headers") or {}), kwargs.get("timeout")))
+        if url == "https://proxy.example.com":
+            return SimpleNamespace(status_code=520)
+        if not direct_ok["flag"]:
+            raise ConnectionError("RemoteDisconnected")
+        return SimpleNamespace(status_code=200)
+
+    monkeypatch.setattr(patch_mod, "_original_request", fake_orig)
+
+    sess = SimpleNamespace()
+    # 1. 直连成功时完全跳过 Worker 代理
+    resp = patch_mod._patched_request(sess, "GET", "https://push2.eastmoney.com/api/qt/clist/get")
+    assert resp.status_code == 200
+    assert len(calls) == 1
+    assert calls[0][0] == "https://push2.eastmoney.com/api/qt/clist/get"
+
+    # 2. 直连失败时回退代理；3 个编号分片子域共享 push2his.eastmoney.com 冷却，且超时被上限到 6s
+    direct_ok["flag"] = False
+    calls.clear()
+    shards = [
+        "https://push2his.eastmoney.com/api/qt/stock/kline/get",
+        "https://17.push2his.eastmoney.com/api/qt/stock/kline/get",
+        "https://82.push2his.eastmoney.com/api/qt/stock/kline/get",
+    ]
+    for shard_url in shards:
+        with pytest.raises(ConnectionError):
+            patch_mod._patched_request(sess, "GET", shard_url, timeout=15)
+
+    assert len(calls) == 6  # 每次直连失败 + 代理尝试 520
+    proxy_calls = [c for c in calls if c[0] == "https://proxy.example.com"]
+    assert len(proxy_calls) == 3
+    assert all(t == patch_mod.PROXY_REQUEST_TIMEOUT for _, _, t in proxy_calls)
+    assert patch_mod._is_proxy_host_in_cooldown("push2his.eastmoney.com") is True
+    assert patch_mod._is_proxy_host_in_cooldown("99.push2his.eastmoney.com") is True
+
+    # 3. 第 4 次在冷却期内跳过代理，只产生 1 次直连请求
+    calls.clear()
+    with pytest.raises(ConnectionError):
+        patch_mod._patched_request(sess, "GET", "https://17.push2his.eastmoney.com/api/qt/stock/kline/get")
+    assert len(calls) == 1
+    assert calls[0][0] == "https://17.push2his.eastmoney.com/api/qt/stock/kline/get"
+
+    # 4. 成功后清零失败与冷却状态
+    patch_mod._record_proxy_success("17.push2his.eastmoney.com")
+    assert patch_mod._is_proxy_host_in_cooldown("push2his.eastmoney.com") is False
+    assert "push2his.eastmoney.com" not in patch_mod._PROXY_HOST_FAILURES
+
+
+def test_worker_proxy_mode_first_and_off(monkeypatch):
+    """支持 CF_WORKER_PROXY_MODE=first(代理优先) 与 off(完全禁用)"""
     patch_mod._PROXY_HOST_FAILURES.clear()
     patch_mod._PROXY_HOST_COOLDOWN_UNTIL.clear()
 
@@ -25,34 +87,27 @@ def test_worker_proxy_domain_cooldown_and_recovery(monkeypatch):
     calls = []
 
     def fake_orig(self, method, url, *args, **kwargs):
-        calls.append((url, dict(kwargs.get("headers") or {})))
+        calls.append(url)
         if url == "https://proxy.example.com":
-            return SimpleNamespace(status_code=520)
-        return SimpleNamespace(status_code=200)
+            return SimpleNamespace(status_code=200)
+        raise ConnectionError("blocked")
 
     monkeypatch.setattr(patch_mod, "_original_request", fake_orig)
-
     sess = SimpleNamespace()
-    target = "https://push2.eastmoney.com/api/qt/clist/get"
+    target = "https://hq.sinajs.cn/list=DINIW"
 
-    # 前 3 次触发代理（返回 520 后降级直连），第 3 次触发冷却
-    for _ in range(3):
-        resp = patch_mod._patched_request(sess, "GET", target)
-        assert resp.status_code == 200
-
-    assert len(calls) == 6  # 每次代理 520 + 直连 200
-
-    # 第 4 次在冷却期内应直接跳过代理，只产生 1 次直连调用
-    calls.clear()
+    # first 模式：直接走代理返回 200
+    monkeypatch.setenv("CF_WORKER_PROXY_MODE", "first")
     resp = patch_mod._patched_request(sess, "GET", target)
     assert resp.status_code == 200
-    assert len(calls) == 1
-    assert calls[0][0] == target
+    assert calls == ["https://proxy.example.com"]
 
-    # 验证成功后清零失败与冷却状态
-    patch_mod._record_proxy_success("push2.eastmoney.com")
-    assert patch_mod._is_proxy_host_in_cooldown("push2.eastmoney.com") is False
-    assert "push2.eastmoney.com" not in patch_mod._PROXY_HOST_FAILURES
+    # off 模式：即便直连失败也绝不走代理
+    calls.clear()
+    monkeypatch.setenv("CF_WORKER_PROXY_MODE", "off")
+    with pytest.raises(ConnectionError):
+        patch_mod._patched_request(sess, "GET", target)
+    assert calls == [target]
 
 
 def test_global_indices_spot_prefers_sina_over_eastmoney():
