@@ -1018,6 +1018,7 @@ class WesternMarketController {
             },
             tooltip: {
                 trigger: 'axis',
+                confine: true,
                 backgroundColor: 'rgba(255, 255, 255, 0.96)',
                 borderColor: '#e5e7eb',
                 borderWidth: 1,

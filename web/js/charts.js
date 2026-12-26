@@ -4,6 +4,42 @@ class Charts {
     constructor() {
         this.charts = new Map();
         this.theme = this.getTheme();
+        this._tooltipLastScrollY = window.scrollY || 0;
+        this._tooltipScrollRaf = null;
+        this.initTooltipAutoDismiss();
+    }
+
+    hideAllTooltips(excludeTarget = null) {
+        if (typeof echarts === 'undefined' || typeof echarts.getInstanceByDom !== 'function') return;
+        document.querySelectorAll('[_echarts_instance_]').forEach(el => {
+            if (excludeTarget && (el === excludeTarget || el.contains(excludeTarget))) {
+                return;
+            }
+            const inst = echarts.getInstanceByDom(el);
+            if (!inst || (typeof inst.isDisposed === 'function' && inst.isDisposed())) return;
+            try {
+                inst.dispatchAction({ type: 'hideTip' });
+                inst.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+            } catch (e) {}
+        });
+    }
+
+    initTooltipAutoDismiss() {
+        window.addEventListener('scroll', () => {
+            if (this._tooltipScrollRaf) return;
+            this._tooltipScrollRaf = requestAnimationFrame(() => {
+                this._tooltipScrollRaf = null;
+                const y = window.scrollY || 0;
+                if (Math.abs(y - this._tooltipLastScrollY) > 24) {
+                    this._tooltipLastScrollY = y;
+                    this.hideAllTooltips();
+                }
+            });
+        }, { passive: true });
+
+        document.addEventListener('pointerdown', (event) => {
+            this.hideAllTooltips(event.target);
+        }, { passive: true });
     }
 
     // 获取主题配置
@@ -274,6 +310,7 @@ class Charts {
             backgroundColor: 'transparent',
             tooltip: {
                 trigger: 'axis',
+                confine: true,
                 axisPointer: {
                     type: 'cross',
                     lineStyle: {
@@ -530,6 +567,7 @@ class Charts {
             ...this.theme,
             tooltip: {
                 trigger: 'axis',
+                confine: true,
                 formatter: function (params) {
                     const point = params[0];
                     const val = parseFloat(point.value);
@@ -612,6 +650,7 @@ class Charts {
             ...this.theme,
             tooltip: {
                 trigger: 'axis',
+                confine: true,
                 formatter: function (params) {
                     const point = params[0];
                     const idx = point.dataIndex;
