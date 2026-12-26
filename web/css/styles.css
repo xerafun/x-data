@@ -6706,15 +6706,6 @@ body.modal-open {
 }
 
 /* Global Sovereign Rates Country Switcher */
-.rates-switcher-label {
-    margin-top: 14px;
-    margin-bottom: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-tertiary);
-    letter-spacing: 0.2px;
-}
-
 .rates-switcher {
     display: flex;
     flex-wrap: wrap;

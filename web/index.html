@@ -53,9 +53,9 @@
     </script>
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="css/styles.css?v=112">
+    <link rel="stylesheet" href="css/styles.css?v=113">
     <script src="js/config.js?v=3" defer></script>
-    <script src="js/i18n.js?v=5" defer></script>
+    <script src="js/i18n.js?v=6" defer></script>
     <script src="js/echarts.min.js?v=33" defer></script>
     <script src="js/api.js?v=45" defer></script>
     <script src="js/charts.js?v=54" defer></script>
@@ -255,12 +255,11 @@
                 </div>
             </div>
 
-            <!-- 全球汇率与利率 -->
-            <div class="market-section" style="margin-bottom: 24px;">
-                <div id="sec-global-fx" class="anchor-section" tabindex="-1">
+            <!-- 全球汇率 -->
+            <div class="market-section anchor-section" id="sec-global-fx" tabindex="-1" style="margin-bottom: 24px;">
                 <div class="fx-section-head">
                     <div class="fx-head-title">
-                        <h3 class="subsection-title" style="margin: 0;" data-i18n="global.fx_rates_title">Global FX &amp; Interest Rates</h3>
+                        <h3 class="subsection-title" style="margin: 0;" data-i18n="global.fx_rates_title">Global FX Rates</h3>
                         <span class="comparison-date-badge" id="fx-update-badge" style="display:none;"></span>
                     </div>
                     <button class="info-btn" id="info-global-fx" data-i18n-title="global.fx_info_title" title="Global FX rates info"><i data-lucide="help-circle" width="16"></i></button>
@@ -275,11 +274,16 @@
                     <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
                     <div class="sk-fx-card" aria-hidden="true"><div class="sk-fx-row"><span class="sk sk-line" style="width: 52%;"></span><span class="sk sk-line-sm" style="width: 46px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-lg" style="width: 74px;"></span><span class="sk sk-line-sm" style="width: 42px;"></span></div><div class="sk-fx-row"><span class="sk sk-line-sm" style="width: 34px;"></span><span class="sk sk-pill" style="width: 78px; height: 16px;"></span></div></div>
                 </div>
-                </div>
+            </div>
 
-                <!-- 全球央行利率与国债收益率切换栏 -->
-                <div id="sec-global-rates" class="anchor-section" tabindex="-1">
-                <div class="rates-switcher-label" data-i18n="global.rates_switcher_label">Sovereign Rates · 10Y Gov. Bond Yield</div>
+            <!-- 各国利率 -->
+            <div class="market-section anchor-section" id="sec-global-rates" tabindex="-1" style="margin-bottom: 24px;">
+                <div class="fx-section-head">
+                    <div class="fx-head-title">
+                        <h3 class="subsection-title" style="margin: 0;" data-i18n="global.rates_section_title">Sovereign Rates</h3>
+                        <span class="comparison-date-badge" data-i18n="global.rates_section_badge">10Y Gov. Bond Yield</span>
+                    </div>
+                </div>
                 <div id="rates-country-switcher" class="rates-switcher" role="tablist" data-i18n-aria="global.rates_switcher_aria" aria-label="Select country or region rates"></div>
 
                 <!-- 🇺🇸 美国：左(政策利率+贷款+美债) / 右(FOMC点阵图) -->
@@ -340,7 +344,6 @@
                     <div class="card rates-card" id="global-rate-bonds-card">
                         <div class="loading" data-i18n="common.loading">Loading...</div>
                     </div>
-                </div>
                 </div>
             </div>
 
