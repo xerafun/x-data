@@ -160,3 +160,32 @@ def test_get_calendar_backfills_actuals_from_baidu_with_unit_alignment():
     assert by_title["澳大利亚失业率"]["actual"] == "4.8%"
     assert by_title["澳大利亚就业人数变动"]["actual"] == "17.9K"
     assert res["sources"] == ["ForexFactory", "百度财经日历"]
+
+
+def test_fetch_forexfactory_week_preserves_title_en():
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.text = json.dumps([
+        {
+            "title": "Chicago PMI",
+            "country": "USD",
+            "date": "2026-12-31T09:45:00-05:00",
+            "impact": "High",
+            "forecast": "55.0",
+            "previous": "57.4",
+        },
+        {
+            "title": "Core CPI m/m",
+            "country": "USD",
+            "date": "2026-12-31T08:30:00-05:00",
+            "impact": "High",
+            "forecast": "0.3%",
+            "previous": "0.2%",
+        },
+    ])
+    with patch("curl_cffi.requests.get", return_value=fake_resp):
+        items = _fetch_forexfactory_week()
+    assert len(items) == 2
+    assert items[0]["title_en"] == "Chicago PMI"
+    assert items[1]["title_en"] == "Core CPI m/m"
+    assert items[1]["title"] == "美国核心 CPI 月率"

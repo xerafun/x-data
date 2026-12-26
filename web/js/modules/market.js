@@ -364,7 +364,10 @@ class WesternMarketController {
         return '';
     }
 
-    _compactCalendarTitle(title, region) {
+    _compactCalendarTitle(title, region, titleEn = null) {
+        if (i18n.isEn() && titleEn && String(titleEn).trim()) {
+            return String(titleEn).trim();
+        }
         const raw = String(title || '').trim();
         if (!raw) return '';
         let base = raw;
@@ -417,8 +420,8 @@ class WesternMarketController {
             const regionTooltip = i18n.translateRegion(fullRegion);
             const regionCls = this._regionBadgeClass(fullRegion);
             const fullTitle = item.title || '';
-            const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion);
-            const titleTooltip = i18n.isEn() ? i18n.translateCalendarEvent(fullTitle) : fullTitle;
+            const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion, item.title_en);
+            const titleTooltip = i18n.isEn() ? (item.title_en || i18n.translateCalendarEvent(fullTitle)) : fullTitle;
             const releasedCls = item.actual != null ? ' is-released' : '';
 
             return `
@@ -474,8 +477,8 @@ class WesternMarketController {
             const regionLabel = this._formatRegionLabel(fullRegion);
             const regionCls = this._regionBadgeClass(fullRegion);
             const fullTitle = item.title || '';
-            const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion);
-            const titleTooltip = i18n.isEn() ? i18n.translateCalendarEvent(fullTitle) : fullTitle;
+            const compactTitle = this._compactCalendarTitle(fullTitle, fullRegion, item.title_en);
+            const titleTooltip = i18n.isEn() ? (item.title_en || i18n.translateCalendarEvent(fullTitle)) : fullTitle;
             const dayTag = todayItems.length > 0 ? '' : `${this._formatShortDay(item.date, data.today_date, data.tomorrow_date).name} `;
 
             return `
@@ -515,7 +518,14 @@ class WesternMarketController {
             return;
         }
 
-        const upcomingEvents = data.events.filter((item) => item.date >= data.today_date);
+        const upcomingEvents = data.events.filter((item) => {
+            if (item.date < data.today_date) return false;
+            if (i18n.isEn()) {
+                const resolvedTitle = this._compactCalendarTitle(item.title || '', item.region || '全球', item.title_en);
+                if (/[\u4e00-\u9fff]/.test(resolvedTitle)) return false;
+            }
+            return true;
+        });
         if (badgeEl) {
             const uniqueDates = [...new Set(upcomingEvents.map((e) => e.date).filter(Boolean))].sort();
             let label = data.today_date || '';

@@ -264,6 +264,7 @@ def _fetch_forexfactory_week() -> List[Dict[str, Any]]:
             "time": dt.strftime("%H:%M"),
             "region": region,
             "title": _translate_ff_title(title, region),
+            "title_en": title,
             "actual": _clean_val(raw.get("actual")),
             "forecast": _clean_val(raw.get("forecast")),
             "previous": _clean_val(raw.get("previous")),
@@ -367,7 +368,7 @@ class EconomicCalendar:
 
     @staticmethod
     @cached(
-        "market_us:economic_calendar_v6",
+        "market_us:economic_calendar_v7",
         ttl=600,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
