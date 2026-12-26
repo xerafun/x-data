@@ -130,7 +130,7 @@ class App {
         });
 
         // 品牌/标题点击平滑跳转当前项目首页 (从任意子页面/子参数平滑返回首页)
-        const brand = document.querySelector('.brand');
+        const brand = document.querySelector('.brand-sub') || document.querySelector('.brand');
         if (brand) {
             brand.addEventListener('click', (event) => {
                 // 允许辅助键（如 Ctrl/Cmd/Shift 键或鼠标中键新标签页打开等原生行为）
