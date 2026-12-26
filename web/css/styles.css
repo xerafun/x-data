@@ -7679,3 +7679,10 @@ body.modal-open {
     }
 }
 
+/* Isolate ECharts tooltip stacking context below sticky navbar (50) and TOC (40) */
+[_echarts_instance_] {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+}
+
