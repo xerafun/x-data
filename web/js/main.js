@@ -344,24 +344,33 @@ class App {
 
     setRefreshButtonLoading(isLoading) {
         const refreshBtn = this.getActiveRefreshButton();
-        if (!refreshBtn) return;
+        if (refreshBtn) {
+            if (isLoading) {
+                if (!refreshBtn.dataset.originalHtml) {
+                    refreshBtn.dataset.originalHtml = refreshBtn.innerHTML;
+                }
+                refreshBtn.disabled = true;
+                refreshBtn.classList.add('refreshing');
+                const loadingText = window.i18n ? window.i18n.t('nav.refreshing') : 'Refreshing...';
+                refreshBtn.innerHTML = `<i data-lucide="loader-2" class="spin" width="14"></i> <span>${loadingText}</span>`;
+            } else {
+                refreshBtn.disabled = false;
+                refreshBtn.classList.remove('refreshing');
+                const idleText = window.i18n ? window.i18n.t('nav.refresh') : 'Refresh';
+                if (refreshBtn.dataset.originalHtml) {
+                    delete refreshBtn.dataset.originalHtml;
+                }
+                refreshBtn.innerHTML = `<i data-lucide="refresh-cw" width="14"></i> <span data-i18n="nav.refresh">${idleText}</span>`;
+            }
+        }
 
-        if (isLoading) {
-            if (!refreshBtn.dataset.originalHtml) {
-                refreshBtn.dataset.originalHtml = refreshBtn.innerHTML;
-            }
-            refreshBtn.disabled = true;
-            refreshBtn.classList.add('refreshing');
-            const loadingText = window.i18n ? window.i18n.t('nav.refreshing') : 'Refreshing...';
-            refreshBtn.innerHTML = `<i data-lucide="loader-2" class="spin" width="14"></i> <span>${loadingText}</span>`;
-        } else {
-            refreshBtn.disabled = false;
-            refreshBtn.classList.remove('refreshing');
-            const idleText = window.i18n ? window.i18n.t('nav.refresh') : 'Refresh';
-            if (refreshBtn.dataset.originalHtml) {
-                delete refreshBtn.dataset.originalHtml;
-            }
-            refreshBtn.innerHTML = `<i data-lucide="refresh-cw" width="14"></i> <span data-i18n="nav.refresh">${idleText}</span>`;
+        const tocRefreshBtn = document.getElementById('toc-refresh-btn');
+        if (tocRefreshBtn) {
+            tocRefreshBtn.disabled = isLoading;
+            tocRefreshBtn.classList.toggle('refreshing', isLoading);
+            tocRefreshBtn.innerHTML = isLoading
+                ? '<i data-lucide="loader-2" class="spin" width="12"></i>'
+                : '<i data-lucide="refresh-cw" width="12"></i>';
         }
 
         if (window.lucide) lucide.createIcons();
@@ -577,18 +586,10 @@ class App {
             this.tocSentinelObserver.observe(sentinel);
         }
 
-        const updateTopBtn = () => {
-            if (topBtn) {
-                topBtn.classList.toggle('visible', window.scrollY > 240);
-            }
-        };
-        updateTopBtn();
-
         window.addEventListener('scroll', () => {
             if (this.tocScrollRaf) return;
             this.tocScrollRaf = requestAnimationFrame(() => {
                 this.tocScrollRaf = null;
-                updateTopBtn();
                 if (this.tocSupportsNative) {
                     this.syncTocAriaCurrent();
                 } else {
