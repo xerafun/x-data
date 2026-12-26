@@ -53,7 +53,7 @@
     </script>
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="css/styles.css?v=113">
+    <link rel="stylesheet" href="css/styles.css?v=114">
     <script src="js/config.js?v=3" defer></script>
     <script src="js/i18n.js?v=6" defer></script>
     <script src="js/echarts.min.js?v=33" defer></script>
@@ -66,7 +66,7 @@
     <script src="js/modules/gold.js?v=59" defer></script>
     <script src="js/modules/qdii.js?v=85" defer></script>
     <script src="js/modules/sec13f.js?v=3" defer></script>
-    <script src="js/main.js?v=54" defer></script>
+    <script src="js/main.js?v=55" defer></script>
     <script src="js/lucide.min.js?v=33" defer fetchpriority="low"></script>
 </head>
 
@@ -137,10 +137,18 @@
         <nav id="section-toc" class="section-toc" data-i18n-aria="toc.aria" aria-label="On this page navigation">
             <span class="section-toc-eyebrow" data-i18n="toc.label">On this page</span>
             <div class="section-toc-links" id="section-toc-links"></div>
-            <button type="button" class="section-toc-top" id="section-toc-top" data-i18n-title="toc.top" title="Top" aria-label="Back to top">
-                <span class="section-toc-top-arrow" aria-hidden="true">↑</span>
-                <span class="section-toc-top-text" data-i18n="toc.top">Top</span>
-            </button>
+            <div class="section-toc-actions" id="section-toc-actions">
+                <button type="button" class="section-toc-action-btn section-toc-icon-btn" id="toc-share-x-btn" onclick="window.app.shareCurrentTabToX()" data-i18n-title="nav.share_x_title" data-i18n-aria="nav.share_x_title" title="Share current view on X" aria-label="Share current view on X">
+                    <svg class="share-x-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                </button>
+                <button type="button" class="section-toc-action-btn section-toc-icon-btn" id="toc-refresh-btn" onclick="window.app.refreshCurrentTab(true)" data-i18n-title="nav.refresh_title" data-i18n-aria="nav.refresh_title" title="Refresh current tab data" aria-label="Refresh current tab data">
+                    <i data-lucide="refresh-cw" width="12"></i>
+                </button>
+                <button type="button" class="section-toc-action-btn section-toc-top" id="section-toc-top" data-i18n-title="toc.top" title="Top" aria-label="Back to top">
+                    <span class="section-toc-top-arrow" aria-hidden="true">↑</span>
+                    <span class="section-toc-top-text" data-i18n="toc.top">Top</span>
+                </button>
+            </div>
         </nav>
 
         <!-- 顶级机构持仓 (13F Whale Holdings) -->
@@ -171,7 +179,7 @@
             <h2 class="sr-only">Global · 全球宏观财经日历、主要指数对比与汇率利率</h2>
 
             <!-- 全球宏观财经日历 (无标题直接展示) -->
-            <div class="market-section" style="margin-bottom: 18px;">
+            <div class="market-section calendar-section">
                 <div id="global-economic-calendar" class="calendar-stage">
                     <div class="sk-calendar-bar" aria-hidden="true">
                         <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
@@ -184,8 +192,8 @@
             </div>
 
             <!-- 全球主要指数走势对比 -->
-            <div class="market-section anchor-section" id="sec-global-indices" tabindex="-1" style="margin-bottom: 24px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+            <div class="market-section anchor-section" id="sec-global-indices" tabindex="-1">
+                <div class="section-head">
                     <div class="comparison-header-info">
                         <h3 class="subsection-title" style="margin: 0;" data-i18n="global.indices_title">Global Indices Comparison</h3>
                         <span class="comparison-date-badge" id="indices-latest-date" style="display:none;"></span>
@@ -226,8 +234,12 @@
             </div>
 
             <!-- 指数估值温度计 -->
-            <div class="market-section anchor-section" id="sec-global-valuation" tabindex="-1" style="margin-bottom: 24px;">
-                <h3 class="subsection-title" data-i18n="global.val_title">Index Valuation Thermometer</h3>
+            <div class="market-section anchor-section" id="sec-global-valuation" tabindex="-1">
+                <div class="section-head">
+                    <div class="section-head-title">
+                        <h3 class="subsection-title" data-i18n="global.val_title">Index Valuation Thermometer</h3>
+                    </div>
+                </div>
                 <div class="grid">
                     <div class="card" style="grid-column: 1 / -1;">
                         <div class="card-header val-card-header">
@@ -256,8 +268,8 @@
             </div>
 
             <!-- 全球汇率 -->
-            <div class="market-section anchor-section" id="sec-global-fx" tabindex="-1" style="margin-bottom: 24px;">
-                <div class="fx-section-head">
+            <div class="market-section anchor-section" id="sec-global-fx" tabindex="-1">
+                <div class="section-head fx-section-head">
                     <div class="fx-head-title">
                         <h3 class="subsection-title" style="margin: 0;" data-i18n="global.fx_rates_title">Global FX Rates</h3>
                         <span class="comparison-date-badge" id="fx-update-badge" style="display:none;"></span>
@@ -277,8 +289,8 @@
             </div>
 
             <!-- 各国利率 -->
-            <div class="market-section anchor-section" id="sec-global-rates" tabindex="-1" style="margin-bottom: 24px;">
-                <div class="fx-section-head">
+            <div class="market-section anchor-section" id="sec-global-rates" tabindex="-1">
+                <div class="section-head fx-section-head">
                     <div class="fx-head-title">
                         <h3 class="subsection-title" style="margin: 0;" data-i18n="global.rates_section_title">Sovereign Rates</h3>
                         <span class="comparison-date-badge" data-i18n="global.rates_section_badge">10Y Gov. Bond Yield</span>
@@ -380,10 +392,11 @@
             <h2 class="sr-only">Gold · 黄金价格、技术热度与央行储备</h2>
 
             <!-- Sub-section: 价格与技术面 -->
-            <div id="sec-gold-prices" class="anchor-section" tabindex="-1">
-            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px;">
-                <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
-                <span data-i18n="gold.sec_price">Prices &amp; Technicals</span>
+            <div id="sec-gold-prices" class="market-section anchor-section" tabindex="-1">
+            <div class="section-head">
+                <div class="section-head-title">
+                    <h3 class="subsection-title" data-i18n="gold.sec_price">Prices &amp; Technicals</h3>
+                </div>
             </div>
 
             <div class="grid">
@@ -426,8 +439,8 @@
             </div>
 
             <!-- Sub-section: 10Y 美债 & 美元指数与黄金联动 -->
-            <div class="market-section anchor-section" id="sec-gold-macro" tabindex="-1" style="margin-top: 28px; margin-bottom: 24px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+            <div class="market-section anchor-section" id="sec-gold-macro" tabindex="-1">
+                <div class="section-head">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <h3 class="subsection-title" id="gold-dxy-section-title" style="margin: 0; display: flex; align-items: center; gap: 6px;" data-i18n="gold.corr_title">
                             10Y Yield vs Gold
@@ -501,10 +514,11 @@
             </div>
 
             <!-- Sub-section: 资金与基本面 -->
-            <div id="sec-gold-flows" class="anchor-section" tabindex="-1">
-            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
-                <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
-                <span data-i18n="gold.sec_flows">Flows &amp; Fundamentals</span>
+            <div id="sec-gold-flows" class="market-section anchor-section" tabindex="-1">
+            <div class="section-head">
+                <div class="section-head-title">
+                    <h3 class="subsection-title" data-i18n="gold.sec_flows">Flows &amp; Fundamentals</h3>
+                </div>
             </div>
 
             <div class="grid">
@@ -559,10 +573,11 @@
             </div>
 
             <!-- Sub-section: 全球黄金与美债持有对照 -->
-            <div id="sec-gold-reserves" class="anchor-section" tabindex="-1">
-            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
-                <span style="display: inline-block; width: 4px; height: 16px; background-color: var(--primary); border-radius: 2px;"></span>
-                <span data-i18n="gold.sec_sov">Global Gold &amp; US Treasury Holders</span>
+            <div id="sec-gold-reserves" class="market-section anchor-section" tabindex="-1">
+            <div class="section-head">
+                <div class="section-head-title">
+                    <h3 class="subsection-title" data-i18n="gold.sec_sov">Global Gold &amp; US Treasury Holders</h3>
+                </div>
             </div>
 
             <div class="grid">
