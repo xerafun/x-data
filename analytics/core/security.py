@@ -180,8 +180,11 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             response.headers["Pragma"] = "no-cache"
             response.headers["Expires"] = "0"
         else:
-            # 静态资源 (JS/CSS/字体/图标) 允许协商缓存
-            response.headers["Cache-Control"] = "public, max-age=86400, must-revalidate"
+            # 静态资源：带版本号 ?v= 的 JS/CSS/图片采用长期不可变缓存，其余协商缓存
+            if request.query_params.get("v") and path.startswith(("/js/", "/css/", "/img/")):
+                response.headers["Cache-Control"] = "public, max-age=2592000, immutable"
+            else:
+                response.headers["Cache-Control"] = "public, max-age=86400, must-revalidate"
         
         # 添加限流信息头（仅 API 请求）
         if _is_api_path(path):

@@ -235,15 +235,19 @@ class AIMarketController {
                 if (!i18n.isEn()) return s;
                 const str = String(s || '');
                 if (str.includes('充足') || str.includes('充裕')) return 'Adequate';
+                if (str.includes('紧张') || str.includes('紧缺') || str.includes('短缺')) return 'Tight';
                 if (str.includes('看多') || str.includes('偏多')) return 'Bullish';
+                if (str.includes('偏强')) return 'Firm';
                 if (str.includes('稳健') || str.includes('稳定')) return 'Steady';
                 if (str.includes('看空') || str.includes('偏空')) return 'Bearish';
+                if (str.includes('走弱')) return 'Soft';
+                if (str.includes('放缓') || str.includes('降温')) return 'Slowing';
                 if (str.includes('强劲') || str.includes('爆发') || str.includes('加速') || str.includes('扩张')) return 'Strong';
                 if (str.includes('走强') || str.includes('健康') || str.includes('验证') || str.includes('共振')) return 'Confirmed';
                 if (str.includes('偏弱') || str.includes('回落') || str.includes('承压') || str.includes('警惕')) return 'Weak';
                 if (str.includes('分歧') || str.includes('分化') || str.includes('震荡')) return 'Mixed';
                 if (str.includes('中性') || str.includes('平稳')) return 'Neutral';
-                return str;
+                return /[\u4e00-\u9fff]/.test(str) ? 'Neutral' : str;
             };
             const mapSigDesc = (d, idx) => {
                 if (!i18n.isEn()) return d;

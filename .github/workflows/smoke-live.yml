@@ -1,0 +1,24 @@
+name: Live Smoke Check
+
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install requests
+        run: pip install --quiet requests
+
+      - name: Run live smoke check
+        run: python scripts/smoke_live.py --base https://data.xerafun.com --timeout 15 --qdii-sample 3 --workers 4 --retries 1

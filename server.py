@@ -18,6 +18,7 @@ import threading
 from datetime import datetime, timezone, timedelta
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -194,6 +195,9 @@ class RefreshMiddleware(BaseHTTPMiddleware):
             request_refresh_var.reset(token)
 
 app.add_middleware(RefreshMiddleware)
+
+# 3. GZip 压缩 (最外层中间件，自动压缩 >=1KB 的 HTML/CSS/JS/JSON 响应)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # -----------------------------------------------------------------------------
 # 注册路由模块

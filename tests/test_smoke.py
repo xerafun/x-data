@@ -105,3 +105,14 @@ def test_sec_13f_routes():
         assert response.status_code in (200, 503, 202)
 
 
+def test_static_gzip_and_immutable_cache_headers():
+    css_resp = requests.get(f"{BASE_URL}/css/styles.css?v=1", headers={"Accept-Encoding": "gzip"})
+    assert css_resp.status_code == 200
+    assert "gzip" in css_resp.headers.get("Content-Encoding", "").lower()
+    assert "immutable" in css_resp.headers.get("Cache-Control", "").lower()
+
+    html_resp = requests.get(f"{BASE_URL}/")
+    assert html_resp.status_code == 200
+    assert "no-store" in html_resp.headers.get("Cache-Control", "").lower()
+
+
