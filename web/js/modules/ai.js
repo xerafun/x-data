@@ -348,10 +348,10 @@ class AIMarketController {
             </div>
             </div>
 
-            <div id="sec-ai-macro" class="market-section anchor-section" tabindex="-1">
+            <div id="sec-ai-matrix" class="market-section anchor-section" tabindex="-1">
                 <div class="section-head">
                     <div class="section-head-title">
-                        <h3 class="subsection-title">${i18n.pick('产业估值与周期推演', 'Valuation & Cycle Analysis')}</h3>
+                        <h3 class="subsection-title">${i18n.pick('中美对比与泡沫风险', 'US vs China & Bubble Risk')}</h3>
                     </div>
                 </div>
             <!-- 3. 中美 AI 对比与泡沫风险 (对称双卡片栅格) -->
@@ -579,7 +579,14 @@ class AIMarketController {
                     </div>
                 </div>
             </div>
+            </div>
 
+            <div id="sec-ai-cycle" class="market-section anchor-section" tabindex="-1">
+                <div class="section-head">
+                    <div class="section-head-title">
+                        <h3 class="subsection-title">${i18n.pick('科技周期与资本开支', 'Tech Cycle & Hyperscaler CapEx')}</h3>
+                    </div>
+                </div>
             <!-- 4. 宏观推演与资本开支底座 (Row 2: 对称双卡片栅格) -->
             <div class="ai-grid-row">
                 <!-- 左卡：历史科技周期推演映射 (宏观坐标系) -->
