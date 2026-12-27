@@ -114,7 +114,7 @@ class AIOverview:
 
     @staticmethod
     @cached(
-        "ai:overview_v21", 
+        "ai:overview_v22", 
         ttl=settings.CACHE_TTL["ai_overview"],
         stale_ttl=settings.CACHE_TTL["ai_overview"] * settings.STALE_TTL_RATIO,
         sync_on_cold=True
@@ -543,14 +543,14 @@ class AIOverview:
             us_bubble_risk = round(min(100.0, max(15.0, 30.0 + max(0.0, us_ai_pe - 22.0) * 1.35 + rate_penalty + (l1_avg - l5_avg) * 0.6)), 1)
             cn_bubble_risk = round(min(100.0, max(20.0, 45.0 + max(0.0, cn_ai_pe - 40.0) * 0.38 + (l6_avg - l1_avg) * 0.8)), 1)
 
-            # 6. 云巨头真实 CapEx 资本开支底表 (2025~2026 最新季度财报基准)
+            # 6. 云巨头真实 CapEx 资本开支底表 (公开季报 SEC 10-Q/10-K 参考基准)
             hyperscaler_capex = {
                 "annual_run_rate_b": 252.0,
                 "yoy_growth_pct": 45.0,
-                "status": "高景气大扩张 (真实基本面支撑)",
-                "basis": "2025~2026 最新滚动季度财报基准",
+                "status": "高资本开支周期",
+                "basis": "四大云巨头公开季报 (SEC 10-Q/10-K) 参考基准",
                 "source_type": "quarterly_filings",
-                "benchmark_period": "2025Q4~2026Q1 财报基准",
+                "benchmark_period": "SEC 季报参考",
                 "msft_quarterly_capex_b": 20.5,
                 "amzn_quarterly_capex_b": 18.5,
                 "googl_quarterly_capex_b": 13.5,
@@ -603,50 +603,50 @@ class AIOverview:
                 rotation_class = "neutral"
                 rotation_desc = f"资金由算力芯片与电力基建向数据中心及企业级 Agent 应用平稳传导，全球云巨头年化 CapEx 达 ${hyperscaler_capex['annual_run_rate_b']}B。"
 
-            # 9. 市场阶段与综合风险判定
+            # 9. 短线交易状态与综合风险判定 (基于 1D 盘面动能)
             if rotation_class == "bubble":
                 if nvda_change > 0:
-                    cycle_phase = "结构性过热与概念扩散市场"
+                    cycle_phase = "短线结构分化偏热"
                     cycle_status = "warning"
-                    cycle_desc = "核心算力高位震荡。机会聚焦：★★☆☆☆ 概念题材投机 | 风险警示：估值安全性承压，警惕短线情绪退潮。"
+                    cycle_desc = "核心算力高位震荡，外围题材波动放大，关注短线资金轮动持续性。"
                     trend_str = "结构分化"
                     risk_level = "中等"
                     risk_class = "medium"
                 else:
-                    cycle_phase = "估值过热 / 泡沫预警市场"
+                    cycle_phase = "短线高位分歧预警"
                     cycle_status = "warning"
-                    cycle_desc = "算力龙头滞涨。机会聚焦：★☆☆☆☆ 观望或轻仓防御 | 风险警示：题材疯狂炒作，警惕高位见顶回调。"
-                    trend_str = "泡沫预警"
+                    cycle_desc = "核心算力权重偏弱，外围标的逆势拉升，留意短线拥挤交易回撤。"
+                    trend_str = "分歧偏高"
                     risk_level = "偏高"
                     risk_class = "high"
             elif nvda_change < -2.0 and l4_avg < -1.5:
-                cycle_phase = "行情回调降温市场"
+                cycle_phase = "短线回调承压"
                 cycle_status = "cooling"
-                cycle_desc = f"云巨头行情动能回落。机会聚焦：★★★☆☆ 算力与基建回调左侧布局 | 美债 10Y 收益率 {us_10y_yield:.2f}% 折现压力显现。"
+                cycle_desc = f"算力与云巨头同步回落，10Y 美债收益率 {us_10y_yield:.2f}% 提供估值折现参考。"
                 trend_str = "↓ 回调"
                 risk_level = "偏高"
                 risk_class = "high"
             elif rotation_class == "healthy" and nvda_change > 0.3 and l0_avg > 0.2 and heat_score >= 68.0:
-                cycle_phase = "能源与算力共振强势市场"
+                cycle_phase = "能源与算力共振走强"
                 cycle_status = "active"
-                cycle_desc = "AI 电网基建与算力强共振。机会聚焦：★★★★★ 算力芯片、存储封装与电力设备 | 真实 CapEx 与订单共振。"
-                trend_str = "↑ 强劲"
-                risk_level = "低"
+                cycle_desc = "L0 电力基建与 L1 算力芯片同步领涨，短线风险偏好回暖。"
+                trend_str = "↑ 走强"
+                risk_level = "较低"
                 risk_class = "low"
             elif heat_score >= 55.0 and (l0_avg > 0 or l1_avg > 0):
-                cycle_phase = "结构分化与基建消化市场"
+                cycle_phase = "结构分化消化"
                 cycle_status = "neutral"
-                cycle_desc = "上游算力与电网基建韧性支撑，下游云巨头与软件处于回调消化期。机会聚焦：★★★★☆ 业绩确定性上游算力与电力基建 | 风险防范：下游商业化兑现节奏。"
+                cycle_desc = "上游算力与电力表现相对韧性，下游云巨头与软件震荡消化。"
                 trend_str = "↗ 温和分化"
                 risk_level = "中等"
                 risk_class = "medium"
             else:
-                cycle_phase = "稳健消化与应用探索市场"
+                cycle_phase = "短线震荡整固"
                 cycle_status = "neutral"
                 if l5_avg >= 2.0:
-                    cycle_desc = f"基建向应用传导。机会聚焦：★★★★☆ 液冷基建、HBM 存储与 Agent 商业化落地 | 美股 AI 加权 PE {us_ai_pe}x 处于健康扩张带。"
+                    cycle_desc = f"下游软件与应用端领涨，美股 AI 核心组合 TTM PE {us_ai_pe}x。"
                 else:
-                    cycle_desc = f"基建向应用传导。机会聚焦：★★★★☆ 液冷基建与 HBM 存储 | 关注企业 AI 账单兑现度与 CapEx 资本开支转化效率。"
+                    cycle_desc = f"产业链各层涨跌互现，结合下方多周期走势图观察真实资金轮动方向。"
                 trend_str = "→ 震荡"
                 risk_level = "中等"
                 risk_class = "medium"
@@ -770,19 +770,24 @@ class AIOverview:
                 "historical_insight": historical_insight
             }
 
-            # 13. 四大核心验证信号
-            sig1_status = "充足" if l0_avg >= 0.5 else ("平稳" if l0_avg >= 0 else "紧张")
+            # 13. 四大核心板块短线交易状态 (客观反映当日/最新交易日行情)
+            if l0_avg >= 0.8:
+                sig1_status = "走强"
+            elif l0_avg >= -0.5:
+                sig1_status = "平稳"
+            else:
+                sig1_status = "走弱"
             sig1_cls = "up" if l0_avg >= 0 else "down"
             sig1_desc = f"GEV ({format_change(gev)}) / CEG ({format_change(ceg)}) / VST ({format_change(vst)})"
 
-            # 信号 2: 算力芯片动向 (平滑多梯级判定，杜绝全红误报分化)
+            # L1 算力芯片板块
             chip_basket = [nvda, amd, avgo, arm, mrvl]
             valid_chips = [s for s in chip_basket if s.get("change_pct") is not None]
             total_chips = len(valid_chips) or 5
             l1_positive_cnt = sum(1 for s in valid_chips if change_value(s) >= 0)
 
             if (l1_positive_cnt >= total_chips - 1 and nvda_change >= 0 and l1_avg >= 0.1) or (l1_avg >= 0.4 and nvda_change >= 0):
-                sig2_status = "看多" if l1_avg >= 0.5 else "偏强"
+                sig2_status = "领涨" if l1_avg >= 0.8 else "偏强"
                 sig2_cls = "up"
             elif l1_positive_cnt <= 1 and (nvda_change < 0 or l1_avg < -0.3):
                 sig2_status = "走弱"
@@ -793,25 +798,30 @@ class AIOverview:
             sig2_desc = f"英伟达 ({format_change(nvda)}) · 博通 ({format_change(avgo)}) · ARM ({format_change(arm)})"
 
             if l2_avg >= 0.8:
-                sig3_status = "强劲"
+                sig3_status = "走强"
                 sig3_cls = "up"
-            elif l2_avg >= 0:
-                sig3_status = "稳健"
-                sig3_cls = "up"
+            elif l2_avg >= -0.5:
+                sig3_status = "平稳"
+                sig3_cls = "up" if l2_avg >= 0 else "down"
             else:
                 sig3_status = "承压"
                 sig3_cls = "down"
             sig3_desc = f"美光 ({format_change(mu)}) · 台积电 ({format_change(tsm)}) · 阿斯麦 ({format_change(asml)})"
 
-            sig4_status = "扩张" if l4_avg >= 0.5 else ("稳定" if l4_avg >= -0.5 else "放缓")
-            sig4_cls = "up" if l4_avg >= -0.5 else "down"
+            if l4_avg >= 0.8:
+                sig4_status = "走强"
+            elif l4_avg >= -0.5:
+                sig4_status = "平稳"
+            else:
+                sig4_status = "走弱"
+            sig4_cls = "up" if l4_avg >= 0 else "down"
             sig4_desc = f"微软/谷歌/亚马逊/Meta/甲骨文 5大巨头市值加权 ({l4_avg:+.2f}%)"
 
             signals = [
-                {"title": "信号1：能源电力保障", "status": sig1_status, "status_class": sig1_cls, "desc": sig1_desc},
-                {"title": "信号2：算力芯片动向", "status": sig2_status, "status_class": sig2_cls, "desc": sig2_desc},
-                {"title": "信号3：存储代工验证", "status": sig3_status, "status_class": sig3_cls, "desc": sig3_desc},
-                {"title": "信号4：云巨头行情动能", "status": sig4_status, "status_class": sig4_cls, "desc": sig4_desc}
+                {"title": "L0 能源电力板块", "status": sig1_status, "status_class": sig1_cls, "desc": sig1_desc},
+                {"title": "L1 算力芯片板块", "status": sig2_status, "status_class": sig2_cls, "desc": sig2_desc},
+                {"title": "L2 存储代工互联", "status": sig3_status, "status_class": sig3_cls, "desc": sig3_desc},
+                {"title": "L4 云计算巨头", "status": sig4_status, "status_class": sig4_cls, "desc": sig4_desc}
             ]
 
             # 15. 指标说明字典

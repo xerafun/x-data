@@ -368,7 +368,7 @@ def setup_default_jobs():
         func=lambda: warmup_cache(ForwardPEProvider.get_ai_forward_pe),
         interval_minutes=720
     )
-    from ..modules.ai import AIOverview
+    from ..modules.ai import AIOverview, AILayersComparison
     scheduler.add_market_job(
         job_id="warmup:ai:overview",
         func=AIOverview.get_overview,
@@ -376,6 +376,11 @@ def setup_default_jobs():
         use_warmup_cache=True,
         trading_interval_minutes=10,
         non_trading_max_age_seconds=settings.CACHE_TTL.get("ai_overview", 7200),
+    )
+    scheduler.add_simple_job(
+        job_id="warmup:ai:layers_comparison",
+        func=lambda: warmup_cache(AILayersComparison.get_layers_comparison),
+        interval_minutes=60,
     )
 
     # =========================================================================
@@ -573,8 +578,9 @@ def initial_warmup():
         # AI
         from ..modules.ai.forward_pe import ForwardPEProvider
         warmup_cache(ForwardPEProvider.get_ai_forward_pe)
-        from ..modules.ai import AIOverview
+        from ..modules.ai import AIOverview, AILayersComparison
         warmup_cache(AIOverview.get_overview)
+        warmup_cache(AILayersComparison.get_layers_comparison)
 
         # SEC 13F 公开机构持仓看板 (纯本地快照文件毫秒级)
         from ..modules.sec_13f.service import Sec13FService

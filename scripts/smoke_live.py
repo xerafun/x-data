@@ -41,6 +41,7 @@ CORE_APIS: List[str] = [
     "/market-asia/deposit-rates",
     "/sec-13f/overview",
     "/ai/overview",
+    "/ai/layers-comparison",
     "/gold/spot-prices",
     "/gold/fear-greed",
     "/gold/gold-silver-ratio",
