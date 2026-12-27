@@ -4,6 +4,7 @@
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -182,7 +183,7 @@ def _fetch_sina_forex_day_kline_series(sina_code: str) -> List[Tuple[str, float]
 
 
 def _fetch_single_fx_trend(sina_code: str) -> Optional[Dict[str, Any]]:
-    """拉取单一货币对新浪外汇日线并提取近 20 日 / 年初基准收盘价"""
+    """拉取单一货币对新浪外汇日线并提取近 20 日 / 近 1 年 / 年初基准收盘价"""
     series = _fetch_sina_forex_day_kline_series(sina_code)
     if not series:
         return None
@@ -191,6 +192,13 @@ def _fetch_single_fx_trend(sina_code: str) -> Optional[Dict[str, Any]]:
     latest_year = int(latest_date[:4])
     idx_20 = -21 if len(series) >= 21 else 0
     base_20d_date, base_20d = series[idx_20]
+
+    cutoff_1y = (datetime.strptime(latest_date, "%Y-%m-%d") - timedelta(days=365)).strftime("%Y-%m-%d")
+    base_1y_date, base_1y = series[0]
+    for d, c in series:
+        if d >= cutoff_1y:
+            base_1y_date, base_1y = d, c
+            break
 
     base_ytd_date = None
     base_ytd = None
@@ -202,6 +210,8 @@ def _fetch_single_fx_trend(sina_code: str) -> Optional[Dict[str, Any]]:
     return {
         "base_20d": base_20d,
         "base_20d_date": base_20d_date,
+        "base_1y": base_1y,
+        "base_1y_date": base_1y_date,
         "base_ytd": base_ytd,
         "base_ytd_date": base_ytd_date,
     }
@@ -274,7 +284,7 @@ class FXRates:
 
     @staticmethod
     @cached(
-        "market_us:fx_trends_v1",
+        "market_us:fx_trends_v2",
         ttl=14400,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
@@ -297,7 +307,7 @@ class FXRates:
 
     @staticmethod
     @cached(
-        "market_us:fx_rates_v4",
+        "market_us:fx_rates_v5",
         ttl=180,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
@@ -324,11 +334,16 @@ class FXRates:
                 pct_20d, trend_20d = _compute_vs_usd_trend(
                     item["pair"], item.get("price"), t_info.get("base_20d")
                 )
+                pct_1y, trend_1y = _compute_vs_usd_trend(
+                    item["pair"], item.get("price"), t_info.get("base_1y"), flat_threshold=0.5
+                )
                 pct_ytd, _ = _compute_vs_usd_trend(
                     item["pair"], item.get("price"), t_info.get("base_ytd")
                 )
                 item["vs_usd_20d_pct"] = pct_20d
                 item["trend_20d"] = trend_20d
+                item["vs_usd_1y_pct"] = pct_1y
+                item["trend_1y"] = trend_1y
                 item["vs_usd_ytd_pct"] = pct_ytd
 
             return {

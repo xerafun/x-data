@@ -7,6 +7,7 @@ import pytest
 from analytics.modules.market_western.fx_rates import (
     FXRates,
     _compute_vs_usd_trend,
+    _fetch_single_fx_trend,
     _get_fx_history_cached,
     _parse_sina_forex_day_kline,
     parse_sina_fx_response,
@@ -88,9 +89,9 @@ def test_parse_sina_fx_response_orders_scales_and_computes_pct():
 
 def test_get_fx_rates_returns_parsed_payload():
     mock_trends = {
-        "DXY": {"base_20d": 104.0, "base_ytd": 101.0},
-        "USD/JPY": {"base_20d": 159.0, "base_ytd": 150.0},
-        "USD/KRW": {"base_20d": 1350.0, "base_ytd": 1300.0},
+        "DXY": {"base_20d": 104.0, "base_1y": 100.0, "base_ytd": 101.0},
+        "USD/JPY": {"base_20d": 159.0, "base_1y": 150.0, "base_ytd": 150.0},
+        "USD/KRW": {"base_20d": 1350.0, "base_1y": 1400.0, "base_ytd": 1300.0},
     }
     with patch("analytics.modules.market_western.fx_rates._fetch_sina_fx_text", return_value=SAMPLE_SINA_FX), \
          patch.object(FXRates, "get_fx_trends", return_value=mock_trends):
@@ -103,10 +104,36 @@ def test_get_fx_rates_returns_parsed_payload():
     by_pair = {it["pair"]: it for it in res["items"]}
     assert by_pair["DXY"]["trend_20d"] == "strong"
     assert by_pair["DXY"]["vs_usd_20d_pct"] == 2.06
+    assert by_pair["DXY"]["trend_1y"] == "strong"
+    assert by_pair["DXY"]["vs_usd_1y_pct"] == 6.14
     assert by_pair["USD/JPY"]["trend_20d"] == "weak"
     assert by_pair["USD/JPY"]["vs_usd_20d_pct"] == -1.79
+    assert by_pair["USD/JPY"]["trend_1y"] == "weak"
+    assert by_pair["USD/JPY"]["vs_usd_1y_pct"] == -7.35
     assert by_pair["USD/KRW"]["trend_20d"] == "strong"
     assert by_pair["USD/KRW"]["vs_usd_20d_pct"] == 1.26
+    assert by_pair["USD/KRW"]["trend_1y"] == "strong"
+    assert by_pair["USD/KRW"]["vs_usd_1y_pct"] == 5.01
+
+
+def test_fetch_single_fx_trend_extracts_1y_baseline():
+    mock_series = [
+        ("2024-06-01", 102.0),
+        ("2025-12-20", 104.5),
+        ("2025-12-26", 105.0),
+        ("2025-12-31", 103.5),
+        ("2026-12-25", 106.14),
+    ]
+    with patch(
+        "analytics.modules.market_western.fx_rates._fetch_sina_forex_day_kline_series",
+        return_value=mock_series,
+    ):
+        res = _fetch_single_fx_trend("DINIW")
+
+    assert res["base_1y_date"] == "2025-12-26"
+    assert res["base_1y"] == 105.0
+    assert res["base_ytd_date"] == "2025-12-31"
+    assert res["base_ytd"] == 103.5
 
 
 def test_parse_sina_forex_day_kline_and_vs_usd_trend():

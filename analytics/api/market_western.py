@@ -46,7 +46,7 @@ def get_economic_calendar() -> Dict[str, Any]:
 @router.get("/fx-rates", summary="获取全球主要外汇汇率")
 @safe_endpoint
 def get_fx_rates() -> Dict[str, Any]:
-    """获取美元指数、美元基准各国货币汇率及近1月相对强弱"""
+    """获取美元指数、美元基准各国货币汇率及近1年相对强弱"""
     return FXRates.get_fx_rates()
 
 

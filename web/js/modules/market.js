@@ -569,7 +569,7 @@ class WesternMarketController {
         <li style="margin-bottom: 4px;"><b>美元指数 (DXY)</b>：衡量美元相对一篮子主要发达货币的强弱，是全球大类资产定价总锚。</li>
         <li style="margin-bottom: 4px;"><b>统一以 1 美元兑换各国货币报价 (USD/XXX)</b>：覆盖中国 (CNY)、欧元区 (EUR)、日本 (JPY)、英国 (GBP)、澳大利亚 (AUD)、加拿大 (CAD) 与韩国 (KRW)，与下方 8 个经济体利率一一对应。</li>
         <li style="margin-bottom: 4px;"><b>涨跌方向解读</b>：数值上升代表美元走强、对应货币走弱；数值下降代表对应货币相对美元升值。</li>
-        <li style="margin-bottom: 4px;"><b>近 1 月强弱趋势</b>：基于近 20 个交易日日线计算各货币相对美元的实际升贬值幅度（±0.3% 内视为基本持平）；悬停卡片可同时查看今年以来（YTD）相对美元表现。</li>
+        <li style="margin-bottom: 4px;"><b>近 1 年强弱趋势</b>：基于近 1 年日线收盘价计算各货币相对美元的实际升贬值幅度（±0.5% 内视为基本持平）；悬停卡片可同时查看近 1 月与今年以来（YTD）相对美元表现。</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">提示：悬停卡片可查看当日最高、最低及昨收参考价。</p>
 </div>`, `
@@ -579,7 +579,7 @@ class WesternMarketController {
         <li style="margin-bottom: 4px;"><b>US Dollar Index (DXY)</b>: Measures USD strength against major developed currencies.</li>
         <li style="margin-bottom: 4px;"><b>All pairs are quoted per 1 USD (USD/XXX)</b>: Covers China (CNY), Eurozone (EUR), Japan (JPY), UK (GBP), Australia (AUD), Canada (CAD), and South Korea (KRW), matching the 8 economies below.</li>
         <li style="margin-bottom: 4px;"><b>Direction guide</b>: Higher values mean USD strengthens (local currency weakens); lower values indicate local currency appreciation against USD.</li>
-        <li style="margin-bottom: 4px;"><b>1M Strength vs USD</b>: Computed from 20-trading-day daily closes as each currency’s actual return vs USD (within ±0.3% shown as Flat). Hover any card for YTD vs USD.</li>
+        <li style="margin-bottom: 4px;"><b>1Y Strength vs USD</b>: Computed from 1-year daily closes as each currency’s actual return vs USD (within ±0.5% shown as Flat). Hover any card for 1M and YTD vs USD.</li>
     </ul>
     <p style="font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); padding-top: 8px; margin: 0;">Tip: Hover any card to view intraday high, low, and previous close.</p>
 </div>`));
@@ -653,23 +653,25 @@ class WesternMarketController {
 
             const fxMeta = this._getFXMeta(item.pair);
             let trendHtml = '';
-            const v20 = item.vs_usd_20d_pct != null ? Number(item.vs_usd_20d_pct) : null;
-            const t20 = item.trend_20d;
-            if (v20 != null && !Number.isNaN(v20) && t20) {
+            const has1Y = item.vs_usd_1y_pct != null && item.trend_1y;
+            const vPct = has1Y ? Number(item.vs_usd_1y_pct) : (item.vs_usd_20d_pct != null ? Number(item.vs_usd_20d_pct) : null);
+            const tVal = has1Y ? item.trend_1y : item.trend_20d;
+            const winLabel = has1Y ? i18n.pick('近1年', '1Y') : i18n.pick('近1月', '1M');
+            if (vPct != null && !Number.isNaN(vPct) && tVal) {
                 const ccyLabel = i18n.isEn() ? fxMeta.ccyEn : fxMeta.ccyZh;
-                const vSign = v20 > 0 ? '+' : '';
+                const vSign = vPct > 0 ? '+' : '';
                 let badgeText = '';
-                if (t20 === 'strong') {
-                    badgeText = i18n.pick(`${ccyLabel}走强 ${vSign}${v20.toFixed(1)}%`, `${ccyLabel} Strong ${vSign}${v20.toFixed(1)}%`);
-                } else if (t20 === 'weak') {
-                    badgeText = i18n.pick(`${ccyLabel}走弱 ${v20.toFixed(1)}%`, `${ccyLabel} Weak ${v20.toFixed(1)}%`);
+                if (tVal === 'strong') {
+                    badgeText = i18n.pick(`${ccyLabel}走强 ${vSign}${vPct.toFixed(1)}%`, `${ccyLabel} Strong ${vSign}${vPct.toFixed(1)}%`);
+                } else if (tVal === 'weak') {
+                    badgeText = i18n.pick(`${ccyLabel}走弱 ${vPct.toFixed(1)}%`, `${ccyLabel} Weak ${vPct.toFixed(1)}%`);
                 } else {
-                    badgeText = i18n.pick(`基本持平 ${vSign}${v20.toFixed(1)}%`, `Flat ${vSign}${v20.toFixed(1)}%`);
+                    badgeText = i18n.pick(`基本持平 ${vSign}${vPct.toFixed(1)}%`, `Flat ${vSign}${vPct.toFixed(1)}%`);
                 }
                 trendHtml = `
                     <div class="fx-card-trend">
-                        <span class="fx-trend-window">${i18n.pick('近1月', '1M')}</span>
-                        <span class="fx-trend-badge is-${this._escapeHtml(t20)}">${this._escapeHtml(badgeText)}</span>
+                        <span class="fx-trend-window">${winLabel}</span>
+                        <span class="fx-trend-badge is-${this._escapeHtml(tVal)}">${this._escapeHtml(badgeText)}</span>
                     </div>
                 `;
             }
@@ -678,6 +680,10 @@ class WesternMarketController {
             if (item.high != null) tipParts.push(`${i18n.pick('高', 'H')} ${Number(item.high).toFixed(decimals)}`);
             if (item.low != null) tipParts.push(`${i18n.pick('低', 'L')} ${Number(item.low).toFixed(decimals)}`);
             if (item.prev_close != null) tipParts.push(`${i18n.pick('昨收', 'Prev')} ${Number(item.prev_close).toFixed(decimals)}`);
+            if (has1Y && item.vs_usd_20d_pct != null && !Number.isNaN(Number(item.vs_usd_20d_pct))) {
+                const m1 = Number(item.vs_usd_20d_pct);
+                tipParts.push(`${i18n.pick('近1月', '1M')} ${m1 > 0 ? '+' : ''}${m1.toFixed(1)}%`);
+            }
             if (item.vs_usd_ytd_pct != null && !Number.isNaN(Number(item.vs_usd_ytd_pct))) {
                 const ytd = Number(item.vs_usd_ytd_pct);
                 tipParts.push(`${i18n.pick('今年以来', 'YTD')} ${ytd > 0 ? '+' : ''}${ytd.toFixed(1)}%`);
@@ -814,19 +820,23 @@ class WesternMarketController {
                 const cls = pct > 0 ? 'text-up' : pct < 0 ? 'text-down' : '';
                 parts.push(`<span class="fx-change ${cls}">${sign}${pct.toFixed(2)}%</span>`);
             }
-            if (liveItem && liveItem.vs_usd_20d_pct != null && liveItem.trend_20d) {
-                const v20 = Number(liveItem.vs_usd_20d_pct);
-                const vSign = v20 > 0 ? '+' : '';
+            const hasLive1Y = Boolean(liveItem && liveItem.vs_usd_1y_pct != null && liveItem.trend_1y);
+            const livePct = hasLive1Y ? Number(liveItem.vs_usd_1y_pct) : (liveItem && liveItem.vs_usd_20d_pct != null && liveItem.trend_20d ? Number(liveItem.vs_usd_20d_pct) : null);
+            const liveTrend = hasLive1Y ? liveItem.trend_1y : (liveItem ? liveItem.trend_20d : null);
+            if (livePct != null && !Number.isNaN(livePct) && liveTrend) {
+                const vSign = livePct > 0 ? '+' : '';
                 const ccyLabel = i18n.isEn() ? meta.ccyEn : meta.ccyZh;
+                const wZh = hasLive1Y ? '近1年' : '近1月';
+                const wEn = hasLive1Y ? '1Y' : '1M';
                 let badgeText = '';
-                if (liveItem.trend_20d === 'strong') {
-                    badgeText = i18n.pick(`近1月 ${ccyLabel}走强 ${vSign}${v20.toFixed(1)}%`, `1M ${ccyLabel} Strong ${vSign}${v20.toFixed(1)}%`);
-                } else if (liveItem.trend_20d === 'weak') {
-                    badgeText = i18n.pick(`近1月 ${ccyLabel}走弱 ${v20.toFixed(1)}%`, `1M ${ccyLabel} Weak ${v20.toFixed(1)}%`);
+                if (liveTrend === 'strong') {
+                    badgeText = i18n.pick(`${wZh} ${ccyLabel}走强 ${vSign}${livePct.toFixed(1)}%`, `${wEn} ${ccyLabel} Strong ${vSign}${livePct.toFixed(1)}%`);
+                } else if (liveTrend === 'weak') {
+                    badgeText = i18n.pick(`${wZh} ${ccyLabel}走弱 ${livePct.toFixed(1)}%`, `${wEn} ${ccyLabel} Weak ${livePct.toFixed(1)}%`);
                 } else {
-                    badgeText = i18n.pick(`近1月 基本持平 ${vSign}${v20.toFixed(1)}%`, `1M Flat ${vSign}${v20.toFixed(1)}%`);
+                    badgeText = i18n.pick(`${wZh} 基本持平 ${vSign}${livePct.toFixed(1)}%`, `${wEn} Flat ${vSign}${livePct.toFixed(1)}%`);
                 }
-                parts.push(`<span class="fx-trend-badge is-${this._escapeHtml(liveItem.trend_20d)}">${this._escapeHtml(badgeText)}</span>`);
+                parts.push(`<span class="fx-trend-badge is-${this._escapeHtml(liveTrend)}">${this._escapeHtml(badgeText)}</span>`);
             }
             quoteEl.innerHTML = parts.join('');
         }
