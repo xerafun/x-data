@@ -110,10 +110,14 @@ def _check_api(base: str, path: str, timeout: float, retries: int = 1) -> Tuple[
                 if elapsed > timeout:
                     ok = False
                     detail = f"slow ({elapsed:.2f}s > {timeout:.1f}s)"
-                return (
+                last_result = (
                     {"kind": "API", "path": path, "ok": ok, "code": resp.status_code, "elapsed": elapsed, "detail": detail},
                     payload,
                 )
+                if ok or status != "warming_up" or attempt >= retries:
+                    return last_result
+                time.sleep(4.0)
+                continue
         except Exception as exc:
             last_result = (
                 {"kind": "API", "path": path, "ok": False, "code": 0, "elapsed": time.monotonic() - t0, "detail": str(exc)[:80]},
