@@ -110,7 +110,12 @@ class AIMarketController {
         }
 
         let html = `
-            <div id="sec-ai-momentum" class="anchor-section" tabindex="-1">
+            <div id="sec-ai-momentum" class="market-section anchor-section" tabindex="-1">
+                <div class="section-head">
+                    <div class="section-head-title">
+                        <h3 class="subsection-title">${i18n.pick('AI 动能与资金轮动', 'AI Momentum & Capital Rotation')}</h3>
+                    </div>
+                </div>
                 <!-- 1. AI 全球产业周期总评分 Dashboard Header -->
                 <div class="card hero ai-hero-card" style="margin-bottom: 16px;">
                 <div class="ai-header-grid">
@@ -297,7 +302,7 @@ class AIMarketController {
             </div>
 
             <!-- 2. AI 资金轮动健康度与扩散路径 (Capital Rotation) -->
-            <div class="card ai-card-module" style="margin-bottom: 16px;">
+            <div class="card ai-card-module">
                 <div class="card-header" style="margin-bottom: 8px;">
                     <div class="card-title">
                         <i data-lucide="refresh-cw" width="16" style="vertical-align: middle;"></i> ${i18n.pick('AI 资金轮动健康度监测 (Capital Rotation)', 'AI Capital Rotation Monitor')}
@@ -343,7 +348,12 @@ class AIMarketController {
             </div>
             </div>
 
-            <div id="sec-ai-macro" class="anchor-section" tabindex="-1">
+            <div id="sec-ai-macro" class="market-section anchor-section" tabindex="-1">
+                <div class="section-head">
+                    <div class="section-head-title">
+                        <h3 class="subsection-title">${i18n.pick('产业估值与周期推演', 'Valuation & Cycle Analysis')}</h3>
+                    </div>
+                </div>
             <!-- 3. 中美 AI 对比与泡沫风险 (对称双卡片栅格) -->
             <div class="ai-grid-row">
                 <!-- 左卡：中美 AI 产业五维对比 -->
@@ -660,18 +670,17 @@ class AIMarketController {
             </div>
 
             <!-- 6. AI 产业链 7 层全景精简拆解 (L0 - L6 代表成分股) -->
-            <div id="sec-ai-layers" class="card ai-card-module anchor-section" tabindex="-1" style="margin-bottom: 16px;">
-                <div class="card-header" style="margin-bottom: 4px; flex-wrap: wrap; gap: 6px;">
-                    <div class="card-title">
-                        <i data-lucide="layers" width="16" style="vertical-align: middle;"></i> ${i18n.pick('AI 产业链 7 层全景拆解', '7-Layer AI Supply Chain Breakdown')}
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
-                        <span style="font-size: 10.5px; color: var(--text-tertiary); white-space: nowrap;">${i18n.pick(`${layers ? layers.length : 7} 大层级 · ${(layers && layers.length > 0) ? layers.reduce((acc, l) => acc + (l.items ? l.items.length : 0), 0) : 34} 只核心标的`, `${layers ? layers.length : 7} Layers · ${(layers && layers.length > 0) ? layers.reduce((acc, l) => acc + (l.items ? l.items.length : 0), 0) : 34} Core Tickers`)}</span>
-                        <button class="info-btn" id="info-ai-layers" title="${i18n.pick('拆解说明', 'Layer Guide')}"><i data-lucide="help-circle" width="14"></i></button>
+            <div id="sec-ai-layers" class="market-section anchor-section" tabindex="-1">
+                <div class="section-head">
+                    <div class="section-head-title">
+                        <h3 class="subsection-title">${i18n.pick('AI 产业链 7 层全景拆解', '7-Layer AI Supply Chain Breakdown')}</h3>
+                        <span class="comparison-date-badge">${i18n.pick(`${layers ? layers.length : 7} 大层级 · ${(layers && layers.length > 0) ? layers.reduce((acc, l) => acc + (l.items ? l.items.length : 0), 0) : 34} 只核心标的`, `${layers ? layers.length : 7} Layers · ${(layers && layers.length > 0) ? layers.reduce((acc, l) => acc + (l.items ? l.items.length : 0), 0) : 34} Core Tickers`)}</span>
+                        <button class="info-btn" id="info-ai-layers" title="${i18n.pick('拆解说明', 'Layer Guide')}" style="display: inline-flex;"><i data-lucide="help-circle" width="14"></i></button>
                     </div>
                 </div>
-                <div class="card-body" style="padding: 0 4px 4px 4px;">
-                    <div class="ai-layers-stream">
+                <div class="card ai-card-module">
+                    <div class="card-body" style="padding: 2px 4px 4px 4px;">
+                        <div class="ai-layers-stream">
                         ${(() => {
                             if (!layers || layers.length === 0) return `<div class="text-secondary" style="padding: 12px;">${i18n.pick('暂无产业链数据', 'No supply chain data')}</div>`;
                             const layerTitleEn = {
@@ -774,6 +783,7 @@ class AIMarketController {
                         })()}
                     </div>
                 </div>
+            </div>
             </div>
         `;
 

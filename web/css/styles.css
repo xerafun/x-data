@@ -2076,6 +2076,10 @@ footer a:hover {
     align-items: stretch;
 }
 
+.market-section > .ai-grid-row:last-child {
+    margin-bottom: 0;
+}
+
 @media (max-width: 900px) {
     .ai-grid-row {
         grid-template-columns: 1fr;
@@ -4940,6 +4944,30 @@ body.modal-open {
     color: var(--text-tertiary);
 }
 
+.holdings-benchmark-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.benchmark-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    padding: 3px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+.benchmark-pill strong {
+    font-weight: 700;
+}
+
 /* 13F 机构排行榜表格与操作 */
 .holdings-rank-table {
     width: 100%;
@@ -5238,7 +5266,7 @@ body.modal-open {
 
 /* 顶流共识榜单卡片 (现代金融环形图呈现) */
 .consensus-card {
-    margin-top: 14px;
+    margin-top: 0;
     height: auto !important;
     min-height: auto !important;
     padding: 16px;
@@ -5503,7 +5531,7 @@ body.modal-open {
 @media (max-width: 640px) {
     .consensus-card {
         padding: 12px 14px !important;
-        margin-top: 10px !important;
+        margin-top: 0 !important;
     }
     .consensus-chart-wrapper {
         flex-direction: column;

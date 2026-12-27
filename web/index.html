@@ -53,7 +53,7 @@
     </script>
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="css/styles.css?v=119">
+    <link rel="stylesheet" href="css/styles.css?v=120">
     <script src="js/config.js?v=3" defer></script>
     <script src="js/i18n.js?v=8" defer></script>
     <script src="js/echarts.min.js?v=33" defer></script>
@@ -62,10 +62,10 @@
     <script src="js/utils.js?v=37" defer></script>
     <script src="js/modules/market.js?v=63" defer></script>
     <script src="js/modules/chart.js?v=14" defer></script>
-    <script src="js/modules/ai.js?v=69" defer></script>
+    <script src="js/modules/ai.js?v=70" defer></script>
     <script src="js/modules/gold.js?v=59" defer></script>
     <script src="js/modules/qdii.js?v=86" defer></script>
-    <script src="js/modules/sec13f.js?v=3" defer></script>
+    <script src="js/modules/sec13f.js?v=4" defer></script>
     <script src="js/main.js?v=59" defer></script>
     <script src="js/lucide.min.js?v=33" defer fetchpriority="low"></script>
 </head>
@@ -613,26 +613,31 @@
         <!-- QDII Funds (ZH only) -->
         <section class="tab-content" id="qdii" data-zh-only="true">
             <h2 class="sr-only">QDII · 跨境 ETF 折溢价监控</h2>
-            <div class="section-toolbar">
-                <div class="qdii-filter-group">
-                    <button class="qdii-filter-btn active" data-filter="active">主动型</button>
-                    <button class="qdii-filter-btn" data-filter="nasdaq100">纳斯达克</button>
-                    <button class="qdii-filter-btn" data-filter="sp500">标普</button>
+            <div class="market-section">
+                <div class="section-head">
+                    <div class="section-head-title">
+                        <h3 class="subsection-title">QDII 跨境基金折溢价</h3>
+                    </div>
+                    <div class="qdii-filter-group">
+                        <button class="qdii-filter-btn active" data-filter="active">主动型</button>
+                        <button class="qdii-filter-btn" data-filter="nasdaq100">纳斯达克</button>
+                        <button class="qdii-filter-btn" data-filter="sp500">标普</button>
+                    </div>
                 </div>
-            </div>
 
-            <!-- 数据表格 -->
-            <div id="qdii-table-container">
-                <div class="sk-table-wrap" aria-hidden="true">
-                    <div class="sk-table-card">
-                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 50%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
-                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 42%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
-                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 54%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
-                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 46%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
-                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 48%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
-                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 44%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
-                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 52%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
-                        <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 40%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                <!-- 数据表格 -->
+                <div id="qdii-table-container">
+                    <div class="sk-table-wrap" aria-hidden="true">
+                        <div class="sk-table-card">
+                            <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 50%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                            <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 42%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                            <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 54%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                            <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 46%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                            <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 48%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                            <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 44%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                            <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 52%; max-width: 240px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                            <div class="sk-table-row"><div class="sk-row-left"><div class="sk-row-stack"><span class="sk sk-line" style="width: 40%; max-width: 220px;"></span><div class="sk-row-meta"><span class="sk sk-pill" style="width: 48px;"></span><span class="sk sk-pill" style="width: 64px;"></span></div></div></div><span class="sk sk-line-lg" style="width: 64px;"></span></div>
+                        </div>
                     </div>
                 </div>
             </div>

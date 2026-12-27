@@ -397,20 +397,17 @@ class Sec13FController {
         const spxReturn = this.benchmarks.SPX?.return_1y || 19.23;
         const ndxReturn = this.benchmarks.NDX?.return_1y || 24.69;
 
-        // 1. 基准参考通知栏 (桌面单行，移动紧凑双行无孤儿标签)
+        // 1. 榜单区块一级标题与基准指标胶囊
         const benchmarkNotice = `
-            <div class="holdings-benchmark-bar">
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <strong>${i18n.pick('标普500 (SPX)：', 'S&P 500 (SPX): ')}<span class="text-up">+${utils.formatPercentage(spxReturn)}</span></strong>
-                    <span style="color: var(--border-light);">·</span>
-                    <strong>${i18n.pick('纳指100 (NDX)：', 'Nasdaq 100 (NDX): ')}<span class="text-up">+${utils.formatPercentage(ndxReturn)}</span></strong>
+            <div class="section-head">
+                <div class="section-head-title">
+                    <h3 class="subsection-title">${i18n.pick('美股 13F 公开机构持仓榜', 'US SEC 13F Public Filers')}</h3>
+                    <span class="comparison-date-badge">${i18n.pick('近1年基准', '1Y Benchmark')}</span>
+                    <button class="info-btn" id="info-holdings-overview" title="${i18n.pick('说明', 'Info')}"><i data-lucide="help-circle" width="14"></i></button>
                 </div>
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;">
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                        <span class="section-pill-tag">${i18n.pick('美股 13F 公开机构持仓榜', 'US SEC 13F Public Filers')}</span>
-                        <span style="font-size: 10px; color: var(--text-tertiary); background: var(--bg-card); border: 1px solid var(--border-light); padding: 1px 6px; border-radius: 3px; white-space: nowrap;">${i18n.pick('近1年基准', '1Y Benchmark')}</span>
-                    </div>
-                    <button class="info-btn" id="info-holdings-overview" title="${i18n.pick('说明', 'Info')}" style="display: inline-flex; align-items: center;"><i data-lucide="help-circle" width="14"></i></button>
+                <div class="holdings-benchmark-pills font-mono">
+                    <span class="benchmark-pill">${i18n.pick('标普500', 'SPX')} <strong class="text-up">+${utils.formatPercentage(spxReturn)}</strong></span>
+                    <span class="benchmark-pill">${i18n.pick('纳指100', 'NDX')} <strong class="text-up">+${utils.formatPercentage(ndxReturn)}</strong></span>
                 </div>
             </div>
         `;
@@ -639,11 +636,10 @@ class Sec13FController {
             const col2 = consensus.slice(mid);
 
             consensusHtml = `
-                <div id="sec-13f-consensus" class="card consensus-card anchor-section" tabindex="-1" style="height: auto !important; margin-top: 14px;">
-                    <div class="consensus-header">
-                        <div class="consensus-title">
-                            <i data-lucide="compass" width="15"></i>
-                            <span>${i18n.pick('顶级机构重仓共识', 'Top Institutional Overlap')}</span>
+                <div id="sec-13f-consensus" class="market-section anchor-section" tabindex="-1">
+                    <div class="section-head">
+                        <div class="section-head-title">
+                            <h3 class="subsection-title">${i18n.pick('顶级机构重仓共识', 'Top Institutional Overlap')}</h3>
                         </div>
                         <div class="consensus-scale-summary font-mono">
                             ${i18n.pick('共识标的:', 'Shared:')} <b style="color: var(--text-primary); font-weight: 700;">${i18n.pick(`${consensus.length} 只`, `${consensus.length}`)}</b>
@@ -651,14 +647,16 @@ class Sec13FController {
                             ${i18n.pick('总规模:', 'Combined:')} <b style="color: var(--text-primary); font-weight: 700;">${this.formatMoney(totalValue)}</b>
                         </div>
                     </div>
-                    <div class="consensus-chart-wrapper">
-                        <div class="consensus-chart-canvas" id="holdings-consensus-chart"></div>
-                        <div class="consensus-legend-list">
-                            <div class="consensus-legend-col">
-                                ${col1.map((c, i) => renderConsensusItem(c, i)).join('')}
-                            </div>
-                            <div class="consensus-legend-col">
-                                ${col2.map((c, i) => renderConsensusItem(c, mid + i)).join('')}
+                    <div class="card consensus-card" style="height: auto !important;">
+                        <div class="consensus-chart-wrapper">
+                            <div class="consensus-chart-canvas" id="holdings-consensus-chart"></div>
+                            <div class="consensus-legend-list">
+                                <div class="consensus-legend-col">
+                                    ${col1.map((c, i) => renderConsensusItem(c, i)).join('')}
+                                </div>
+                                <div class="consensus-legend-col">
+                                    ${col2.map((c, i) => renderConsensusItem(c, mid + i)).join('')}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -670,22 +668,21 @@ class Sec13FController {
         let comparisonCardHtml = "";
         if (this.comparisonRawData && this.comparisonRawData.length > 0) {
             comparisonCardHtml = `
-                <div id="sec-13f-comparison" class="market-section anchor-section" tabindex="-1" style="margin-top: 14px; margin-bottom: 14px;">
-                    <div class="card comparison-card" style="width: 100%;">
-                        <div class="card-header comparison-header">
-                            <div class="comparison-header-info">
-                                <span class="comparison-header-title">${i18n.pick('13F 公开持仓组合走势对比', '13F Holdings Performance Comparison')}</span>
-                                <span class="comparison-date-badge" id="holdings-latest-date" style="display:none;"></span>
-                                <button class="info-btn" id="info-holdings-comparison" title="${i18n.pick('说明', 'Info')}"><i data-lucide="help-circle" width="14"></i></button>
-                            </div>
-                            <div class="period-pills" id="holdings-period-pills">
-                                <button class="period-pill ${this.currentPeriod === '6m' ? 'active' : ''}" data-period="6m">${i18n.pick('近半年', '6M')}</button>
-                                <button class="period-pill ${this.currentPeriod === 'ytd' ? 'active' : ''}" data-period="ytd">${i18n.pick('今年以来', 'YTD')}</button>
-                                <button class="period-pill ${this.currentPeriod === '1y' ? 'active' : ''}" data-period="1y">${i18n.pick('近1年', '1Y')}</button>
-                                <button class="period-pill ${this.currentPeriod === '3y' ? 'active' : ''}" data-period="3y">${i18n.pick('近3年', '3Y')}</button>
-                            </div>
+                <div id="sec-13f-comparison" class="market-section anchor-section" tabindex="-1">
+                    <div class="section-head">
+                        <div class="comparison-header-info">
+                            <h3 class="subsection-title" style="margin: 0;">${i18n.pick('13F 公开持仓组合走势对比', '13F Holdings Performance Comparison')}</h3>
+                            <span class="comparison-date-badge" id="holdings-latest-date" style="display:none;"></span>
+                            <button class="info-btn" id="info-holdings-comparison" title="${i18n.pick('说明', 'Info')}"><i data-lucide="help-circle" width="14"></i></button>
                         </div>
-
+                        <div class="period-pills" id="holdings-period-pills">
+                            <button class="period-pill ${this.currentPeriod === '6m' ? 'active' : ''}" data-period="6m">${i18n.pick('近半年', '6M')}</button>
+                            <button class="period-pill ${this.currentPeriod === 'ytd' ? 'active' : ''}" data-period="ytd">${i18n.pick('今年以来', 'YTD')}</button>
+                            <button class="period-pill ${this.currentPeriod === '1y' ? 'active' : ''}" data-period="1y">${i18n.pick('近1年', '1Y')}</button>
+                            <button class="period-pill ${this.currentPeriod === '3y' ? 'active' : ''}" data-period="3y">${i18n.pick('近3年', '3Y')}</button>
+                        </div>
+                    </div>
+                    <div class="card comparison-card" style="width: 100%;">
                         <!-- 13F 机构/基准多选标签工具栏 -->
                         <div class="index-chips-wrap">
                             <div class="index-chips-toolbar">
@@ -710,11 +707,11 @@ class Sec13FController {
         }
 
         container.innerHTML = `
-            <div id="sec-13f-rankings" class="anchor-section" tabindex="-1">
+            <div id="sec-13f-rankings" class="market-section anchor-section" tabindex="-1">
             ${benchmarkNotice}
 
             <!-- 桌面端宽屏大表格 -->
-            <div class="table-wrapper holdings-desktop-only" style="margin-bottom: 14px;">
+            <div class="table-wrapper holdings-desktop-only">
                 <table class="qdii-table holdings-rank-table">
                     <thead>
                         <tr>
@@ -735,7 +732,7 @@ class Sec13FController {
             </div>
 
             <!-- 移动端金融卡片流 -->
-            <div class="holdings-mobile-cards-wrapper holdings-mobile-only" style="margin-bottom: 14px;">
+            <div class="holdings-mobile-cards-wrapper holdings-mobile-only">
                 ${mobileCardsHtml}
             </div>
             </div>
