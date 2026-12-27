@@ -550,10 +550,8 @@ class App {
                 { id: 'sec-13f-consensus', labelKey: 'toc.13f.consensus', fallbackEn: 'Overlap', fallbackZh: '重仓共识' }
             ],
             ai: [
-                { id: 'sec-ai-momentum', labelKey: 'toc.ai.momentum', fallbackEn: 'Momentum', fallbackZh: '动能评分' },
-                { id: 'sec-ai-rotation', labelKey: 'toc.ai.rotation', fallbackEn: 'Rotation', fallbackZh: '资金轮动' },
-                { id: 'sec-ai-matrix', labelKey: 'toc.ai.matrix', fallbackEn: 'US vs CN & Bubble', fallbackZh: '对比与泡沫' },
-                { id: 'sec-ai-cycle', labelKey: 'toc.ai.cycle', fallbackEn: 'Cycle & CapEx', fallbackZh: '周期与开支' },
+                { id: 'sec-ai-momentum', labelKey: 'toc.ai.momentum', fallbackEn: 'Momentum & Rotation', fallbackZh: '动能与轮动' },
+                { id: 'sec-ai-macro', labelKey: 'toc.ai.macro', fallbackEn: 'Valuation & Cycle', fallbackZh: '估值与周期' },
                 { id: 'sec-ai-layers', labelKey: 'toc.ai.layers', fallbackEn: '7-Layer Chain', fallbackZh: '7层产业链' }
             ],
             gold: [
