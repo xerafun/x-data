@@ -109,3 +109,26 @@ def test_qdii_dynamic_ttl():
     ttl, strat = calculate_qdii_dynamic_ttl(datetime(2026, 11, 14, 14, 0, 0))
     assert ttl == 7200
     assert "weekend" in strat
+
+
+def test_is_stale_etf_fof_holdings():
+    from analytics.modules.qdii import _is_stale_etf_fof_holdings
+
+    # 501312 typical case: stock disclosure 2023-09-30 (0.08%), asset allocation 2026-09-30 (93.96%)
+    assert _is_stale_etf_fof_holdings("2023-09-30", "2026-09-30", 0.08, {"stock_pct": 93.96}) is True
+
+    # Fresh normal equity fund
+    assert _is_stale_etf_fof_holdings("2026-09-30", "2026-09-30", 62.5, {"stock_pct": 90.0}) is False
+
+    # 1-quarter lag (< 180 days)
+    assert _is_stale_etf_fof_holdings("2026-06-30", "2026-09-30", 0.5, {"stock_pct": 90.0}) is False
+
+    # High top-10 concentration (still a stock fund)
+    assert _is_stale_etf_fof_holdings("2023-09-30", "2026-09-30", 45.0, {"stock_pct": 90.0}) is False
+
+    # Low equity allocation (e.g. cash/bond fund)
+    assert _is_stale_etf_fof_holdings("2023-09-30", "2026-09-30", 0.5, {"stock_pct": 20.0}) is False
+
+    # Missing or unparseable dates
+    assert _is_stale_etf_fof_holdings(None, "2026-09-30", 0.08, {"stock_pct": 93.96}) is False
+    assert _is_stale_etf_fof_holdings("暂无季报", "2026-09-30", 0.08, {"stock_pct": 93.96}) is False

@@ -703,14 +703,10 @@ class QDIIController {
             });
             const holdings = uniqueHoldings;
             const reportDate = data.report_date || '最新季报';
+            const isEtfFof = data.holdings_mode === 'etf_fof';
 
             const bodyEl = overlay.querySelector('.qdii-modal-body');
             if (!bodyEl) return;
-
-            if (holdings.length === 0) {
-                bodyEl.innerHTML = `<div style="text-align: center; color: var(--text-tertiary); padding: 24px;">暂无该基金的前十大重仓披露信息</div>`;
-                return;
-            }
 
             const rowsHtml = holdings.map(h => {
                 const rawRatio = h.ratio_val || 0;
@@ -914,14 +910,14 @@ class QDIIController {
                     <span>官方净值：<strong>${officialNav != null ? officialNav : '--'}${navDateStr}</strong></span>
                     ${isEst ? `<span>盘中估算：<strong style="color: var(--accent-blue);">${fundItem.estimated_nav} (${estChangeStr})</strong> <small style="color: var(--text-secondary); font-size: 0.72rem;">(${fundItem.estimated_date || ''} ${fundItem.estimated_time || ''})</small></span>` : ''}
                     <span>股票仓位：<strong style="color: var(--accent-blue); font-family: monospace;">${stockVal != null ? `${stockVal}%` : '--'}</strong></span>
-                    <span>总持仓：<strong>${totalCount} 只</strong></span>
-                    <span>前十占比：<strong>${top10Concentration}</strong></span>
+                    ${!isEtfFof ? `<span>总持仓：<strong>${totalCount} 只</strong></span><span>前十占比：<strong>${top10Concentration}</strong></span>` : ''}
                     <span>近1年收益：<strong class="${fundItem.return_1y != null ? (typeof APP_CONFIG !== 'undefined' ? APP_CONFIG.getChangeClass(fundItem.return_1y) : (fundItem.return_1y > 0 ? 'text-up' : 'text-down')) : ''}">${r1y}</strong></span>
                     <span>近1年回撤：<strong>${mdd}</strong></span>
                     <span>年化波动率：<strong>${vol}</strong></span>
                     <span>夏普比率：<strong>${sharpe}</strong></span>
                 </div>
                 ${allocCardHtml}
+                ${holdings.length > 0 ? `
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                     <div style="font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 5px;">
                         <i data-lucide="layers" style="width: 13px; height: 13px;"></i>
@@ -943,6 +939,14 @@ class QDIIController {
                     </tbody>
                 </table>
                 ${exitedHtml}
+                ` : (isEtfFof || data.holdings_note ? `
+                <div style="background: rgba(59, 130, 246, 0.06); border: 1px solid rgba(59, 130, 246, 0.16); border-radius: 8px; padding: 12px 14px; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.55; display: flex; align-items: flex-start; gap: 8px;">
+                    <i data-lucide="info" style="width: 15px; height: 15px; color: var(--accent-blue); flex-shrink: 0; margin-top: 2px;"></i>
+                    <span>${data.holdings_note || '最新季报未披露直接个股重仓，该基金主要通过持有海外场内 ETF 运作。'}</span>
+                </div>
+                ` : `
+                <div style="text-align: center; color: var(--text-tertiary); padding: 20px 12px; font-size: 0.8rem;">暂无该基金的前十大重仓披露信息</div>
+                `)}
             `;
             if (window.lucide) lucide.createIcons();
         } catch (err) {

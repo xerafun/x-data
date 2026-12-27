@@ -2005,7 +2005,25 @@ def _fetch_full_holdings_count(session: requests.Session, fetch_code: str, defau
     return final_count
 
 
-@cached("qdii:top_holdings_v18", ttl=86400 * 7, stale_ttl=86400 * 30, sync_on_cold=True)
+def _is_stale_etf_fof_holdings(
+    report_date: Optional[str],
+    alloc_rep_date: Optional[str],
+    top10_concentration: float,
+    asset_alloc: Optional[Dict[str, Any]],
+) -> bool:
+    """判定是否为 FOF/ETF 式 QDII：股票明细日期远落后于资产配置报告期，且残余个股占比极低但股票总仓位很高"""
+    if not report_date or not alloc_rep_date:
+        return False
+    try:
+        rep_dt = datetime.strptime(str(report_date)[:10], "%Y-%m-%d")
+        alloc_dt = datetime.strptime(str(alloc_rep_date)[:10], "%Y-%m-%d")
+    except ValueError:
+        return False
+    stock_pct = float((asset_alloc or {}).get("stock_pct") or 0.0)
+    return (alloc_dt - rep_dt).days >= 180 and top10_concentration < 5.0 and stock_pct >= 50.0
+
+
+@cached("qdii:top_holdings_v19", ttl=86400 * 7, stale_ttl=86400 * 30, sync_on_cold=True)
 def get_qdii_top_holdings(code: str) -> Dict[str, Any]:
     """获取 QDII 基金最新披露的重仓持仓股票列表（升级支持最大100只完整持仓）"""
     fetch_code = FEEDER_TO_TARGET_ETF.get(code, code)
@@ -2252,7 +2270,19 @@ def get_qdii_top_holdings(code: str) -> Dict[str, Any]:
 
         # 计算前十集中度与全量持仓只数
         top10_concentration = round(sum(h["ratio_val"] for h in holdings[:10]), 2)
-        total_count = _fetch_full_holdings_count(session, fetch_code, len(holdings))
+        is_etf_fof = _is_stale_etf_fof_holdings(report_date, alloc_rep_date, top10_concentration, asset_alloc)
+        if is_etf_fof:
+            holdings = []
+            exited_holdings = []
+            top10_concentration = 0.0
+            total_count = 0
+            report_date = alloc_rep_date
+            holdings_mode = "etf_fof"
+            holdings_note = f"最新季报（{alloc_rep_date}）未披露直接个股重仓；该基金主要通过持有海外场内 ETF（FOF 模式）运作，公开行情接口暂未结构化收录境外 ETF 明细。"
+        else:
+            total_count = _fetch_full_holdings_count(session, fetch_code, len(holdings))
+            holdings_mode = "stock"
+            holdings_note = None
 
         result = {
             "status": "ok",
@@ -2263,6 +2293,8 @@ def get_qdii_top_holdings(code: str) -> Dict[str, Any]:
             "top10_concentration": top10_concentration,
             "is_penetrated": fetch_code != code,
             "target_code": fetch_code if fetch_code != code else None,
+            "holdings_mode": holdings_mode,
+            "holdings_note": holdings_note,
             "holdings": holdings,
             "exited_holdings": exited_holdings,
             "asset_allocation": asset_alloc,
