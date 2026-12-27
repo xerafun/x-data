@@ -368,7 +368,12 @@ def setup_default_jobs():
         func=lambda: warmup_cache(ForwardPEProvider.get_ai_forward_pe),
         interval_minutes=720
     )
-    from ..modules.ai import AIOverview, AILayersComparison
+    from ..modules.ai import AIOverview, AILayersComparison, HyperscalerCapExProvider
+    scheduler.add_simple_job(
+        job_id="warmup:ai:hyperscaler_capex",
+        func=lambda: warmup_cache(HyperscalerCapExProvider.get_hyperscaler_capex),
+        interval_minutes=720,
+    )
     scheduler.add_market_job(
         job_id="warmup:ai:overview",
         func=AIOverview.get_overview,
@@ -578,7 +583,8 @@ def initial_warmup():
         # AI
         from ..modules.ai.forward_pe import ForwardPEProvider
         warmup_cache(ForwardPEProvider.get_ai_forward_pe)
-        from ..modules.ai import AIOverview, AILayersComparison
+        from ..modules.ai import AIOverview, AILayersComparison, HyperscalerCapExProvider
+        warmup_cache(HyperscalerCapExProvider.get_hyperscaler_capex)
         warmup_cache(AIOverview.get_overview)
         warmup_cache(AILayersComparison.get_layers_comparison)
 

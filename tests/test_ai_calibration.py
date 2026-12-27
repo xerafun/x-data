@@ -171,6 +171,57 @@ class TestAICalibration(unittest.TestCase):
             self.assertTrue(item.get("label"))
             self.assertTrue(item.get("metric"))
 
+    def test_capex_extract_quarterly_from_ytd_and_fy(self):
+        """Derive standalone Q2/Q3/Q4 from cumulative 10-Q/10-K filings"""
+        from analytics.modules.ai.capex import extract_quarterly_series
+
+        mock_gaap = {
+            "PaymentsToAcquirePropertyPlantAndEquipment": {
+                "units": {
+                    "USD": [
+                        {"start": "2026-01-01", "end": "2026-03-31", "val": 35_000_000_000, "form": "10-Q", "filed": "2026-04-25"},
+                        {"start": "2026-01-01", "end": "2026-06-30", "val": 80_000_000_000, "form": "10-Q", "filed": "2026-07-25"},
+                        {"start": "2026-01-01", "end": "2026-09-30", "val": 131_000_000_000, "form": "10-Q", "filed": "2026-10-25"},
+                        {"start": "2026-01-01", "end": "2026-12-31", "val": 190_000_000_000, "form": "10-K", "filed": "2027-02-01"},
+                    ]
+                }
+            }
+        }
+        series = extract_quarterly_series(mock_gaap, ["PaymentsToAcquirePropertyPlantAndEquipment"])
+        by_end = {e: v for _s, e, v in series}
+        self.assertEqual(by_end["2026-03-31"], 35_000_000_000)
+        self.assertEqual(by_end["2026-06-30"], 45_000_000_000)
+        self.assertEqual(by_end["2026-09-30"], 51_000_000_000)
+        self.assertEqual(by_end["2026-12-31"], 59_000_000_000)
+
+    def test_capex_picks_freshest_tag_over_stale(self):
+        """Prefer active PaymentsToAcquireProductiveAssets over stale 2017 tag"""
+        from analytics.modules.ai.capex import extract_quarterly_series
+
+        mock_gaap = {
+            "PaymentsToAcquirePropertyPlantAndEquipment": {
+                "units": {
+                    "USD": [
+                        {"start": "2017-01-01", "end": "2017-03-31", "val": 1_860_000_000, "form": "10-Q", "filed": "2017-04-28"},
+                    ]
+                }
+            },
+            "PaymentsToAcquireProductiveAssets": {
+                "units": {
+                    "USD": [
+                        {"start": "2026-07-01", "end": "2026-09-30", "val": 77_260_000_000, "form": "10-Q", "filed": "2026-10-30"},
+                    ]
+                }
+            },
+        }
+        series = extract_quarterly_series(
+            mock_gaap,
+            ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"],
+        )
+        self.assertEqual(len(series), 1)
+        self.assertEqual(series[0][1], "2026-09-30")
+        self.assertEqual(series[0][2], 77_260_000_000)
+
 
 if __name__ == "__main__":
     unittest.main()

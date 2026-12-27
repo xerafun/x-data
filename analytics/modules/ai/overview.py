@@ -114,7 +114,7 @@ class AIOverview:
 
     @staticmethod
     @cached(
-        "ai:overview_v22", 
+        "ai:overview_v23", 
         ttl=settings.CACHE_TTL["ai_overview"],
         stale_ttl=settings.CACHE_TTL["ai_overview"] * settings.STALE_TTL_RATIO,
         sync_on_cold=True
@@ -543,19 +543,22 @@ class AIOverview:
             us_bubble_risk = round(min(100.0, max(15.0, 30.0 + max(0.0, us_ai_pe - 22.0) * 1.35 + rate_penalty + (l1_avg - l5_avg) * 0.6)), 1)
             cn_bubble_risk = round(min(100.0, max(20.0, 45.0 + max(0.0, cn_ai_pe - 40.0) * 0.38 + (l6_avg - l1_avg) * 0.8)), 1)
 
-            # 6. 云巨头真实 CapEx 资本开支底表 (公开季报 SEC 10-Q/10-K 参考基准)
-            hyperscaler_capex = {
-                "annual_run_rate_b": 252.0,
-                "yoy_growth_pct": 45.0,
-                "status": "高资本开支周期",
-                "basis": "四大云巨头公开季报 (SEC 10-Q/10-K) 参考基准",
-                "source_type": "quarterly_filings",
-                "benchmark_period": "SEC 季报参考",
-                "msft_quarterly_capex_b": 20.5,
-                "amzn_quarterly_capex_b": 18.5,
-                "googl_quarterly_capex_b": 13.5,
-                "meta_quarterly_capex_b": 10.5
-            }
+            # 6. 云巨头真实 CapEx & FCF (SEC EDGAR CompanyFacts XBRL 自动更新)
+            from .capex import HyperscalerCapExProvider
+            try:
+                capex_res = HyperscalerCapExProvider.get_hyperscaler_capex()
+                if (
+                    isinstance(capex_res, dict)
+                    and capex_res.get("status") not in ("error", "warming_up")
+                    and not capex_res.get("error")
+                    and not capex_res.get("_warming_up")
+                ):
+                    hyperscaler_capex = capex_res.get("data") if isinstance(capex_res.get("data"), dict) else capex_res
+                else:
+                    hyperscaler_capex = HyperscalerCapExProvider.get_fallback_capex()
+            except Exception as capex_err:
+                logger.warning(f"⚠️ CapEx 自动读取异常（回退已核验快照）: {capex_err}")
+                hyperscaler_capex = HyperscalerCapExProvider.get_fallback_capex()
 
             # 7. AI 市场平滑动能分 (平滑七因子非线性动能模型，S曲线平滑映射)
             weighted_pct = (

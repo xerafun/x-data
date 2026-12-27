@@ -957,47 +957,73 @@ class AIMarketController {
                         </div>
                     </div>
 
-                    ${capex ? `
-                        <div class="card ai-card-module">
-                            <div class="card-header" style="margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
-                                <div class="card-title">
-                                    <i data-lucide="bar-chart-3" width="16" style="vertical-align: middle;"></i> ${i18n.pick('四大云巨头 CapEx 晴雨表', 'Hyperscaler CapEx Barometer')}
+                    ${capex ? (() => {
+                        const qTotal = capex.quarterly_total_b;
+                        const aggFcf = capex.quarterly_fcf_total_b;
+                        const aggRatio = capex.capex_to_ocf_pct;
+                        const aggYoy = capex.yoy_growth_pct;
+                        const qBadge = capex.latest_quarter
+                            ? `SEC 10-Q · ${capex.latest_quarter}`
+                            : (i18n.isEn() ? 'SEC Filing Ref.' : (capex.benchmark_period || 'SEC 季报参考'));
+                        const defaultCompanies = [
+                            { symbol: 'AMZN', name_zh: '亚马逊 (AWS)', name_en: 'Amazon (AWS)', capex_b: capex.amzn_quarterly_capex_b, fcf_b: null, capex_to_ocf_pct: null, yoy_pct: null },
+                            { symbol: 'GOOGL', name_zh: '谷歌 (GCP)', name_en: 'Alphabet (GCP)', capex_b: capex.googl_quarterly_capex_b, fcf_b: null, capex_to_ocf_pct: null, yoy_pct: null },
+                            { symbol: 'MSFT', name_zh: '微软 (Azure)', name_en: 'Microsoft (Azure)', capex_b: capex.msft_quarterly_capex_b, fcf_b: null, capex_to_ocf_pct: null, yoy_pct: null },
+                            { symbol: 'META', name_zh: 'Meta (自建集群)', name_en: 'Meta Platforms', capex_b: capex.meta_quarterly_capex_b, fcf_b: null, capex_to_ocf_pct: null, yoy_pct: null }
+                        ];
+                        const list = Array.isArray(capex.companies) && capex.companies.length > 0 ? capex.companies : defaultCompanies;
+                        const fcfHtml = (aggFcf != null)
+                            ? `<span class="${aggFcf < 0 ? 'ai-capex-fcf-neg' : 'ai-capex-fcf-pos'} font-mono">${aggFcf >= 0 ? '+' : '-'}$${Math.abs(aggFcf).toFixed(1)}B</span>`
+                            : '--';
+                        const cardsHtml = list.map(c => {
+                            const cName = i18n.isEn() ? (c.name_en || c.symbol) : (c.name_zh || c.symbol);
+                            const cCapex = c.capex_b != null ? `$${Number(c.capex_b).toFixed(1)}B` : '--';
+                            const cRatio = c.capex_to_ocf_pct != null
+                                ? `<span class="ai-capex-ratio-tag font-mono ${c.capex_to_ocf_pct >= 100 ? 'is-over' : ''}">${c.capex_to_ocf_pct.toFixed(0)}% OCF</span>`
+                                : '';
+                            const cFcf = c.fcf_b != null
+                                ? `<span class="${c.fcf_b < 0 ? 'ai-capex-fcf-neg' : 'ai-capex-fcf-pos'} font-mono">FCF ${c.fcf_b >= 0 ? '+' : '-'}$${Math.abs(c.fcf_b).toFixed(1)}B</span>`
+                                : '';
+                            const cYoy = c.yoy_pct != null
+                                ? `<span class="font-mono">YoY ${c.yoy_pct >= 0 ? '+' : ''}${c.yoy_pct.toFixed(0)}%</span>`
+                                : '';
+                            return `
+                                <div class="ai-capex-item">
+                                    <div class="ai-capex-head-row">
+                                        <span class="ai-capex-company">${cName}</span>
+                                        ${cRatio}
+                                    </div>
+                                    <div class="ai-capex-val font-mono">${cCapex} <span style="font-size: 9.5px; font-weight: 500; color: var(--text-tertiary);">${i18n.pick('/季', '/Qtr')}</span></div>
+                                    <div class="ai-capex-meta-row">${cFcf}${cYoy}</div>
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
-                                    <span style="font-size: 10px; color: var(--text-tertiary); background: rgba(0,0,0,0.04); padding: 1px 6px; border-radius: 4px; white-space: nowrap;">${i18n.isEn() ? 'SEC Filing Ref.' : (capex.benchmark_period || 'SEC 季报参考')}</span>
-                                    <button type="button" class="info-btn" id="info-ai-capex" title="${i18n.pick('口径说明', 'CapEx Notes')}"><i data-lucide="help-circle" width="14"></i></button>
+                            `;
+                        }).join('');
+
+                        return `
+                            <div class="card ai-card-module">
+                                <div class="card-header" style="margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+                                    <div class="card-title">
+                                        <i data-lucide="bar-chart-3" width="16" style="vertical-align: middle;"></i> ${i18n.pick('四大云巨头 CapEx & FCF', 'Hyperscaler CapEx & FCF')}
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
+                                        <span style="font-size: 10px; color: var(--text-tertiary); background: rgba(0,0,0,0.04); padding: 1px 6px; border-radius: 4px; white-space: nowrap;">${qBadge}</span>
+                                        <button type="button" class="info-btn" id="info-ai-capex" title="${i18n.pick('口径说明', 'CapEx Notes')}"><i data-lucide="help-circle" width="14"></i></button>
+                                    </div>
+                                </div>
+                                <div class="card-body" style="padding-top: 2px;">
+                                    <div class="ai-capex-summary-row">
+                                        <span>${i18n.pick('年化 CapEx:', 'Run Rate:')} <strong class="font-mono" style="color: var(--color-primary, #3b82f6);">$${capex.annual_run_rate_b}B</strong>${qTotal != null ? ` <span class="font-mono" style="font-size: 10.5px; color: var(--text-tertiary);">(${i18n.pick('单季', 'Q')} $${Number(qTotal).toFixed(1)}B)</span>` : ''}</span>
+                                        <span>${i18n.pick('合计 FCF:', 'Total FCF:')} ${fcfHtml}</span>
+                                        ${aggRatio != null ? `<span>${i18n.pick('占OCF:', 'CapEx/OCF:')} <strong class="font-mono ${aggRatio >= 100 ? 'ai-capex-fcf-neg' : ''}">${aggRatio}%</strong></span>` : ''}
+                                        ${aggYoy != null ? `<span>YoY <strong class="font-mono" style="color: var(--color-up, #ef4444);">+${aggYoy}%</strong></span>` : ''}
+                                    </div>
+                                    <div class="ai-capex-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                        ${cardsHtml}
+                                    </div>
                                 </div>
                             </div>
-                            <div class="card-body" style="padding-top: 2px;">
-                                <div style="font-size: 11.5px; color: var(--text-secondary); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
-                                    <span>${i18n.pick('年化参考规模:', 'Annualized Ref.:')} <strong style="color: var(--color-primary, #3b82f6); font-size: 13px;">$${capex.annual_run_rate_b}B</strong></span>
-                                    <span>${i18n.pick('同比参考增速:', 'YoY Ref. Growth:')} <strong style="color: var(--color-up, #ef4444); font-size: 13px;">+${capex.yoy_growth_pct}% YoY</strong></span>
-                                </div>
-                                <div class="ai-capex-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                                    <div class="ai-capex-item">
-                                        <div class="ai-capex-company">${i18n.pick('微软 (Azure)', 'Microsoft (Azure)')}</div>
-                                        <div class="ai-capex-val font-mono">$${capex.msft_quarterly_capex_b}B <span style="font-size: 9.5px; font-weight: 500; color: var(--text-tertiary);">${i18n.pick('/季', '/Qtr')}</span></div>
-                                        <div class="ai-capex-sub">${i18n.pick('数据中心与算力底座', 'Data centers & AI compute')}</div>
-                                    </div>
-                                    <div class="ai-capex-item">
-                                        <div class="ai-capex-company">${i18n.pick('亚马逊 (AWS)', 'Amazon (AWS)')}</div>
-                                        <div class="ai-capex-val font-mono">$${capex.amzn_quarterly_capex_b}B <span style="font-size: 9.5px; font-weight: 500; color: var(--text-tertiary);">${i18n.pick('/季', '/Qtr')}</span></div>
-                                        <div class="ai-capex-sub">${i18n.pick('全球基建与自研芯片', 'Global infra & custom silicon')}</div>
-                                    </div>
-                                    <div class="ai-capex-item">
-                                        <div class="ai-capex-company">${i18n.pick('谷歌 (GCP)', 'Alphabet (GCP)')}</div>
-                                        <div class="ai-capex-val font-mono">$${capex.googl_quarterly_capex_b}B <span style="font-size: 9.5px; font-weight: 500; color: var(--text-tertiary);">${i18n.pick('/季', '/Qtr')}</span></div>
-                                        <div class="ai-capex-sub">${i18n.pick('TPU集群与搜索AI化', 'TPU clusters & AI Search')}</div>
-                                    </div>
-                                    <div class="ai-capex-item">
-                                        <div class="ai-capex-company">${i18n.pick('Meta (自建集群)', 'Meta Platforms')}</div>
-                                        <div class="ai-capex-val font-mono">$${capex.meta_quarterly_capex_b}B <span style="font-size: 9.5px; font-weight: 500; color: var(--text-tertiary);">${i18n.pick('/季', '/Qtr')}</span></div>
-                                        <div class="ai-capex-sub">${i18n.pick('Llama训练算力基座', 'Llama training clusters')}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    ` : `<div class="card ai-card-module"><div class="card-header"><div class="card-title">${i18n.pick('CapEx 资本开支', 'Hyperscaler CapEx')}</div></div><div class="card-body text-secondary">${i18n.pick('暂无数据', 'No data')}</div></div>`}
+                        `;
+                    })() : `<div class="card ai-card-module"><div class="card-header"><div class="card-title">${i18n.pick('CapEx 资本开支', 'Hyperscaler CapEx')}</div></div><div class="card-body text-secondary">${i18n.pick('暂无数据', 'No data')}</div></div>`}
                 </div>
             </div>
         `;
@@ -1134,14 +1160,24 @@ class AIMarketController {
                 e.stopPropagation();
                 const bodyHtml = isEn ? `
                     <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary); line-height: 1.55;">
-                        <p style="margin: 0 0 6px 0; color: var(--text-secondary);">Reference quarterly capital expenditure figures for Microsoft, Amazon, Alphabet, and Meta compiled from public SEC 10-Q / 10-K filings (updated quarterly rather than real-time).</p>
-                        <div style="font-size: 11px; color: var(--text-tertiary);">Actual CapEx fluctuates with each earnings release and guidance revision.</div>
+                        <p style="margin: 0 0 6px 0;">Automatically pulled from the official <strong>SEC EDGAR CompanyFacts XBRL API</strong> (10-Q / 10-K filings) for Amazon, Alphabet, Microsoft, and Meta.</p>
+                        <ul style="margin: 6px 0 0 18px; padding: 0; color: var(--text-secondary); font-size: 11.5px;">
+                            <li><strong>FCF = Operating Cash Flow (OCF) − CapEx</strong></li>
+                            <li><strong>CapEx/OCF &gt; 100%</strong> means quarterly capital spending exceeds operating cash flow (negative FCF — requires cash reserves or debt financing).</li>
+                            <li>Standalone quarters are derived from cumulative YTD/FY filings when needed (e.g. 9M − 6M for Q3).</li>
+                            <li>Cached 24h and refreshes automatically after new quarterly filings.</li>
+                        </ul>
                     </div>` : `
                     <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary); line-height: 1.55;">
-                        <p style="margin: 0 0 6px 0; color: var(--text-secondary);">统计微软、亚马逊、谷歌、Meta 四大云巨头公开季报（SEC 10-Q / 10-K）资本开支参考基准，属于<strong>按季更新的低频参考数据</strong>，并非实时指标。</p>
-                        <div style="font-size: 11px; color: var(--text-tertiary);">具体实际开支及年度指引请以各公司最新财报披露为准。</div>
+                        <p style="margin: 0 0 6px 0;">数据直连官方 <strong>SEC EDGAR CompanyFacts (10-Q / 10-K XBRL)</strong> 接口自动提取，覆盖亚马逊、谷歌、微软、Meta 最新季度财报。</p>
+                        <ul style="margin: 6px 0 0 18px; padding: 0; color: var(--text-secondary); font-size: 11.5px;">
+                            <li><strong>自由现金流 FCF = 经营现金流 (OCF) − 资本开支 (CapEx)</strong></li>
+                            <li><strong>CapEx/OCF &gt; 100%</strong> 表示当季资本开支已超过主业经营现金流（自由现金流转负，需动用账面现金或举债支撑扩张）。</li>
+                            <li>对于仅披露累计口径的公司，系统自动通过相邻期末差值（如 9M − 6M）拆出精确单季值。</li>
+                            <li>24 小时热缓存，新财报披露后自动更新。</li>
+                        </ul>
                     </div>`;
-                utils.showInfoModal(isEn ? 'Hyperscaler CapEx Data Notes' : '四大云巨头 CapEx 口径说明', bodyHtml);
+                utils.showInfoModal(isEn ? 'Hyperscaler CapEx & FCF Notes' : '四大云巨头 CapEx & FCF 口径说明', bodyHtml);
             };
         }
 

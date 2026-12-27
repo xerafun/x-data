@@ -2376,6 +2376,59 @@ footer a:hover {
     text-align: left !important;
 }
 
+.ai-capex-summary-row {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+}
+
+.ai-capex-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.ai-capex-ratio-tag {
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    white-space: nowrap;
+}
+
+.ai-capex-ratio-tag.is-over {
+    background: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+}
+
+.ai-capex-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+}
+
+.ai-capex-fcf-neg {
+    color: #dc2626;
+    font-weight: 700;
+}
+
+.ai-capex-fcf-pos {
+    color: #059669;
+    font-weight: 700;
+}
+
 @media (max-width: 900px) {
     .ai-grid-row {
         grid-template-columns: 1fr;
