@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
@@ -186,6 +187,9 @@ def _fetch_single_fx_trend(sina_code: str) -> Optional[Dict[str, Any]]:
     """拉取单一货币对新浪外汇日线并提取近 20 日 / 近 1 年 / 年初基准收盘价"""
     series = _fetch_sina_forex_day_kline_series(sina_code)
     if not series:
+        time.sleep(0.4)
+        series = _fetch_sina_forex_day_kline_series(sina_code)
+    if not series:
         return None
 
     latest_date = series[-1][0]
@@ -284,14 +288,14 @@ class FXRates:
 
     @staticmethod
     @cached(
-        "market_us:fx_trends_v2",
+        "market_us:fx_trends_v3",
         ttl=14400,
         stale_ttl=86400 * 3,
         sync_on_cold=True,
     )
     def get_fx_trends() -> Dict[str, Dict[str, Any]]:
         trends: Dict[str, Dict[str, Any]] = {}
-        with ThreadPoolExecutor(max_workers=len(FX_PAIRS)) as ex:
+        with ThreadPoolExecutor(max_workers=4) as ex:
             future_map = {
                 cfg["pair"]: ex.submit(_fetch_single_fx_trend, cfg["sina"])
                 for cfg in FX_PAIRS
@@ -303,11 +307,13 @@ class FXRates:
                         trends[pair] = res
                 except Exception as exc:
                     logger.warning(f"[FX] 获取趋势基准失败 ({pair}): {exc}")
+        if len(trends) < len(FX_PAIRS):
+            trends["_cache_ttl"] = 180
         return trends
 
     @staticmethod
     @cached(
-        "market_us:fx_rates_v5",
+        "market_us:fx_rates_v6",
         ttl=180,
         stale_ttl=86400 * 3,
         sync_on_cold=True,

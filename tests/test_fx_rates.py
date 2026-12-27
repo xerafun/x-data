@@ -173,3 +173,23 @@ def test_get_fx_history_trims_5y_and_rounds():
 def test_get_fx_history_rejects_unknown_pair():
     with pytest.raises(ValueError, match="Unsupported FX pair"):
         FXRates.get_fx_history("BAD/PAIR")
+
+
+def test_get_fx_trends_shortens_ttl_on_partial_fetch():
+    def partial_fetch(sina_code):
+        if sina_code == "fx_susdjpy":
+            return None
+        return {"base_20d": 100.0, "base_1y": 99.0, "base_ytd": 98.0}
+
+    with patch("analytics.modules.market_western.fx_rates._fetch_single_fx_trend", side_effect=partial_fetch):
+        res_partial = FXRates.get_fx_trends.__wrapped__()
+    assert res_partial["_cache_ttl"] == 180
+    assert "USD/JPY" not in res_partial
+
+    with patch(
+        "analytics.modules.market_western.fx_rates._fetch_single_fx_trend",
+        return_value={"base_20d": 100.0, "base_1y": 99.0, "base_ytd": 98.0},
+    ):
+        res_full = FXRates.get_fx_trends.__wrapped__()
+    assert "_cache_ttl" not in res_full
+    assert len(res_full) == 8
