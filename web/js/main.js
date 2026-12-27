@@ -14,6 +14,8 @@ class App {
         this._retriedStale = false;
         this.tocObserver = null;
         this.tocSentinelObserver = null;
+        this.tocLinksOverflowObserver = null;
+        this.tocResizeObserver = null;
         this.tocActiveId = null;
         this.tocScrollRaf = null;
         this.tocSupportsNative = Boolean(
@@ -579,11 +581,30 @@ class App {
                 const entry = entries[0];
                 if (!entry) return;
                 tocEl.classList.toggle('is-stuck', !entry.isIntersecting);
+                requestAnimationFrame(() => this.updateTocOverflowState());
             }, {
                 rootMargin: '-48px 0px 0px 0px',
                 threshold: 0
             });
             this.tocSentinelObserver.observe(sentinel);
+        }
+
+        const linksEl = document.getElementById('section-toc-links');
+        if (typeof ResizeObserver === 'function') {
+            if (this.tocResizeObserver) {
+                this.tocResizeObserver.disconnect();
+            }
+            this.tocResizeObserver = new ResizeObserver(() => {
+                this.updateTocOverflowState();
+            });
+            this.tocResizeObserver.observe(tocEl);
+            if (linksEl) {
+                this.tocResizeObserver.observe(linksEl);
+            }
+        } else {
+            window.addEventListener('resize', () => {
+                this.updateTocOverflowState();
+            }, { passive: true });
         }
 
         window.addEventListener('scroll', () => {
@@ -673,6 +694,49 @@ class App {
         });
 
         this.bindTocScrollSpy(items);
+        requestAnimationFrame(() => this.updateTocOverflowState());
+    }
+
+    updateTocOverflowState() {
+        const tocEl = document.getElementById('section-toc');
+        const linksEl = document.getElementById('section-toc-links');
+        if (!tocEl || !linksEl || tocEl.hidden) return;
+
+        const hasOverflow = linksEl.scrollWidth > linksEl.clientWidth + 2;
+        tocEl.classList.toggle('has-toc-overflow', hasOverflow);
+
+        const supportsScrollTimeline = Boolean(
+            window.CSS && typeof window.CSS.supports === 'function' && window.CSS.supports('animation-timeline', 'scroll()')
+        );
+        if (supportsScrollTimeline) return;
+
+        if (this.tocLinksOverflowObserver) {
+            this.tocLinksOverflowObserver.disconnect();
+            this.tocLinksOverflowObserver = null;
+        }
+        if (!hasOverflow) {
+            linksEl.classList.remove('more-start', 'more-end');
+            return;
+        }
+        const first = linksEl.firstElementChild;
+        const last = linksEl.lastElementChild;
+        if (!first || !last || !('IntersectionObserver' in window)) return;
+
+        this.tocLinksOverflowObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.target === first) {
+                    linksEl.classList.toggle('more-start', entry.intersectionRatio < 1);
+                } else if (entry.target === last) {
+                    linksEl.classList.toggle('more-end', entry.intersectionRatio < 1);
+                }
+            });
+        }, {
+            root: linksEl,
+            threshold: 1,
+            rootMargin: '1px'
+        });
+        this.tocLinksOverflowObserver.observe(first);
+        this.tocLinksOverflowObserver.observe(last);
     }
 
     bindTocScrollSpy(items) {

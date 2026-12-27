@@ -7488,6 +7488,30 @@ body.modal-open {
 }
 
 /* Sticky In-Page Section Anchor Bar (Scrollspy TOC) */
+@property --toc-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --toc-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes toc-reveal-fade-start {
+    to {
+        --toc-fade-start: var(--toc-fade-size);
+    }
+}
+
+@keyframes toc-hide-fade-end {
+    from {
+        --toc-fade-end: var(--toc-fade-size);
+    }
+}
+
 .anchor-section {
     scroll-margin-top: 104px;
 }
@@ -7548,6 +7572,29 @@ body.modal-open {
     -webkit-overflow-scrolling: touch;
     min-width: 0;
     flex: 1;
+    --toc-fade-size: 26px;
+    scroll-padding-inline: var(--toc-fade-size);
+    mask:
+        linear-gradient(black, black) no-clip subtract,
+        linear-gradient(to right, black, transparent) 0 0 / var(--toc-fade-start) 100% no-repeat no-clip,
+        linear-gradient(to right, transparent, black) 100% 0 / var(--toc-fade-end) 100% no-repeat no-clip;
+    animation: toc-reveal-fade-start linear both, toc-hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--toc-fade-size), calc(100% - var(--toc-fade-size)) 100%;
+}
+
+@supports not (animation-timeline: scroll()) {
+    .section-toc-links {
+        transition: --toc-fade-start 0.2s ease, --toc-fade-end 0.2s ease;
+    }
+
+    .section-toc-links.more-start {
+        --toc-fade-start: var(--toc-fade-size);
+    }
+
+    .section-toc-links.more-end {
+        --toc-fade-end: var(--toc-fade-size);
+    }
 }
 
 .section-toc-links::-webkit-scrollbar {
@@ -7603,6 +7650,8 @@ body.modal-open {
 }
 
 .section-toc-actions {
+    position: relative;
+    z-index: 2;
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -7611,6 +7660,22 @@ body.modal-open {
     visibility: hidden;
     pointer-events: none;
     transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+.section-toc.is-stuck.has-toc-overflow .section-toc-actions {
+    padding-left: 8px;
+    border-left: 1px solid rgba(0, 0, 0, 0.09);
+}
+
+.section-toc.is-stuck.has-toc-overflow .section-toc-actions::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    left: -14px;
+    width: 14px;
+    pointer-events: none;
+    background: linear-gradient(to left, rgba(0, 0, 0, 0.075), rgba(0, 0, 0, 0));
 }
 
 .section-toc.is-stuck .section-toc-actions {
@@ -7680,6 +7745,21 @@ body.modal-open {
 
     .section-toc.is-stuck .section-toc-actions {
         display: inline-flex;
+    }
+
+    .section-toc-links {
+        --toc-fade-size: 22px;
+    }
+
+    .section-toc.is-stuck.has-toc-overflow .section-toc-actions {
+        padding-left: 7px;
+    }
+
+    .section-toc.is-stuck.has-toc-overflow .section-toc-actions::before {
+        top: -5px;
+        bottom: -5px;
+        left: -12px;
+        width: 12px;
     }
 
     .section-toc-link {
