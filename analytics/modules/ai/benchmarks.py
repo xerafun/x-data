@@ -319,9 +319,9 @@ def _fetch_openrouter_json(url: str, api_key: str, timeout: int = 12) -> Optiona
 class AIBenchmarksProvider:
     """OpenRouter 大模型能力榜提供者"""
 
-    @classmethod
+    @staticmethod
     @cached("ai:benchmarks_v2", ttl=21600, stale_ttl=86400 * 7, sync_on_cold=True)
-    def get_benchmarks(cls) -> Dict[str, Any]:
+    def get_benchmarks() -> Dict[str, Any]:
         api_key = (
             getattr(settings, "OPENROUTER_API_KEY", None)
             or os.getenv("OPENROUTER_API_KEY")

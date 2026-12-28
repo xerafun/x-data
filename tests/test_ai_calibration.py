@@ -384,6 +384,22 @@ class TestAICalibration(unittest.TestCase):
         self.assertEqual(parse_naver_float("-2.23"), -2.23)
         self.assertIsNone(parse_naver_float("N/A"))
 
+    def test_forward_pe_preserves_cached_side_on_partial_failure(self):
+        """Transient US failure must not wipe healthy cached US Forward PE values."""
+        from unittest.mock import patch
+        from analytics.modules.ai.forward_pe import ForwardPEProvider
+
+        with patch("analytics.modules.ai.forward_pe.fetch_us_forward_pe", return_value={}), \
+             patch("analytics.modules.ai.forward_pe.fetch_cn_forward_pe", return_value={"688256": 42.8}), \
+             patch(
+                 "analytics.modules.ai.forward_pe._load_previous_forward_pe",
+                 return_value=({"NVDA": 8.5, "AMD": 27.3, "AVGO": 12.9}, {}),
+             ):
+            res = ForwardPEProvider.get_ai_forward_pe._original()
+
+        self.assertEqual(res["us"], {"NVDA": 8.5, "AMD": 27.3, "AVGO": 12.9})
+        self.assertEqual(res["cn"], {"688256": 42.8})
+
 
 if __name__ == "__main__":
     unittest.main()

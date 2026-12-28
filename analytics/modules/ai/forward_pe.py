@@ -12,9 +12,9 @@ AI 产业链远期市盈率（PE-NTM / Forward PE）聚合服务
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-from ...core.cache import cached
+from ...core.cache import cache, cached
 from ...core.config import settings
 from ...core.logger import logger
 from ...core.utils import get_beijing_time, safe_float
@@ -106,14 +106,14 @@ def _fetch_us_via_worker(symbols: List[str]) -> Dict[str, float]:
         base_headers["X-Proxy-Secret"] = secret
 
     s = curl_requests.Session(impersonate="chrome120")
-    fc_resp = s.get(proxy_url, headers={**base_headers, "X-Target-URL": US_YAHOO_FC_URL}, timeout=8)
+    fc_resp = s.get(proxy_url, headers={**base_headers, "X-Target-URL": US_YAHOO_FC_URL}, timeout=10)
     cookie_parts = [f"{k}={v}" for k, v in fc_resp.cookies.items()]
     cookie_header = "; ".join(cookie_parts)
 
     crumb_headers = {**base_headers, "X-Target-URL": US_YAHOO_CRUMB_URL}
     if cookie_header:
         crumb_headers["Cookie"] = cookie_header
-    crumb_resp = s.get(proxy_url, headers=crumb_headers, timeout=8)
+    crumb_resp = s.get(proxy_url, headers=crumb_headers, timeout=10)
     if crumb_resp.status_code != 200 or not crumb_resp.text:
         return {}
     crumb = crumb_resp.text.strip()
@@ -126,7 +126,7 @@ def _fetch_us_via_worker(symbols: List[str]) -> Dict[str, float]:
     if cookie_header:
         quote_headers["Cookie"] = cookie_header
 
-    resp = s.get(proxy_url, headers=quote_headers, timeout=10)
+    resp = s.get(proxy_url, headers=quote_headers, timeout=12)
     if resp.status_code != 200:
         logger.warning(f"[ForwardPE] Yahoo Worker 中继 HTTP {resp.status_code}")
         return {}
@@ -148,11 +148,16 @@ def fetch_us_forward_pe(symbols: List[str]) -> Dict[str, float]:
     except Exception as exc:
         logger.warning(f"[ForwardPE] Yahoo 直连异常: {exc}")
 
-    try:
-        return _fetch_us_via_worker(clean_syms)
-    except Exception as exc:
-        logger.warning(f"[ForwardPE] Yahoo Worker 兜底异常: {exc}")
-        return {}
+    for attempt in range(2):
+        try:
+            worker_res = _fetch_us_via_worker(clean_syms)
+            if worker_res:
+                return worker_res
+        except Exception as exc:
+            logger.warning(f"[ForwardPE] Yahoo Worker 兜底异常 (attempt {attempt + 1}/2): {exc}")
+        if attempt == 0:
+            time.sleep(1.0)
+    return {}
 
 
 def fetch_cn_forward_pe(codes: List[str]) -> Dict[str, float]:
@@ -191,6 +196,30 @@ def fetch_cn_forward_pe(codes: List[str]) -> Dict[str, float]:
     return out
 
 
+def _load_previous_forward_pe() -> Tuple[Dict[str, float], Dict[str, float]]:
+    """读取上次健康的 Forward PE 缓存/快照，防止单侧临时失败污染共享缓存。"""
+    raw = None
+    try:
+        raw = cache.get("ai:forward_pe_v1")
+    except Exception as exc:
+        logger.debug(f"[ForwardPE] 读取旧缓存跳过: {exc}")
+
+    if raw is None:
+        try:
+            from ...core.snapshot import load_snapshot
+            raw = load_snapshot("ai:forward_pe_v1")
+        except Exception as exc:
+            logger.debug(f"[ForwardPE] 读取旧快照跳过: {exc}")
+
+    if not isinstance(raw, dict):
+        return {}, {}
+
+    payload = raw.get("data") if isinstance(raw.get("data"), dict) else raw
+    prev_us = payload.get("us") if isinstance(payload.get("us"), dict) else {}
+    prev_cn = payload.get("cn") if isinstance(payload.get("cn"), dict) else {}
+    return dict(prev_us), dict(prev_cn)
+
+
 class ForwardPEProvider:
     """AI 板块一致预期远期 PE (NTM) 聚合器"""
 
@@ -206,12 +235,25 @@ class ForwardPEProvider:
 
         us_symbols = list(AIOverview.US_AI_SYMBOLS)
         cn_codes = [x[1] for x in AIOverview.CN_AI_LEADERS_MAPPING]
+        prev_us, prev_cn = _load_previous_forward_pe()
 
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="ai-fwd-pe") as pool:
             us_fut = pool.submit(fetch_us_forward_pe, us_symbols)
             cn_fut = pool.submit(fetch_cn_forward_pe, cn_codes)
-            us_map = us_fut.result()
-            cn_map = cn_fut.result()
+            us_map = us_fut.result() or {}
+            cn_map = cn_fut.result() or {}
+
+        if prev_us and (not us_map or len(us_map) < max(3, len(prev_us) // 2)):
+            logger.warning(
+                f"[ForwardPE] 美股 Forward PE 本次仅获取到 {len(us_map)}/{len(prev_us)} 只，保留上次有效缓存"
+            )
+            us_map = {**prev_us, **us_map}
+
+        if prev_cn and (not cn_map or len(cn_map) < max(2, len(prev_cn) // 2)):
+            logger.warning(
+                f"[ForwardPE] A股 Forward PE 本次仅获取到 {len(cn_map)}/{len(prev_cn)} 只，保留上次有效缓存"
+            )
+            cn_map = {**prev_cn, **cn_map}
 
         if not us_map and not cn_map:
             return {"error": "暂未获取到一致预期 Forward PE 数据"}

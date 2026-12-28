@@ -133,14 +133,16 @@ class AIMarketController {
         const asOfDate = String(this._benchmarks.as_of || '').slice(0, 10) || '--';
         const isGpqa = cat === 'gpqa';
 
-        const rankBadge = (rank) => {
-            const cls = rank === 1 ? 'is-top1' : (rank === 2 ? 'is-top2' : (rank === 3 ? 'is-top3' : ''));
-            return `<span class="ai-bench-rank ${cls}">${rank}</span>`;
-        };
+        const rankBadgeClass = (rank) => rank === 1 ? 'is-top1' : (rank === 2 ? 'is-top2' : (rank === 3 ? 'is-top3' : ''));
+
+        const rankBadge = (rank) => `<span class="ai-bench-rank ${rankBadgeClass(rank)}">${rank}</span>`;
 
         const modelCell = (r, showHarness) => `
             <div class="ai-bench-model-cell">
-                <span class="ai-bench-model-name">${r.name || r.model_permaslug}</span>
+                <span class="ai-bench-model-top">
+                    <span class="ai-bench-rank ai-bench-rank-inline ${rankBadgeClass(r.rank)}">${r.rank}</span>
+                    <span class="ai-bench-model-name">${r.name || r.model_permaslug}</span>
+                </span>
                 <span class="ai-bench-vendor-row">
                     <span class="ai-bench-dot" style="background: ${r.vendor_color || 'var(--text-secondary)'};"></span>
                     <span>${r.vendor || ''}</span>
@@ -166,28 +168,44 @@ class AIMarketController {
         if (isGpqa) {
             theadHtml = `
                 <tr>
-                    <th>#</th>
-                    <th>${i18n.pick('模型 / 厂商', 'Model / Lab')}</th>
-                    <th>${i18n.pick('GPQA 准确率', 'GPQA Accuracy')}</th>
-                    <th>${i18n.pick('单题均价', 'Avg Cost/Task')}</th>
-                    <th>${i18n.pick('评测题数', 'Tasks')}</th>
-                    <th>${i18n.pick('7日调用', '7D Tokens')}</th>
+                    <th class="bench-col-rank">#</th>
+                    <th class="bench-col-model">${i18n.pick('模型 / 厂商', 'Model / Lab')}</th>
+                    <th class="bench-col-primary"><span class="bench-th-desktop">${i18n.pick('GPQA 准确率', 'GPQA Accuracy')}</span><span class="bench-th-mobile">GPQA</span></th>
+                    <th class="bench-col-price"><span class="bench-th-desktop">${i18n.pick('单题均价', 'Avg Cost/Task')}</span><span class="bench-th-mobile">${i18n.pick('均价 / 7D', 'Cost / 7D')}</span></th>
+                    <th class="bench-col-sub">${i18n.pick('评测题数', 'Tasks')}</th>
+                    <th class="bench-col-tokens">${i18n.pick('7日调用', '7D Tokens')}</th>
                 </tr>
             `;
-            tbodyHtml = rows.map(r => `
-                <tr>
-                    <td>${rankBadge(r.rank)}</td>
-                    <td>${modelCell(r, false)}</td>
-                    <td>${scoreCell(r, '%')}</td>
-                    <td class="font-mono">${r.avg_cost_per_task != null ? `$${Number(r.avg_cost_per_task).toFixed(3)}` : '<span class="ai-bench-muted">--</span>'}</td>
-                    <td class="font-mono">${r.total_tasks != null ? r.total_tasks : '<span class="ai-bench-muted">--</span>'}</td>
-                    <td class="font-mono">${r.tokens_7d ? this.formatTokenVolume(r.tokens_7d) : '<span class="ai-bench-muted">--</span>'}</td>
-                </tr>
-            `).join('');
+            tbodyHtml = rows.map(r => {
+                const costHtml = r.avg_cost_per_task != null
+                    ? `$${Number(r.avg_cost_per_task).toFixed(3)}`
+                    : '<span class="ai-bench-muted">--</span>';
+                const tokensHtml = r.tokens_7d
+                    ? this.formatTokenVolume(r.tokens_7d)
+                    : '<span class="ai-bench-muted">--</span>';
+                return `
+                    <tr>
+                        <td class="bench-col-rank">${rankBadge(r.rank)}</td>
+                        <td class="bench-col-model">${modelCell(r, false)}</td>
+                        <td class="bench-col-primary">${scoreCell(r, '%')}</td>
+                        <td class="bench-col-price">
+                            <div class="ai-bench-price-cell">
+                                <span class="ai-bench-price-main font-mono">${costHtml}</span>
+                                <span class="ai-bench-mobile-tokens font-mono">${tokensHtml}</span>
+                            </div>
+                        </td>
+                        <td class="bench-col-sub font-mono">${r.total_tasks != null ? r.total_tasks : '<span class="ai-bench-muted">--</span>'}</td>
+                        <td class="bench-col-tokens font-mono">${tokensHtml}</td>
+                    </tr>
+                `;
+            }).join('');
         } else {
             const primaryLabel = cat === 'coding_agent'
                 ? i18n.pick('编程 Agent 分', 'Coding Agent')
                 : (cat === 'finance' ? i18n.pick('金融财会分', 'Finance') : i18n.pick('综合智能分', 'Intelligence'));
+            const primaryMobileLabel = cat === 'coding_agent'
+                ? i18n.pick('编程', 'Score')
+                : (cat === 'finance' ? i18n.pick('财会', 'Score') : i18n.pick('综合智能', 'Score'));
             const sec1Label = cat === 'intelligence' ? i18n.pick('编程 Agent', 'Coding Agent') : i18n.pick('综合智能', 'Intelligence');
             const sec1Field = cat === 'intelligence' ? 'coding_agent_index' : 'intelligence_index';
             const sec2Label = cat === 'finance' ? i18n.pick('编程 Agent', 'Coding Agent') : i18n.pick('金融财会', 'Finance');
@@ -195,31 +213,39 @@ class AIMarketController {
 
             theadHtml = `
                 <tr>
-                    <th>#</th>
-                    <th>${i18n.pick('模型 / 厂商', 'Model / Lab')}</th>
-                    <th>${primaryLabel}</th>
-                    <th>${sec1Label}</th>
-                    <th>${i18n.pick('工程能力', 'Engineering')}</th>
-                    <th>${sec2Label}</th>
-                    <th>${i18n.pick('输入/输出 $/1M', 'In/Out $/1M')}</th>
-                    <th>${i18n.pick('7日调用', '7D Tokens')}</th>
+                    <th class="bench-col-rank">#</th>
+                    <th class="bench-col-model">${i18n.pick('模型 / 厂商', 'Model / Lab')}</th>
+                    <th class="bench-col-primary"><span class="bench-th-desktop">${primaryLabel}</span><span class="bench-th-mobile">${primaryMobileLabel}</span></th>
+                    <th class="bench-col-sub">${sec1Label}</th>
+                    <th class="bench-col-sub">${i18n.pick('工程能力', 'Engineering')}</th>
+                    <th class="bench-col-sub">${sec2Label}</th>
+                    <th class="bench-col-price"><span class="bench-th-desktop">${i18n.pick('输入/输出 $/1M', 'In/Out $/1M')}</span><span class="bench-th-mobile">${i18n.pick('价格 / 7D', 'Price / 7D')}</span></th>
+                    <th class="bench-col-tokens">${i18n.pick('7日调用', '7D Tokens')}</th>
                 </tr>
             `;
             tbodyHtml = rows.map(r => {
                 const priceStr = (r.input_per_m != null || r.output_per_m != null)
                     ? `${this.formatModelPrice(r.input_per_m)}/${this.formatModelPrice(r.output_per_m)}`
                     : '<span class="ai-bench-muted">--</span>';
+                const tokensHtml = r.tokens_7d
+                    ? this.formatTokenVolume(r.tokens_7d)
+                    : '<span class="ai-bench-muted">--</span>';
                 const numCell = (v) => v != null ? `<span class="font-mono">${v}</span>` : '<span class="ai-bench-muted">--</span>';
                 return `
                     <tr>
-                        <td>${rankBadge(r.rank)}</td>
-                        <td>${modelCell(r, cat === 'coding_agent')}</td>
-                        <td>${scoreCell(r)}</td>
-                        <td>${numCell(r[sec1Field])}</td>
-                        <td>${numCell(r.engineering_index)}</td>
-                        <td>${numCell(r[sec2Field])}</td>
-                        <td class="font-mono">${priceStr}</td>
-                        <td class="font-mono">${r.tokens_7d ? this.formatTokenVolume(r.tokens_7d) : '<span class="ai-bench-muted">--</span>'}</td>
+                        <td class="bench-col-rank">${rankBadge(r.rank)}</td>
+                        <td class="bench-col-model">${modelCell(r, cat === 'coding_agent')}</td>
+                        <td class="bench-col-primary">${scoreCell(r)}</td>
+                        <td class="bench-col-sub">${numCell(r[sec1Field])}</td>
+                        <td class="bench-col-sub">${numCell(r.engineering_index)}</td>
+                        <td class="bench-col-sub">${numCell(r[sec2Field])}</td>
+                        <td class="bench-col-price">
+                            <div class="ai-bench-price-cell">
+                                <span class="ai-bench-price-main font-mono">${priceStr}</span>
+                                <span class="ai-bench-mobile-tokens font-mono">${tokensHtml}</span>
+                            </div>
+                        </td>
+                        <td class="bench-col-tokens font-mono">${tokensHtml}</td>
                     </tr>
                 `;
             }).join('');
@@ -597,7 +623,28 @@ class AIMarketController {
 
             const layer = layerById[code];
             const items = (layer && layer.items) || [];
-            const tickerPreview = items.slice(0, 4).map(it => this.getCleanStockName(it)).join(' · ');
+            const pickTopLeader = (list) => {
+                if (!list.length) return null;
+                const withPe = list.filter(it => (it && it.pe != null && Number(it.pe) > 0) || (it && it.pe_ntm != null && Number(it.pe_ntm) > 0));
+                const pool = withPe.length ? withPe : list;
+                return pool.reduce((best, cur) => {
+                    const bCap = best && best.market_cap != null ? Number(best.market_cap) : -1;
+                    const cCap = cur && cur.market_cap != null ? Number(cur.market_cap) : -1;
+                    return cCap > bCap ? cur : best;
+                }, pool[0]);
+            };
+            const leader = pickTopLeader(items);
+            const leaderName = leader ? this.getCleanStockName(leader) : '--';
+            const hasTtm = leader && leader.pe != null && Number(leader.pe) > 0;
+            const hasNtm = leader && leader.pe_ntm != null && Number(leader.pe_ntm) > 0;
+            let leaderPeText = '--';
+            if (hasTtm && hasNtm) {
+                leaderPeText = `${Number(leader.pe).toFixed(1)}x/${Number(leader.pe_ntm).toFixed(1)}x`;
+            } else if (hasTtm) {
+                leaderPeText = `${Number(leader.pe).toFixed(1)}x/--`;
+            } else if (hasNtm) {
+                leaderPeText = `--/${Number(leader.pe_ntm).toFixed(1)}x`;
+            }
             const dayRet = layer && layer.avg_change != null ? Number(layer.avg_change) : null;
             const dayCls = dayRet != null ? (dayRet > 0 ? 'is-up' : dayRet < 0 ? 'is-down' : '') : '';
             const dayStr = dayRet != null ? `${dayRet > 0 ? '+' : ''}${dayRet.toFixed(2)}%` : '--';
@@ -613,7 +660,10 @@ class AIMarketController {
                             ${i18n.pick('明细', 'Details')}<i data-lucide="chevron-right" width="12"></i>
                         </button>
                     </div>
-                    <div class="ai-tile-tickers">${tickerPreview || '--'}</div>
+                    <div class="ai-tile-tickers ai-tile-leader-row">
+                        <span class="ai-tile-leader-name">${leaderName}</span>
+                        <span class="ai-tile-leader-pe font-mono" title="${i18n.pick('市盈率 TTM / 远期 NTM', 'PE (TTM / NTM)')}"><span class="ai-tile-pe-prefix">PE </span>${leaderPeText}</span>
+                    </div>
                     <div class="ai-tile-bottom">
                         <span class="ai-tile-ret font-mono ${retCls}">${retText}</span>
                         <span class="ai-tile-sub-ret font-mono ${dayCls}">${i18n.pick('当日', '1D')} ${dayStr}</span>
@@ -732,9 +782,11 @@ class AIMarketController {
                 else if (isCnStock) priceStr = `¥${item.price.toFixed(2)}`;
                 else priceStr = `$${item.price.toFixed(2)}`;
             }
-            const peText = item.pe != null && item.pe > 0
-                ? `${item.pe.toFixed(1)}x${item.pe_ntm != null ? ` / ${item.pe_ntm.toFixed(1)}x` : ''}`
-                : (item.pe_ntm != null ? `-- / ${item.pe_ntm.toFixed(1)}x` : '--');
+            const ttmStr = item.pe != null && item.pe > 0 ? `${item.pe.toFixed(1)}x` : '--';
+            const ntmStr = item.pe_ntm != null ? `${item.pe_ntm.toFixed(1)}x` : null;
+            const peHtml = ntmStr
+                ? `<div class="ai-pe-cell font-mono"><span>${ttmStr}</span><span class="ai-pe-sep">/</span><span class="ai-pe-ntm">${ntmStr}</span></div>`
+                : `<div class="ai-pe-cell font-mono"><span>${ttmStr}</span></div>`;
             let mcapStr = '--';
             if (item.market_cap != null && item.market_cap > 0) {
                 const mc = Number(item.market_cap); // 亿 CNY (A股) 或 亿 USD (美股及折算后韩股)
@@ -759,10 +811,14 @@ class AIMarketController {
                             <span class="ai-stock-cell-sym">${item.symbol}</span>
                         </div>
                     </td>
-                    <td class="font-mono">${priceStr}</td>
+                    <td>
+                        <div class="ai-price-mcap-cell">
+                            <span class="ai-price-main font-mono">${priceStr}</span>
+                            <span class="ai-mcap-sub font-mono">${mcapStr}</span>
+                        </div>
+                    </td>
                     ${horizons.map(hKey => fmtRetCell(this.getStockRetForHorizon(item, hKey))).join('')}
-                    <td class="font-mono">${peText}</td>
-                    <td class="font-mono">${mcapStr}</td>
+                    <td>${peHtml}</td>
                 </tr>
             `;
         };
@@ -775,10 +831,9 @@ class AIMarketController {
                     <thead>
                         <tr>
                             <th>${i18n.pick('标的', 'Ticker')}</th>
-                            <th>${i18n.pick('最新价', 'Price')}</th>
+                            <th>${i18n.pick('最新价 / 市值', 'Price / MCap')}</th>
                             ${horizons.map(hKey => `<th>${this.getHorizonLabel(hKey)}</th>`).join('')}
                             <th>${i18n.pick('PE (TTM/NTM)', 'PE (TTM/NTM)')}</th>
-                            <th>${i18n.pick('市值', 'MCap')}</th>
                         </tr>
                     </thead>
                     <tbody>${rowsHtml}</tbody>
