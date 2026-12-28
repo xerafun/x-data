@@ -542,7 +542,7 @@ class App {
                 { id: 'sec-global-indices', labelKey: 'toc.global.indices', fallbackEn: 'Indices', fallbackZh: '指数走势' },
                 { id: 'sec-global-valuation', labelKey: 'toc.global.valuation', fallbackEn: 'Valuation', fallbackZh: '估值温度计' },
                 { id: 'sec-global-fx', labelKey: 'toc.global.fx', fallbackEn: 'FX Rates', fallbackZh: '全球汇率' },
-                { id: 'sec-global-rates', labelKey: 'toc.global.rates', fallbackEn: 'Sovereign Rates', fallbackZh: '各国利率' }
+                { id: 'sec-global-rates', labelKey: 'toc.global.rates', fallbackEn: 'Sovereign Rates', fallbackZh: '全球利率' }
             ],
             '13f': [
                 { id: 'sec-13f-rankings', labelKey: 'toc.13f.rankings', fallbackEn: 'Filers', fallbackZh: '机构榜单' },

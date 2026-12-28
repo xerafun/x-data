@@ -567,7 +567,7 @@ class WesternMarketController {
     <p style="font-size: 14px; margin-bottom: 8px;">与下方 8 大经济体一一对应，统一以美元为基准报价（数据源：公开外汇行情，约每 3–5 分钟刷新）：</p>
     <ul style="margin: 0 0 8px 20px; padding: 0; font-size: 13px;">
         <li style="margin-bottom: 4px;"><b>美元指数 (DXY)</b>：衡量美元相对一篮子主要发达货币的强弱，是全球大类资产定价总锚。</li>
-        <li style="margin-bottom: 4px;"><b>统一以 1 美元兑换各国货币报价 (USD/XXX)</b>：覆盖中国 (CNY)、欧元区 (EUR)、日本 (JPY)、英国 (GBP)、澳大利亚 (AUD)、加拿大 (CAD) 与韩国 (KRW)，与下方 8 个经济体利率一一对应。</li>
+        <li style="margin-bottom: 4px;"><b>统一以 1 美元兑换主要经济体货币报价 (USD/XXX)</b>：覆盖中国 (CNY)、欧元区 (EUR)、日本 (JPY)、英国 (GBP)、澳大利亚 (AUD)、加拿大 (CAD) 与韩国 (KRW)，与下方 8 个经济体利率一一对应。</li>
         <li style="margin-bottom: 4px;"><b>涨跌方向解读</b>：数值上升代表美元走强、对应货币走弱；数值下降代表对应货币相对美元升值。</li>
         <li style="margin-bottom: 4px;"><b>近 1 年强弱趋势</b>：基于近 1 年日线收盘价计算各货币相对美元的实际升贬值幅度（±0.5% 内视为基本持平）；悬停卡片可同时查看近 1 月与今年以来（YTD）相对美元表现。</li>
     </ul>

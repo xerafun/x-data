@@ -122,7 +122,7 @@ class AIMarketController {
         if (!container || !this._layersComparison || !Array.isArray(this._layersComparison.layers)) return;
 
         const periodKey = (this._compPeriod || '1y').toUpperCase();
-        const sortedItems = this._layersComparison.layers.slice().sort((a, b) => {
+        const sortedItems = this._layersComparison.layers.toSorted((a, b) => {
             const va = a.returns && a.returns[periodKey] != null ? a.returns[periodKey] : -Infinity;
             const vb = b.returns && b.returns[periodKey] != null ? b.returns[periodKey] : -Infinity;
             return vb - va;
