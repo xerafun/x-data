@@ -2319,8 +2319,8 @@ footer a:hover {
 }
 
 /* AI layer detail modal */
-.ai-layer-dialog {
-    width: min(860px, calc(100% - 24px));
+.fx-dialog.ai-layer-dialog {
+    width: min(640px, calc(100% - 24px));
 }
 
 .ai-layer-dialog-badge {

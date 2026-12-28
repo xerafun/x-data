@@ -674,7 +674,6 @@ class AIMarketController {
         const meta = this.getLayerMeta(layerId);
         const items = layer.items || [];
         const totalCount = items.length;
-        const activeKey = this._compPeriod === 'ytd' ? 'YTD' : (this._compPeriod === '1y' ? '1Y' : '1D');
 
         const badgeEl = document.getElementById('ai-layer-dialog-badge');
         const titleEl = document.getElementById('ai-layer-dialog-title');
@@ -697,29 +696,26 @@ class AIMarketController {
             closeBtn.setAttribute('title', closeLbl);
         }
 
-        const horizons = ['1D', '5D', '20D', 'YTD', '1Y'];
+        const horizons = ['1Y'];
         if (summaryEl) {
-            summaryEl.innerHTML = horizons.map(hKey => {
-                const avg = this.getLayerAvgForHorizon(layer, hKey);
-                const cls = avg != null ? (avg > 0 ? 'is-up' : avg < 0 ? 'is-down' : '') : '';
-                const text = avg != null ? `${avg > 0 ? '+' : ''}${avg.toFixed(2)}%` : '--';
-                return `
-                    <span class="ai-dialog-stat-pill ${hKey === activeKey ? 'is-active' : ''}">
-                        <span>${this.getHorizonLabel(hKey)}</span>
-                        <strong class="${cls}">${text}</strong>
-                    </span>
-                `;
-            }).join('');
+            const avg = this.getLayerAvgForHorizon(layer, '1Y');
+            const cls = avg != null ? (avg > 0 ? 'is-up' : avg < 0 ? 'is-down' : '') : '';
+            const text = avg != null ? `${avg > 0 ? '+' : ''}${avg.toFixed(2)}%` : '--';
+            summaryEl.innerHTML = `
+                <span class="ai-dialog-stat-pill">
+                    <span>${i18n.pick('近1年均值', '1Y Avg')}</span>
+                    <strong class="${cls}">${text}</strong>
+                </span>
+            `;
         }
 
-        const fmtRetCell = (val, hKey) => {
-            const cls = hKey === activeKey ? 'col-active-horizon ' : '';
+        const fmtRetCell = (val) => {
             if (val == null || isNaN(val)) {
-                return `<td class="${cls}val-flat font-mono">--</td>`;
+                return `<td class="val-flat font-mono">--</td>`;
             }
             const sign = val > 0 ? '+' : '';
             const vCls = val > 0 ? 'val-up' : val < 0 ? 'val-down' : 'val-flat';
-            return `<td class="${cls}${vCls} font-mono">${sign}${Number(val).toFixed(2)}%</td>`;
+            return `<td class="${vCls} font-mono">${sign}${Number(val).toFixed(2)}%</td>`;
         };
 
         const renderStockRow = (item) => {
@@ -764,7 +760,7 @@ class AIMarketController {
                         </div>
                     </td>
                     <td class="font-mono">${priceStr}</td>
-                    ${horizons.map(hKey => fmtRetCell(this.getStockRetForHorizon(item, hKey), hKey)).join('')}
+                    ${horizons.map(hKey => fmtRetCell(this.getStockRetForHorizon(item, hKey))).join('')}
                     <td class="font-mono">${peText}</td>
                     <td class="font-mono">${mcapStr}</td>
                 </tr>
@@ -780,7 +776,7 @@ class AIMarketController {
                         <tr>
                             <th>${i18n.pick('标的', 'Ticker')}</th>
                             <th>${i18n.pick('最新价', 'Price')}</th>
-                            ${horizons.map(hKey => `<th class="${hKey === activeKey ? 'col-active-horizon' : ''}">${this.getHorizonLabel(hKey)}</th>`).join('')}
+                            ${horizons.map(hKey => `<th>${this.getHorizonLabel(hKey)}</th>`).join('')}
                             <th>${i18n.pick('PE (TTM/NTM)', 'PE (TTM/NTM)')}</th>
                             <th>${i18n.pick('市值', 'MCap')}</th>
                         </tr>
