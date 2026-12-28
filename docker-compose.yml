@@ -61,6 +61,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-devpass}@postgres:5432/${POSTGRES_DB:-xanalytics}
       CF_WORKER_PROXY_URL: ${CF_WORKER_PROXY_URL:-}
       CF_WORKER_SECRET_KEY: ${CF_WORKER_SECRET_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       TZ: Asia/Shanghai
 
     deploy:

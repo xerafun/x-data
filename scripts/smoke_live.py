@@ -42,6 +42,7 @@ CORE_APIS: List[str] = [
     "/sec-13f/overview",
     "/ai/overview",
     "/ai/layers-comparison",
+    "/ai/benchmarks",
     "/gold/spot-prices",
     "/gold/fear-greed",
     "/gold/gold-silver-ratio",

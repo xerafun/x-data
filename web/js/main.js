@@ -550,10 +550,9 @@ class App {
                 { id: 'sec-13f-consensus', labelKey: 'toc.13f.consensus', fallbackEn: 'Overlap', fallbackZh: '重仓共识' }
             ],
             ai: [
-                { id: 'sec-ai-momentum', labelKey: 'toc.ai.momentum', fallbackEn: 'Momentum', fallbackZh: '动能评分' },
-                { id: 'sec-ai-layers', labelKey: 'toc.ai.layers', fallbackEn: '7-Layer Chain', fallbackZh: '7层产业链' },
-                { id: 'sec-ai-comparison', labelKey: 'toc.ai.comparison', fallbackEn: 'Layer Trends', fallbackZh: '层级走势' },
-                { id: 'sec-ai-valuation', labelKey: 'toc.ai.valuation', fallbackEn: 'Valuation & CapEx', fallbackZh: '估值与开支' }
+                { id: 'sec-ai-momentum', labelKey: 'toc.ai.momentum', fallbackEn: 'Momentum & Valuation', fallbackZh: '动能与估值' },
+                { id: 'sec-ai-layers', labelKey: 'toc.ai.layers', fallbackEn: '7-Layer Trends', fallbackZh: '7层走势与拆解' },
+                { id: 'sec-ai-models', labelKey: 'toc.ai.models', fallbackEn: 'Benchmarks', fallbackZh: '模型能力榜' }
             ],
             gold: [
                 { id: 'sec-gold-prices', labelKey: 'toc.gold.prices', fallbackEn: 'Prices & Heat', fallbackZh: '价格与技术' },

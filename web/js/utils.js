@@ -475,16 +475,19 @@ class Utils {
         const existingModal = document.querySelector('.modal-overlay');
         if (existingModal) existingModal.remove();
 
+        const trimmed = String(content || '').trim();
+        const isHtml = /<[a-z][\s\S]*>/i.test(trimmed);
+
         const html = `
             <div class="modal-overlay" onclick="if(event.target===this) this.remove()">
                 <div class="modal-content">
                     <div class="modal-header">
                         <div class="modal-title">${title}</div>
                         <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">
-                            <i data-lucide="x" width="20"></i>
+                            <i data-lucide="x" width="18"></i>
                         </button>
                     </div>
-                    <div class="modal-body">${content}</div>
+                    <div class="modal-body${isHtml ? ' is-html' : ''}">${trimmed}</div>
                 </div>
             </div>
         `;

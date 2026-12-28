@@ -222,6 +222,168 @@ class TestAICalibration(unittest.TestCase):
         self.assertEqual(series[0][1], "2026-09-30")
         self.assertEqual(series[0][2], 77_260_000_000)
 
+    def test_benchmarks_parsing_and_dedup(self):
+        """Deduplicate by slug keeping highest score, clean names, map vendors/tickers, and convert pricing."""
+        from analytics.modules.ai.benchmarks import parse_openrouter_benchmarks
+
+        raw = [
+            {
+                "source": "artificial-analysis",
+                "model_permaslug": "anthropic/claude-opus-5.6-20261221",
+                "display_name": "Claude Opus 5.6 (Max, Default Fallback)",
+                "intelligence_index": 65,
+                "coding_agent_index": 60,
+                "coding_agent_name": "Claude Code",
+                "engineering_index": 70,
+                "finance_and_accounting_index": 70,
+                "pricing": {"prompt": "0.000004", "completion": "0.00002"},
+            },
+            {
+                "source": "artificial-analysis",
+                "model_permaslug": "anthropic/claude-opus-5.6-20261221",
+                "display_name": "Claude Opus 5.6 (Low)",
+                "intelligence_index": 58,
+                "coding_agent_index": 52,
+                "coding_agent_name": "Claude Code",
+                "engineering_index": 60,
+                "finance_and_accounting_index": 61,
+                "pricing": {"prompt": "0.000004", "completion": "0.00002"},
+            },
+            {
+                "source": "artificial-analysis",
+                "model_permaslug": "google/gemini-4-neon-20261118",
+                "display_name": "Google: Gemini 4 Neon (Xhigh)",
+                "intelligence_index": 59,
+                "coding_agent_index": 59,
+                "coding_agent_name": "Antigravity CLI",
+                "engineering_index": 64,
+                "finance_and_accounting_index": 66,
+                "pricing": {"prompt": "0.0000054", "completion": "0.000027"},
+            },
+            {
+                "source": "artificial-analysis",
+                "model_permaslug": "x-ai/grok-4.7-20260916",
+                "display_name": "SpaceXSI: Grok 4.7",
+                "intelligence_index": 50,
+                "coding_agent_index": 48,
+                "engineering_index": 52,
+                "finance_and_accounting_index": 54,
+                "pricing": {"prompt": "0.000002", "completion": "0.000006"},
+            },
+            {
+                "source": "openrouter",
+                "model_permaslug": "google/gemini-4-argon-20261013",
+                "display_name": "Google: Gemini 4 Argon",
+                "benchmark_type": "gpqa_diamond",
+                "accuracy": 0.9646,
+                "avg_cost_per_task": 0.09468,
+                "total_tasks": 198,
+            },
+        ]
+
+        res = parse_openrouter_benchmarks(
+            raw,
+            meta={"as_of": "2026-12-28T00:00:00Z", "model_count": 373},
+            model_tokens_7d={"anthropic/claude-opus-5.6-20261221": 1_509_000_000_000},
+        )
+        self.assertTrue(res["available"])
+        self.assertEqual(res["model_count"], 373)
+
+        intel = res["categories"]["intelligence"]
+        self.assertEqual(len(intel), 3)
+        self.assertEqual(intel[0]["name"], "Claude Opus 5.6 (Max)")
+        self.assertEqual(intel[0]["score"], 65)
+        self.assertEqual(intel[0]["vendor"], "Anthropic")
+        self.assertEqual(intel[0]["ticker"], "ANT")
+        self.assertEqual(intel[0]["input_per_m"], 4.0)
+        self.assertEqual(intel[0]["output_per_m"], 20.0)
+        self.assertEqual(intel[0]["tokens_7d"], 1_509_000_000_000)
+
+        self.assertEqual(intel[1]["name"], "Gemini 4 Neon (Xhigh)")
+        self.assertEqual(intel[1]["ticker"], "GOOGL")
+        self.assertEqual(intel[2]["vendor"], "SpaceX")
+        self.assertEqual(intel[2]["ticker"], "SPCX")
+
+        gpqa = res["categories"]["gpqa"]
+        self.assertEqual(len(gpqa), 1)
+        self.assertEqual(gpqa[0]["name"], "Gemini 4 Argon")
+        self.assertEqual(gpqa[0]["score"], 96.5)
+
+    def test_benchmarks_rankings_token_sum(self):
+        """Sum total_tokens across latest 7 dates only and exclude 'other'."""
+        from analytics.modules.ai.benchmarks import parse_rankings_model_tokens
+
+        rows = [
+            {"date": f"2026-12-{d:02d}", "model_permaslug": "anthropic/claude-opus-5.6-20261221", "total_tokens": "100"}
+            for d in range(1, 11)
+        ] + [
+            {"date": "2026-12-10", "model_permaslug": "other", "total_tokens": "9999"}
+        ]
+        totals = parse_rankings_model_tokens(rows)
+        self.assertEqual(totals, {"anthropic/claude-opus-5.6-20261221": 700})
+
+    def test_layers_comparison_ipo_aware_chain_link_and_returns(self):
+        """Mid-year IPO must not dilute pre-IPO layer curve and must return None for pre-IPO periods."""
+        from analytics.modules.ai.layers_comparison import (
+            _build_equal_weight_index,
+            _compute_period_returns,
+        )
+
+        # Existing stock: 100 -> 110 -> 121 -> 121
+        old_stock = [
+            ("2026-01-02", 100.0),
+            ("2026-06-11", 110.0),
+            ("2026-06-12", 121.0),
+            ("2026-06-15", 121.0),
+        ]
+        # New IPO stock joins on 2026-06-12 at 100, then +20% on 2026-06-15
+        new_ipo = [
+            ("2026-06-12", 100.0),
+            ("2026-06-15", 120.0),
+        ]
+        dates = ["2026-01-02", "2026-06-11", "2026-06-12", "2026-06-15"]
+        curve = _build_equal_weight_index([old_stock, new_ipo], dates)
+        by_dt = {dt: val for dt, val in curve}
+
+        # Pre-IPO and IPO day driven purely by existing stock (no flat-100 dilution)
+        self.assertEqual(by_dt["2026-01-02"], 100.0)
+        self.assertEqual(by_dt["2026-06-11"], 110.0)
+        self.assertEqual(by_dt["2026-06-12"], 121.0)
+        # Next day average daily return: (0% + 20%) / 2 = +10% -> 121 * 1.1 = 133.1
+        self.assertEqual(by_dt["2026-06-15"], 133.1)
+
+        # Period returns for a stock IPO'd 2026-11-19 (36 days old as of 2026-12-24)
+        ipo_series = [
+            (f"2026-11-{d:02d}", 100.0) for d in range(19, 31)
+        ] + [
+            (f"2026-12-{d:02d}", 110.0) for d in range(1, 25)
+        ]
+        rets = _compute_period_returns(ipo_series)
+        self.assertEqual(rets["5D"], 0.0)
+        self.assertEqual(rets["20D"], 0.0)  # Dec 4 (110) -> Dec 24 (110)
+        self.assertEqual(rets["1M"], 10.0)  # Nov 24 (100) -> Dec 24 (110)
+        self.assertIsNone(rets["3M"])
+        self.assertIsNone(rets["6M"])
+        self.assertIsNone(rets["YTD"])
+        self.assertIsNone(rets["1Y"])
+
+    def test_asia_memory_naver_parsers(self):
+        """Parse Naver KRW market value strings and formatted numeric fields accurately."""
+        from analytics.modules.ai.asia_memory import (
+            parse_krw_market_value_trillions,
+            parse_naver_float,
+        )
+
+        self.assertEqual(parse_krw_market_value_trillions("814조 2,326억"), 814.2326)
+        self.assertEqual(parse_krw_market_value_trillions("1,059조 3,457억"), 1059.3457)
+        self.assertEqual(parse_krw_market_value_trillions("5,200억"), 0.52)
+        self.assertIsNone(parse_krw_market_value_trillions("--"))
+
+        self.assertEqual(parse_naver_float("1,151,000"), 1151000.0)
+        self.assertEqual(parse_naver_float("4.40배"), 4.4)
+        self.assertEqual(parse_naver_float("-2.23"), -2.23)
+        self.assertIsNone(parse_naver_float("N/A"))
+
 
 if __name__ == "__main__":
     unittest.main()

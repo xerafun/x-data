@@ -338,6 +338,10 @@ class API {
         return this.request('/ai/layers-comparison', { timeout: 30000 });
     }
 
+    async getAIBenchmarks() {
+        return this.request('/ai/benchmarks', { timeout: 20000 });
+    }
+
     // QDII 基金 API
     async getQDIIFunds() {
         return this.request('/qdii/funds');

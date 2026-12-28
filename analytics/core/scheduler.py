@@ -368,7 +368,12 @@ def setup_default_jobs():
         func=lambda: warmup_cache(ForwardPEProvider.get_ai_forward_pe),
         interval_minutes=720
     )
-    from ..modules.ai import AIOverview, AILayersComparison, HyperscalerCapExProvider
+    from ..modules.ai import (
+        AIOverview,
+        AILayersComparison,
+        HyperscalerCapExProvider,
+        AIBenchmarksProvider,
+    )
     scheduler.add_simple_job(
         job_id="warmup:ai:hyperscaler_capex",
         func=lambda: warmup_cache(HyperscalerCapExProvider.get_hyperscaler_capex),
@@ -386,6 +391,11 @@ def setup_default_jobs():
         job_id="warmup:ai:layers_comparison",
         func=lambda: warmup_cache(AILayersComparison.get_layers_comparison),
         interval_minutes=60,
+    )
+    scheduler.add_simple_job(
+        job_id="warmup:ai:benchmarks",
+        func=lambda: warmup_cache(AIBenchmarksProvider.get_benchmarks),
+        interval_minutes=360,
     )
 
     # =========================================================================
@@ -583,10 +593,16 @@ def initial_warmup():
         # AI
         from ..modules.ai.forward_pe import ForwardPEProvider
         warmup_cache(ForwardPEProvider.get_ai_forward_pe)
-        from ..modules.ai import AIOverview, AILayersComparison, HyperscalerCapExProvider
+        from ..modules.ai import (
+            AIOverview,
+            AILayersComparison,
+            HyperscalerCapExProvider,
+            AIBenchmarksProvider,
+        )
         warmup_cache(HyperscalerCapExProvider.get_hyperscaler_capex)
         warmup_cache(AIOverview.get_overview)
         warmup_cache(AILayersComparison.get_layers_comparison)
+        warmup_cache(AIBenchmarksProvider.get_benchmarks)
 
         # SEC 13F 公开机构持仓看板 (纯本地快照文件毫秒级)
         from ..modules.sec_13f.service import Sec13FService

@@ -37,9 +37,10 @@ class AIOverview:
     # AI 产业链代表性美股列表 (包含 2026 最新能源、ASIC及云基建关键标的)
     US_AI_SYMBOLS = [
         "NVDA", "AMD", "AVGO", "MU", "TSM", "ASML",
-        "MSFT", "GOOGL", "AMZN", "META", "SMCI", 
+        "MSFT", "GOOGL", "AMZN", "META", "SMCI",
         "VRT", "PLTR", "NOW", "CRM", "SOXX",
-        "GEV", "CEG", "VST", "ETN", "ARM", "MRVL", "DELL", "ORCL", "SMH", "ANET"
+        "GEV", "CEG", "VST", "ETN", "ARM", "MRVL", "DELL", "ORCL", "SMH", "ANET",
+        "SPCX", "ANT", "SNDK"
     ]
 
     # A 股核心 AI 龙头代码映射 (腾讯极速接口通道)
@@ -52,6 +53,7 @@ class AIOverview:
         ("sz000977", "000977", "浪潮信息"),
         ("sz300476", "300476", "胜宏科技"),
         ("sz002230", "002230", "科大讯飞"),
+        ("sh688825", "688825", "长鑫科技"),
     ]
 
     # 2025~2026 美股常规法定闭市节假日 (美东日期)
@@ -114,7 +116,7 @@ class AIOverview:
 
     @staticmethod
     @cached(
-        "ai:overview_v23", 
+        "ai:overview_v25", 
         ttl=settings.CACHE_TTL["ai_overview"],
         stale_ttl=settings.CACHE_TTL["ai_overview"] * settings.STALE_TTL_RATIO,
         sync_on_cold=True
@@ -255,20 +257,29 @@ class AIOverview:
             tsm = get_stock("TSM", "台积电")
             asml = get_stock("ASML", "阿斯麦")
             anet = get_stock("ANET", "Arista网络")
+            sndk = get_stock("SNDK", "闪迪")
+
+            from .asia_memory import get_asia_memory_spots
+            asia_mem = get_asia_memory_spots()
+            skh = asia_mem.get("000660.KS") or {"symbol": "000660.KS", "name": "SK海力士", "price": None, "change_pct": None, "pe": None, "pe_ntm": None, "market_cap": None, "currency": "KRW", "is_sector": False}
+            samsung = asia_mem.get("005930.KS") or {"symbol": "005930.KS", "name": "三星电子", "price": None, "change_pct": None, "pe": None, "pe_ntm": None, "market_cap": None, "currency": "KRW", "is_sector": False}
+            kioxia = asia_mem.get("285A.T") or {"symbol": "285A.T", "name": "铠侠", "price": None, "change_pct": None, "pe": None, "pe_ntm": None, "market_cap": None, "currency": "JPY", "is_sector": False}
 
             # L3 数据中心与基建
             smci = get_stock("SMCI", "超微电脑")
             vrt = get_stock("VRT", "维谛液冷电源")
             dell = get_stock("DELL", "戴尔AI服务器")
 
-            # L4 云计算巨头与AI云
+            # L4 云计算与超算巨头
             msft = get_stock("MSFT", "微软")
             googl = get_stock("GOOGL", "谷歌")
             amzn = get_stock("AMZN", "亚马逊")
             meta = get_stock("META", "Meta")
             orcl = get_stock("ORCL", "甲骨文云")
+            spcx = get_stock("SPCX", "SpaceX")
 
-            # L5 AI 软件与 Agent
+            # L5 前沿模型与 AI 软件/Agent
+            ant = get_stock("ANT", "Anthropic")
             pltr = get_stock("PLTR", "Palantir")
             now = get_stock("NOW", "ServiceNow")
             crm = get_stock("CRM", "Salesforce")
@@ -351,16 +362,16 @@ class AIOverview:
             l1_stocks = [nvda, amd, avgo, arm, mrvl, smh, soxx]
             l1_raw = cap_weighted_change(l1_stocks)
 
-            l2_stocks = [mu, tsm, asml, anet]
+            l2_stocks = [mu, tsm, asml, anet, skh, samsung, kioxia, sndk]
             l2_raw = cap_weighted_change(l2_stocks)
 
             l3_stocks = [smci, vrt, dell]
             l3_raw = cap_weighted_change(l3_stocks)
 
-            l4_stocks = [msft, googl, amzn, meta, orcl]
+            l4_stocks = [msft, googl, amzn, meta, orcl, spcx]
             l4_raw = cap_weighted_change(l4_stocks)
 
-            l5_stocks = [pltr, now, crm]
+            l5_stocks = [ant, pltr, now, crm]
             l5_raw = cap_weighted_change(l5_stocks)
 
             l6_stocks = cn_ai_leaders[:]
@@ -818,7 +829,7 @@ class AIOverview:
             else:
                 sig4_status = "走弱"
             sig4_cls = "up" if l4_avg >= 0 else "down"
-            sig4_desc = f"微软/谷歌/亚马逊/Meta/甲骨文 5大巨头市值加权 ({l4_avg:+.2f}%)"
+            sig4_desc = f"微软/谷歌/亚马逊/Meta/甲骨文/SpaceX 6大巨头市值加权 ({l4_avg:+.2f}%)"
 
             signals = [
                 {"title": "L0 能源电力板块", "status": sig1_status, "status_class": sig1_cls, "desc": sig1_desc},
@@ -836,11 +847,11 @@ class AIOverview:
                     "weights": [
                         {"layer": "L0 能源电力", "weight": "10%", "targets": "GEV, CEG, VST, ETN"},
                         {"layer": "L1 算力芯片", "weight": "25%", "targets": "NVDA, AMD, AVGO, ARM, MRVL"},
-                        {"layer": "L2 存储代工与互联", "weight": "20%", "targets": "MU, TSM, ASML, ANET"},
+                        {"layer": "L2 存储代工与互联", "weight": "20%", "targets": "MU, TSM, ASML, ANET, SK海力士, 三星电子, 铠侠, 闪迪"},
                         {"layer": "L3 服务器与液冷基建", "weight": "15%", "targets": "SMCI, DELL, VRT"},
-                        {"layer": "L4 云计算四大巨头", "weight": "10%", "targets": "MSFT, GOOGL, AMZN, META, ORCL"},
-                        {"layer": "L5 软件应用", "weight": "10%", "targets": "PLTR, NOW, CRM"},
-                        {"layer": "L6 A股核心标的", "weight": "10%", "targets": "寒武纪, 海光, 旭创, 新易盛, 工业富联, 浪潮, 胜宏, 讯飞"}
+                        {"layer": "L4 云计算与超算", "weight": "10%", "targets": "MSFT, GOOGL, AMZN, META, ORCL, SPCX"},
+                        {"layer": "L5 模型与软件", "weight": "10%", "targets": "ANT, PLTR, NOW, CRM"},
+                        {"layer": "L6 A股核心标的", "weight": "10%", "targets": "寒武纪, 海光, 旭创, 新易盛, 工业富联, 浪潮, 胜宏, 讯飞, 长鑫科技"}
                     ]
                 },
                 "us_cn_matrix": {
@@ -880,12 +891,12 @@ class AIOverview:
                 },
                 {
                     "layer_id": "L2",
-                    "title": "第二层：AI 存储与代工 (HBM/CoWoS/互联)",
+                    "title": "第二层：AI 存储与代工 (HBM/NAND/CoWoS/互联)",
                     "star": "★★★★★",
                     "importance": "真实产能供需",
                     "avg_change": round(l2_raw, 2),
                     "items": l2_stocks,
-                    "desc": "美光 MU (HBM内存)、台积电 TSM (先进封装)、阿斯麦 ASML (光刻机) 及 Arista (AI集群网络)。"
+                    "desc": "美光 MU、SK海力士、三星电子、铠侠、闪迪 (HBM/DRAM/NAND)，台积电 TSM、阿斯麦 ASML 及 Arista。"
                 },
                 {
                     "layer_id": "L3",
@@ -898,21 +909,21 @@ class AIOverview:
                 },
                 {
                     "layer_id": "L4",
-                    "title": "第四层：云计算四大巨头与 AI 云",
+                    "title": "第四层：云计算与超算巨头",
                     "star": "★★★★☆",
                     "importance": "云巨头行情动能",
                     "avg_change": round(l4_raw, 2),
                     "items": l4_stocks,
-                    "desc": f"微软/谷歌/亚马逊/Meta/甲骨文 (年化 CapEx ${hyperscaler_capex['annual_run_rate_b']}B)。"
+                    "desc": f"微软/谷歌/亚马逊/Meta/甲骨文/SpaceX (年化 CapEx ${hyperscaler_capex['annual_run_rate_b']}B)。"
                 },
                 {
                     "layer_id": "L5",
-                    "title": "第五层：AI 软件与 Agent 应用",
+                    "title": "第五层：前沿模型与 AI 软件/Agent",
                     "star": "★★★☆☆",
                     "importance": "商业化变现",
                     "avg_change": round(l5_raw, 2),
                     "items": l5_stocks,
-                    "desc": "Palantir、ServiceNow、Salesforce 代表的企业级 AI Agent 与 SaaS 应用。"
+                    "desc": "Anthropic (ANT)、Palantir、ServiceNow、Salesforce 代表的前沿模型与企业级 Agent 应用。"
                 },
                 {
                     "layer_id": "L6",
@@ -921,7 +932,7 @@ class AIOverview:
                     "importance": "国内算力与溢价",
                     "avg_change": round(l6_raw, 2),
                     "items": l6_stocks,
-                    "desc": f"寒武纪/海光信息/中际旭创/新易盛/工业富联/浪潮信息/胜宏科技/科大讯飞 (加权 PE: {cn_ai_pe}x)。"
+                    "desc": f"寒武纪/海光信息/中际旭创/新易盛/工业富联/浪潮信息/胜宏科技/科大讯飞/长鑫科技 (加权 PE: {cn_ai_pe}x)。"
                 }
             ]
 

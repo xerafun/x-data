@@ -53,7 +53,16 @@ AI_LAYER_DEFS: List[Dict[str, Any]] = [
         "name_en": "L2 Memory/Foundry",
         "color": "#0ea5e9",
         "is_benchmark": False,
-        "tickers": [("MU", "usMU.OQ"), ("TSM", "usTSM.N"), ("ASML", "usASML.OQ"), ("ANET", "usANET.N")],
+        "tickers": [
+            ("MU", "usMU.OQ"),
+            ("TSM", "usTSM.N"),
+            ("ASML", "usASML.OQ"),
+            ("ANET", "usANET.N"),
+            ("000660.KS", "kr:000660"),
+            ("005930.KS", "kr:005930"),
+            ("285A.T", "jp:285A.T"),
+            ("SNDK", "usSNDK.OQ"),
+        ],
     },
     {
         "code": "L3",
@@ -65,8 +74,8 @@ AI_LAYER_DEFS: List[Dict[str, Any]] = [
     },
     {
         "code": "L4",
-        "name": "L4 云计算巨头",
-        "name_en": "L4 Cloud",
+        "name": "L4 云计算与超算",
+        "name_en": "L4 Cloud & Hyperscale",
         "color": "#6366f1",
         "is_benchmark": False,
         "tickers": [
@@ -75,15 +84,21 @@ AI_LAYER_DEFS: List[Dict[str, Any]] = [
             ("AMZN", "usAMZN.OQ"),
             ("META", "usMETA.OQ"),
             ("ORCL", "usORCL.N"),
+            ("SPCX", "usSPCX.OQ"),
         ],
     },
     {
         "code": "L5",
-        "name": "L5 软件Agent",
-        "name_en": "L5 Software/Agents",
+        "name": "L5 模型与软件",
+        "name_en": "L5 Models & Software",
         "color": "#a855f7",
         "is_benchmark": False,
-        "tickers": [("PLTR", "usPLTR.OQ"), ("NOW", "usNOW.N"), ("CRM", "usCRM.N")],
+        "tickers": [
+            ("ANT", "usANT.OQ"),
+            ("PLTR", "usPLTR.OQ"),
+            ("NOW", "usNOW.N"),
+            ("CRM", "usCRM.N"),
+        ],
     },
     {
         "code": "L6",
@@ -100,6 +115,7 @@ AI_LAYER_DEFS: List[Dict[str, Any]] = [
             ("000977", "sz000977"),
             ("300476", "sz300476"),
             ("002230", "sz002230"),
+            ("688825", "sh688825"),
         ],
     },
     {
@@ -173,8 +189,34 @@ def _close_at_or_before(series: List[Tuple[str, float]], target_date: str) -> Op
     return chosen
 
 
+def _close_at_or_before_strict(
+    series: List[Tuple[str, float]],
+    target_date: str,
+    max_lag_days: int = 15,
+) -> Optional[float]:
+    """返回 target_date 当天或之前最近的收盘价；若上市日明显晚于目标日（新股），返回 None"""
+    if not series:
+        return None
+    chosen: Optional[float] = None
+    for dt, val in series:
+        if dt <= target_date:
+            chosen = val
+        else:
+            break
+    if chosen is None:
+        try:
+            first_dt = datetime.strptime(series[0][0], "%Y-%m-%d")
+            target_dt = datetime.strptime(target_date, "%Y-%m-%d")
+            if (first_dt - target_dt).days <= max_lag_days:
+                return series[0][1]
+        except ValueError:
+            pass
+        return None
+    return chosen
+
+
 def _compute_period_returns(series: List[Tuple[str, float]]) -> Dict[str, Optional[float]]:
-    """计算单个收盘/净值序列的多周期涨跌幅 (%)"""
+    """计算单个收盘/净值序列的多周期涨跌幅 (%)，对新上市标的严格返回 None"""
     empty: Dict[str, Optional[float]] = {
         "5D": None,
         "20D": None,
@@ -201,13 +243,13 @@ def _compute_period_returns(series: List[Tuple[str, float]]) -> Dict[str, Option
     except ValueError:
         return empty
 
-    base_5d = series[-6][1] if len(series) >= 6 else series[0][1]
-    base_20d = series[-21][1] if len(series) >= 21 else series[0][1]
-    base_1m = _close_at_or_before(series, (ref_dt - timedelta(days=30)).strftime("%Y-%m-%d"))
-    base_3m = _close_at_or_before(series, (ref_dt - timedelta(days=90)).strftime("%Y-%m-%d"))
-    base_6m = _close_at_or_before(series, (ref_dt - timedelta(days=180)).strftime("%Y-%m-%d"))
-    base_ytd = _close_at_or_before(series, f"{ref_dt.year - 1}-12-31")
-    base_1y = _close_at_or_before(series, (ref_dt - timedelta(days=365)).strftime("%Y-%m-%d"))
+    base_5d = series[-6][1] if len(series) >= 6 else None
+    base_20d = series[-21][1] if len(series) >= 21 else None
+    base_1m = _close_at_or_before_strict(series, (ref_dt - timedelta(days=30)).strftime("%Y-%m-%d"))
+    base_3m = _close_at_or_before_strict(series, (ref_dt - timedelta(days=90)).strftime("%Y-%m-%d"))
+    base_6m = _close_at_or_before_strict(series, (ref_dt - timedelta(days=180)).strftime("%Y-%m-%d"))
+    base_ytd = _close_at_or_before_strict(series, f"{ref_dt.year - 1}-12-31")
+    base_1y = _close_at_or_before_strict(series, (ref_dt - timedelta(days=365)).strftime("%Y-%m-%d"))
 
     return {
         "5D": _pct(base_5d),
@@ -224,34 +266,52 @@ def _build_equal_weight_index(
     ticker_series_list: List[List[Tuple[str, float]]],
     unified_dates: List[str],
 ) -> List[List[Any]]:
-    """构建层内等权归一化日线净值序列（起点基准 100.0，节假日 ffill 对齐）"""
+    """构建层内等权链式日收益净值序列（起点基准 100.0；新股上市前不稀释，上市日起平滑并入）"""
     valid = [s for s in ticker_series_list if len(s) >= 2]
     if not valid or not unified_dates:
         return []
 
-    aligned_per_ticker: List[List[float]] = []
+    aligned_closes: List[List[Optional[float]]] = []
     for series in valid:
+        first_dt = series[0][0]
         dt_map = {dt: val for dt, val in series}
-        base_val = series[0][1]
-        if base_val <= 0:
-            continue
-        last_val = base_val
-        norm_vals: List[float] = []
+        last_val: Optional[float] = None
+        closes: List[Optional[float]] = []
         for dt in unified_dates:
+            if dt < first_dt:
+                closes.append(None)
+                continue
             if dt in dt_map and dt_map[dt] > 0:
                 last_val = dt_map[dt]
-            norm_vals.append((last_val / base_val) * 100.0)
-        aligned_per_ticker.append(norm_vals)
+            closes.append(last_val)
+        aligned_closes.append(closes)
 
-    if not aligned_per_ticker:
+    if not aligned_closes:
         return []
 
-    n_tickers = float(len(aligned_per_ticker))
-    history: List[List[Any]] = []
-    for i, dt in enumerate(unified_dates):
-        avg_idx = sum(t[i] for t in aligned_per_ticker) / n_tickers
-        history.append([dt, round(avg_idx, 3)])
+    idx_val = 100.0
+    history: List[List[Any]] = [[unified_dates[0], round(idx_val, 3)]]
+    for i in range(1, len(unified_dates)):
+        daily_rets: List[float] = []
+        for closes in aligned_closes:
+            prev_c = closes[i - 1]
+            curr_c = closes[i]
+            if prev_c is not None and curr_c is not None and prev_c > 0 and curr_c > 0:
+                daily_rets.append(curr_c / prev_c - 1.0)
+        if daily_rets:
+            idx_val *= (1.0 + sum(daily_rets) / float(len(daily_rets)))
+        history.append([unified_dates[i], round(idx_val, 3)])
     return history
+
+
+def _fetch_daily_kline(tcode: str, count: int = 265) -> List[Tuple[str, float]]:
+    if tcode.startswith("kr:"):
+        from .asia_memory import fetch_naver_daily_kline
+        return fetch_naver_daily_kline(tcode[3:], is_kr=True, days=395)
+    if tcode.startswith("jp:"):
+        from .asia_memory import fetch_naver_daily_kline
+        return fetch_naver_daily_kline(tcode[3:], is_kr=False, days=395)
+    return _fetch_tencent_daily_kline(tcode, count)
 
 
 class AILayersComparison:
@@ -259,13 +319,13 @@ class AILayersComparison:
 
     @staticmethod
     @cached(
-        "ai:layers_comparison_v1",
+        "ai:layers_comparison_v4",
         ttl=3600,
         stale_ttl=86400 * 7,
         sync_on_cold=True,
     )
     def get_layers_comparison() -> Dict[str, Any]:
-        # 1. 去重并发拉取全量 34 只成分股 + QQQ 日线
+        # 1. 去重并发拉取全量成分股 + QQQ 日线
         unique_targets: Dict[str, str] = {}
         for layer in AI_LAYER_DEFS:
             for sym, tcode in layer["tickers"]:
@@ -274,7 +334,7 @@ class AILayersComparison:
         series_map: Dict[str, List[Tuple[str, float]]] = {}
         with ThreadPoolExecutor(max_workers=6, thread_name_prefix="ai-kline") as pool:
             futures = {
-                sym: pool.submit(_fetch_tencent_daily_kline, tcode, 265)
+                sym: pool.submit(_fetch_daily_kline, tcode, 265)
                 for sym, tcode in unique_targets.items()
             }
             for sym, fut in futures.items():

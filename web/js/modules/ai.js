@@ -4,11 +4,14 @@ class AIMarketController {
         this._layersComparison = null;
         this._compPeriod = '1y';
         this._selectedCompLayers = new Set(['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'QQQ']);
-        this._layersHorizon = '1d';
         this._retryTimer = null;
         this._retryCount = 0;
         this._compRetryTimer = null;
         this._compRetryCount = 0;
+        this._benchmarks = null;
+        this._benchCategory = 'intelligence';
+        this._benchRetryTimer = null;
+        this._benchRetryCount = 0;
         window.aiMarketController = this;
     }
 
@@ -23,8 +26,9 @@ class AIMarketController {
             utils.renderSkeleton('ai-container', 'ai');
         }
 
-        // 并行拉取历史走势数据（不阻塞首屏概览渲染）
+        // 并行拉取历史走势与能力榜（不阻塞首屏概览渲染）
         this.loadLayersComparison();
+        this.loadBenchmarks();
 
         try {
             const data = await api.getAIOverview();
@@ -33,6 +37,214 @@ class AIMarketController {
             console.error('加载 AI 产业链数据失败:', error);
             utils.renderError('ai-container', i18n.pick('AI 产业链看板数据加载失败', 'Failed to load AI supply chain data'));
         }
+    }
+
+    async loadBenchmarks() {
+        if (!api || typeof api.getAIBenchmarks !== 'function') return;
+        try {
+            const res = await api.getAIBenchmarks();
+            if (res && res._warming_up) {
+                this._benchRetryCount = (this._benchRetryCount || 0) + 1;
+                if (this._benchRetryCount <= 10 && !this._benchRetryTimer) {
+                    this._benchRetryTimer = setTimeout(() => {
+                        this._benchRetryTimer = null;
+                        this.loadBenchmarks();
+                    }, 4000);
+                }
+                return;
+            }
+            this._benchRetryCount = 0;
+            if (!res || res._error || res.error) {
+                const cardEl = document.getElementById('ai-bench-card');
+                if (cardEl) {
+                    cardEl.innerHTML = `<div class="ai-bench-empty">${i18n.pick('模型能力榜暂不可用，请稍后刷新', 'Benchmarks temporarily unavailable')}</div>`;
+                }
+                return;
+            }
+            this._benchmarks = res;
+            this.renderBenchmarks();
+        } catch (error) {
+            console.error('加载大模型能力榜失败:', error);
+            const cardEl = document.getElementById('ai-bench-card');
+            if (cardEl) {
+                cardEl.innerHTML = `<div class="ai-bench-empty">${i18n.pick('模型能力榜加载失败', 'Failed to load benchmarks')}</div>`;
+            }
+        }
+    }
+
+    formatModelPrice(val) {
+        if (val == null || isNaN(val)) return '--';
+        const num = Number(val);
+        if (num === 0) return '$0';
+        const fixed = num < 1 ? num.toFixed(2) : (num % 1 === 0 ? num.toFixed(0) : num.toFixed(2));
+        return `$${fixed.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '')}`;
+    }
+
+    formatTokenVolume(tokens) {
+        if (tokens == null || isNaN(tokens) || Number(tokens) <= 0) return '--';
+        const n = Number(tokens);
+        if (n >= 1e12) return `${(n / 1e12).toFixed(n >= 1e13 ? 1 : 2)}T`;
+        if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)}B`;
+        if (n >= 1e6) return `${(n / 1e6).toFixed(0)}M`;
+        return `${Math.round(n)}`;
+    }
+
+    bindBenchmarkEvents() {
+        const pills = document.querySelectorAll('#ai-bench-cat-pills .period-pill');
+        pills.forEach(pill => {
+            pill.onclick = () => {
+                pills.forEach(p => p.classList.remove('active'));
+                pill.classList.add('active');
+                this._benchCategory = pill.dataset.benchCat || 'intelligence';
+                this.renderBenchmarks();
+            };
+        });
+    }
+
+    renderBenchmarks() {
+        const cardEl = document.getElementById('ai-bench-card');
+        if (!cardEl || !this._benchmarks) return;
+
+        const badgeEl = document.getElementById('ai-bench-meta-badge');
+        if (!this._benchmarks.available) {
+            if (badgeEl) {
+                badgeEl.textContent = i18n.pick('需配置 API Key', 'API Key Required');
+            }
+            cardEl.innerHTML = `<div class="ai-bench-empty">${i18n.pick('暂未接入 OpenRouter Benchmarks 数据，可前往 ', 'OpenRouter Benchmarks unavailable. Visit ')}<a href="https://openrouter.ai/rankings#benchmarks" target="_blank" rel="noopener noreferrer">openrouter.ai/rankings#benchmarks</a>${i18n.pick(' 查看最新榜单。', ' for live rankings.')}</div>`;
+            return;
+        }
+
+        const cat = this._benchCategory || 'intelligence';
+        const categories = this._benchmarks.categories || {};
+        const rows = Array.isArray(categories[cat]) ? categories[cat] : [];
+        const modelCount = this._benchmarks.model_count || 0;
+        if (badgeEl) {
+            badgeEl.textContent = modelCount > 0
+                ? i18n.pick(`Top ${rows.length} · 共 ${modelCount} 款评测`, `Top ${rows.length} · ${modelCount} Models`)
+                : `Top ${rows.length}`;
+        }
+
+        if (rows.length === 0) {
+            cardEl.innerHTML = `<div class="ai-bench-empty">${i18n.pick('该维度暂无榜单数据', 'No benchmark entries for this category')}</div>`;
+            return;
+        }
+
+        const maxScore = Math.max(...rows.map(r => Number(r.score) || 0), 1);
+        const asOfDate = String(this._benchmarks.as_of || '').slice(0, 10) || '--';
+        const isGpqa = cat === 'gpqa';
+
+        const rankBadge = (rank) => {
+            const cls = rank === 1 ? 'is-top1' : (rank === 2 ? 'is-top2' : (rank === 3 ? 'is-top3' : ''));
+            return `<span class="ai-bench-rank ${cls}">${rank}</span>`;
+        };
+
+        const modelCell = (r, showHarness) => `
+            <div class="ai-bench-model-cell">
+                <span class="ai-bench-model-name">${r.name || r.model_permaslug}</span>
+                <span class="ai-bench-vendor-row">
+                    <span class="ai-bench-dot" style="background: ${r.vendor_color || 'var(--text-secondary)'};"></span>
+                    <span>${r.vendor || ''}</span>
+                    ${r.ticker ? `<span class="ai-bench-ticker">${r.ticker}</span>` : ''}
+                    ${showHarness && r.coding_agent_name ? `<span class="ai-bench-harness">${r.coding_agent_name}</span>` : ''}
+                </span>
+            </div>
+        `;
+
+        const scoreCell = (r, suffix = '') => {
+            const pct = Math.max(8, Math.min(100, ((Number(r.score) || 0) / maxScore) * 100));
+            return `
+                <div class="ai-bench-score-cell">
+                    <span class="ai-bench-score-val">${r.score}${suffix}</span>
+                    <span class="ai-bench-bar"><span class="ai-bench-bar-fill" style="width: ${pct.toFixed(1)}%; background: ${r.vendor_color || 'var(--accent-blue)'};"></span></span>
+                </div>
+            `;
+        };
+
+        let theadHtml = '';
+        let tbodyHtml = '';
+
+        if (isGpqa) {
+            theadHtml = `
+                <tr>
+                    <th>#</th>
+                    <th>${i18n.pick('模型 / 厂商', 'Model / Lab')}</th>
+                    <th>${i18n.pick('GPQA 准确率', 'GPQA Accuracy')}</th>
+                    <th>${i18n.pick('单题均价', 'Avg Cost/Task')}</th>
+                    <th>${i18n.pick('评测题数', 'Tasks')}</th>
+                    <th>${i18n.pick('7日调用', '7D Tokens')}</th>
+                </tr>
+            `;
+            tbodyHtml = rows.map(r => `
+                <tr>
+                    <td>${rankBadge(r.rank)}</td>
+                    <td>${modelCell(r, false)}</td>
+                    <td>${scoreCell(r, '%')}</td>
+                    <td class="font-mono">${r.avg_cost_per_task != null ? `$${Number(r.avg_cost_per_task).toFixed(3)}` : '<span class="ai-bench-muted">--</span>'}</td>
+                    <td class="font-mono">${r.total_tasks != null ? r.total_tasks : '<span class="ai-bench-muted">--</span>'}</td>
+                    <td class="font-mono">${r.tokens_7d ? this.formatTokenVolume(r.tokens_7d) : '<span class="ai-bench-muted">--</span>'}</td>
+                </tr>
+            `).join('');
+        } else {
+            const primaryLabel = cat === 'coding_agent'
+                ? i18n.pick('编程 Agent 分', 'Coding Agent')
+                : (cat === 'finance' ? i18n.pick('金融财会分', 'Finance') : i18n.pick('综合智能分', 'Intelligence'));
+            const sec1Label = cat === 'intelligence' ? i18n.pick('编程 Agent', 'Coding Agent') : i18n.pick('综合智能', 'Intelligence');
+            const sec1Field = cat === 'intelligence' ? 'coding_agent_index' : 'intelligence_index';
+            const sec2Label = cat === 'finance' ? i18n.pick('编程 Agent', 'Coding Agent') : i18n.pick('金融财会', 'Finance');
+            const sec2Field = cat === 'finance' ? 'coding_agent_index' : 'finance_index';
+
+            theadHtml = `
+                <tr>
+                    <th>#</th>
+                    <th>${i18n.pick('模型 / 厂商', 'Model / Lab')}</th>
+                    <th>${primaryLabel}</th>
+                    <th>${sec1Label}</th>
+                    <th>${i18n.pick('工程能力', 'Engineering')}</th>
+                    <th>${sec2Label}</th>
+                    <th>${i18n.pick('输入/输出 $/1M', 'In/Out $/1M')}</th>
+                    <th>${i18n.pick('7日调用', '7D Tokens')}</th>
+                </tr>
+            `;
+            tbodyHtml = rows.map(r => {
+                const priceStr = (r.input_per_m != null || r.output_per_m != null)
+                    ? `${this.formatModelPrice(r.input_per_m)}/${this.formatModelPrice(r.output_per_m)}`
+                    : '<span class="ai-bench-muted">--</span>';
+                const numCell = (v) => v != null ? `<span class="font-mono">${v}</span>` : '<span class="ai-bench-muted">--</span>';
+                return `
+                    <tr>
+                        <td>${rankBadge(r.rank)}</td>
+                        <td>${modelCell(r, cat === 'coding_agent')}</td>
+                        <td>${scoreCell(r)}</td>
+                        <td>${numCell(r[sec1Field])}</td>
+                        <td>${numCell(r.engineering_index)}</td>
+                        <td>${numCell(r[sec2Field])}</td>
+                        <td class="font-mono">${priceStr}</td>
+                        <td class="font-mono">${r.tokens_7d ? this.formatTokenVolume(r.tokens_7d) : '<span class="ai-bench-muted">--</span>'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        const sourceNote = isGpqa
+            ? i18n.pick('OpenRouter 自跑 GPQA Diamond（跨供应商准确率中位数）', 'OpenRouter GPQA Diamond (median accuracy across providers)')
+            : i18n.pick('Artificial Analysis 综合评测指数（按模型取最高分）', 'Artificial Analysis benchmark indices (best config per model)');
+
+        const attrRight = i18n.isEn()
+            ? `Source: <a href="https://openrouter.ai/rankings#benchmarks" target="_blank" rel="noopener noreferrer">OpenRouter Benchmarks</a>, as of ${asOfDate} (CC BY 4.0)`
+            : `数据来源：<a href="https://openrouter.ai/rankings#benchmarks" target="_blank" rel="noopener noreferrer">OpenRouter Benchmarks</a>，截至 ${asOfDate}（CC BY 4.0）`;
+
+        cardEl.innerHTML = `
+            <div class="ai-bench-table-wrap">
+                <table class="ai-bench-table">
+                    <thead>${theadHtml}</thead>
+                    <tbody>${tbodyHtml}</tbody>
+                </table>
+            </div>
+            <div class="ai-bench-attribution">
+                <span>${sourceNote}</span>
+                <span>${attrRight}</span>
+            </div>
+        `;
     }
 
     async loadLayersComparison() {
@@ -81,7 +293,7 @@ class AIMarketController {
             );
             dateBadge.style.display = 'inline-block';
         }
-        this.renderComparisonChips();
+        this.renderLayerTiles((this._lastData && this._lastData.layers) || []);
         this.updateComparisonChart();
     }
 
@@ -117,60 +329,23 @@ class AIMarketController {
         return i18n.isEn() ? (layer.name_en || layer.code) : (layer.name || layer.code);
     }
 
-    renderComparisonChips() {
-        const container = document.getElementById('ai-comp-chips-container');
-        if (!container || !this._layersComparison || !Array.isArray(this._layersComparison.layers)) return;
-
+    getCompPeriodReturn(code) {
+        if (!this._layersComparison || !Array.isArray(this._layersComparison.layers)) return null;
+        const item = this._layersComparison.layers.find(i => i.code === code);
+        if (!item || !item.returns) return null;
         const periodKey = (this._compPeriod || '1y').toUpperCase();
-        const sortedItems = this._layersComparison.layers.toSorted((a, b) => {
-            const va = a.returns && a.returns[periodKey] != null ? a.returns[periodKey] : -Infinity;
-            const vb = b.returns && b.returns[periodKey] != null ? b.returns[periodKey] : -Infinity;
-            return vb - va;
-        });
+        return item.returns[periodKey] != null ? Number(item.returns[periodKey]) : null;
+    }
 
-        container.innerHTML = sortedItems.map(item => {
-            const isSelected = this._selectedCompLayers.has(item.code);
-            const activeStyle = isSelected
-                ? `background-color: ${item.color}; border-color: ${item.color}; color: #ffffff; font-weight: 600; box-shadow: 0 2px 6px ${item.color}45;`
-                : `background-color: var(--bg-subtle, #f3f4f6); border-color: var(--border-light, #e5e7eb); color: var(--text-secondary, #4b5563);`;
-            const dotStyle = isSelected
-                ? 'background-color: #ffffff;'
-                : `background-color: ${item.color};`;
-
-            const retVal = item.returns ? item.returns[periodKey] : null;
-            let retHtml = '';
-            if (retVal != null) {
-                const sign = retVal > 0 ? '+' : '';
-                const retStr = `${sign}${Number(retVal).toFixed(2)}%`;
-                const retColor = isSelected
-                    ? 'color: #ffffff;'
-                    : (retVal > 0 ? 'color: var(--color-up, #ef4444);' : (retVal < 0 ? 'color: var(--color-down, #22c55e);' : 'color: var(--text-tertiary);'));
-                retHtml = `<span class="chip-return font-mono" style="margin-left: 4px; font-weight: 700; ${retColor}">${retStr}</span>`;
-            }
-
-            return `
-                <button type="button" class="index-chip ${isSelected ? 'active' : ''}" data-code="${item.code}" style="${activeStyle}">
-                    <span class="chip-color-dot" style="${dotStyle}"></span>
-                    <span class="chip-name">${this.getLayerDisplayName(item)}</span>
-                    ${retHtml}
-                </button>
-            `;
-        }).join('');
-
-        container.querySelectorAll('.index-chip').forEach(btn => {
-            btn.onclick = () => {
-                const code = btn.dataset.code;
-                if (!code) return;
-                if (this._selectedCompLayers.has(code)) {
-                    if (this._selectedCompLayers.size <= 1) return;
-                    this._selectedCompLayers.delete(code);
-                } else {
-                    this._selectedCompLayers.add(code);
-                }
-                this.renderComparisonChips();
-                this.updateComparisonChart();
-            };
-        });
+    getCompPeriodLabel() {
+        const p = (this._compPeriod || '1y').toLowerCase();
+        return {
+            '1m': i18n.pick('近1月', '1M'),
+            '3m': i18n.pick('近3月', '3M'),
+            '6m': i18n.pick('近半年', '6M'),
+            'ytd': i18n.pick('今年以来', 'YTD'),
+            '1y': i18n.pick('近1年', '1Y')
+        }[p] || p.toUpperCase();
     }
 
     updateComparisonChart() {
@@ -256,35 +431,8 @@ class AIMarketController {
                 pills.forEach(p => p.classList.remove('active'));
                 pill.classList.add('active');
                 this._compPeriod = pill.dataset.period || '1y';
-                this.renderComparisonChips();
+                this.renderLayerTiles((this._lastData && this._lastData.layers) || []);
                 this.updateComparisonChart();
-            };
-        });
-
-        const btnAll = document.getElementById('btn-ai-comp-all');
-        if (btnAll) {
-            btnAll.onclick = () => {
-                if (this._layersComparison && Array.isArray(this._layersComparison.layers)) {
-                    this._selectedCompLayers = new Set(this._layersComparison.layers.map(i => i.code));
-                    this.renderComparisonChips();
-                    this.updateComparisonChart();
-                }
-            };
-        }
-    }
-
-    bindLayersPeriodEvents(layers) {
-        const pills = document.querySelectorAll('#ai-layers-period-pills .period-pill');
-        pills.forEach(pill => {
-            pill.onclick = () => {
-                const nextH = pill.dataset.horizon || '1d';
-                if (nextH !== '1d' && !this._layersComparison) {
-                    this.loadLayersComparison();
-                }
-                pills.forEach(p => p.classList.remove('active'));
-                pill.classList.add('active');
-                this._layersHorizon = nextH;
-                this.renderLayerTiles(layers);
             };
         });
     }
@@ -298,47 +446,47 @@ class AIMarketController {
             L4: '#6366f1',
             L5: '#a855f7',
             L6: '#ef4444',
-            ALL: '#334155'
+            QQQ: '#64748b'
         };
         const titleZh = {
             L0: '能源电力',
             L1: '算力芯片',
             L2: '存储代工',
             L3: '服务器液冷',
-            L4: '云计算巨头',
-            L5: '软件Agent',
+            L4: '云计算与超算',
+            L5: '模型与软件Agent',
             L6: 'A股核心',
-            ALL: '全部核心标的'
+            QQQ: '纳指100'
         };
         const titleEn = {
             L0: 'Power & Grid',
             L1: 'Compute & Silicon',
             L2: 'Memory & Foundry',
             L3: 'Servers & Cooling',
-            L4: 'Cloud Hyperscalers',
-            L5: 'Software & Agents',
+            L4: 'Cloud & Hyperscale',
+            L5: 'Models & AI Software',
             L6: 'China A-Share Core',
-            ALL: 'All Core Tickers'
+            QQQ: 'Nasdaq 100'
         };
         const descZh = {
             L0: 'GEV、CEG、VST、ETN — AI 数据中心电力与电网基建瓶颈',
             L1: 'NVDA、AMD、AVGO、ARM、MRVL 及半导体 ETF — 核心算力总风向标',
-            L2: 'MU、TSM、ASML、ANET — HBM 存储、先进封装、光刻机与集群互联',
+            L2: 'MU、TSM、ASML、ANET、SK海力士、三星、铠侠、闪迪 — 全球存储、先进封装与互联',
             L3: 'SMCI、VRT、DELL — 服务器整机与液冷电源基础设施',
-            L4: 'MSFT、GOOGL、AMZN、META、ORCL — 全球云计算巨头',
-            L5: 'PLTR、NOW、CRM — 企业级 AI 软件与 Agent 应用',
-            L6: '寒武纪、海光、旭创、新易盛、工业富联、浪潮、胜宏、讯飞 — A股 AI 龙头',
-            ALL: '覆盖 L0–L6 全产业链代表标的，点击查看多周期涨跌与估值明细'
+            L4: 'MSFT、GOOGL、AMZN、META、ORCL、SPCX — 全球云计算与超算巨头',
+            L5: 'ANT、PLTR、NOW、CRM — 前沿模型与企业级 AI 软件/Agent',
+            L6: '寒武纪、海光、旭创、新易盛、工业富联、浪潮、胜宏、讯飞、长鑫科技 — A股 AI 龙头',
+            QQQ: '纳斯达克100 ETF 基准参照'
         };
         const descEn = {
             L0: 'GEV, CEG, VST, ETN — data center power & grid infrastructure',
             L1: 'NVDA, AMD, AVGO, ARM, MRVL, SMH, SOXX — core compute leaders',
-            L2: 'MU, TSM, ASML, ANET — HBM memory, foundry, lithography & networking',
+            L2: 'MU, TSM, ASML, ANET, SK Hynix, Samsung, Kioxia, SanDisk — global memory, foundry & networking',
             L3: 'SMCI, VRT, DELL — AI servers, liquid cooling & power racks',
-            L4: 'MSFT, GOOGL, AMZN, META, ORCL — global cloud hyperscalers',
-            L5: 'PLTR, NOW, CRM — enterprise AI software & agent platforms',
-            L6: 'Cambricon, Hygon, Innolight, Eoptolink, Foxconn Ind., Inspur, Victory Giant, iFlytek',
-            ALL: 'All 34 core tickers across L0–L6 with multi-horizon returns & valuations'
+            L4: 'MSFT, GOOGL, AMZN, META, ORCL, SPCX — global cloud & hyperscale compute',
+            L5: 'ANT, PLTR, NOW, CRM — frontier models & enterprise AI software/agents',
+            L6: 'Cambricon, Hygon, Innolight, Eoptolink, Foxconn Ind., Inspur, Victory Giant, iFlytek, CXMT',
+            QQQ: 'Nasdaq-100 ETF Benchmark'
         };
         return {
             color: colors[layerId] || '#2563eb',
@@ -365,6 +513,9 @@ class AIMarketController {
             '工业富联': 'Foxconn Ind.', '浪潮信息': 'Inspur', '浪潮': 'Inspur',
             '胜宏科技': 'Victory Giant', '胜宏': 'Victory Giant',
             '科大讯飞': 'iFlytek', '讯飞': 'iFlytek',
+            '长鑫科技': 'CXMT', '长鑫': 'CXMT',
+            'SK海力士': 'SK Hynix', '三星电子': 'Samsung',
+            '铠侠': 'Kioxia', '闪迪': 'SanDisk',
             '沪电股份': 'Wus Printed', '天孚通信': 'TFC Optical'
         };
         const cleanZh = (item.name || item.symbol || '')
@@ -410,70 +561,100 @@ class AIMarketController {
         const gridEl = document.getElementById('ai-layers-grid');
         if (!gridEl) return;
 
-        if (!layers || layers.length === 0) {
-            gridEl.innerHTML = `<div class="text-secondary" style="grid-column: 1 / -1; padding: 12px;">${i18n.pick('暂无产业链数据', 'No supply chain data')}</div>`;
-            return;
-        }
+        const layerById = {};
+        (layers || []).forEach(l => {
+            if (l && l.layer_id) layerById[l.layer_id] = l;
+        });
 
-        const horizon = (this._layersHorizon || '1d').toLowerCase();
-        const horizonKey = horizon.toUpperCase();
-        const horizonLabel = this.getHorizonLabel(horizon);
+        const order = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'QQQ'];
+        const periodLabel = this.getCompPeriodLabel();
 
-        const tilesHtml = layers.map(layer => {
-            const meta = this.getLayerMeta(layer.layer_id);
-            const avgVal = this.getLayerAvgForHorizon(layer, horizonKey);
-            const retCls = avgVal != null ? (avgVal > 0 ? 'is-up' : avgVal < 0 ? 'is-down' : '') : '';
-            const retText = avgVal != null ? `${avgVal > 0 ? '+' : ''}${avgVal.toFixed(2)}%` : '--';
-            const items = layer.items || [];
+        const tilesHtml = order.map(code => {
+            const meta = this.getLayerMeta(code);
+            const isSelected = this._selectedCompLayers.has(code);
+            const periodRet = this.getCompPeriodReturn(code);
+            const retCls = periodRet != null ? (periodRet > 0 ? 'is-up' : periodRet < 0 ? 'is-down' : '') : '';
+            const retText = periodRet != null ? `${periodRet > 0 ? '+' : ''}${periodRet.toFixed(2)}%` : '--';
+
+            if (code === 'QQQ') {
+                return `
+                    <div class="ai-layer-tile ${isSelected ? 'is-selected' : 'is-muted'}" data-code="QQQ" role="button" tabindex="0" aria-pressed="${isSelected}" style="--tile-accent: ${meta.color};">
+                        <div class="ai-tile-top">
+                            <span class="ai-tile-head-left">
+                                <span class="ai-tile-badge font-mono" style="background: ${meta.color}18; color: ${meta.color};">QQQ</span>
+                                <span class="ai-tile-title">${meta.title}</span>
+                            </span>
+                            <span class="ai-tile-bench-tag">${i18n.pick('基准', 'Bench')}</span>
+                        </div>
+                        <div class="ai-tile-tickers">${i18n.pick('纳斯达克100 ETF 基准', 'Nasdaq-100 ETF Benchmark')}</div>
+                        <div class="ai-tile-bottom">
+                            <span class="ai-tile-ret font-mono ${retCls}">${retText}</span>
+                            <span class="ai-tile-sub-ret font-mono">${periodLabel}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const layer = layerById[code];
+            const items = (layer && layer.items) || [];
             const tickerPreview = items.slice(0, 4).map(it => this.getCleanStockName(it)).join(' · ');
-            const countLabel = i18n.pick(`${items.length}只`, `${items.length}`);
+            const dayRet = layer && layer.avg_change != null ? Number(layer.avg_change) : null;
+            const dayCls = dayRet != null ? (dayRet > 0 ? 'is-up' : dayRet < 0 ? 'is-down' : '') : '';
+            const dayStr = dayRet != null ? `${dayRet > 0 ? '+' : ''}${dayRet.toFixed(2)}%` : '--';
 
             return `
-                <button type="button" class="ai-layer-tile" data-layer-id="${layer.layer_id}" aria-label="${layer.layer_id} ${meta.title}">
+                <div class="ai-layer-tile ${isSelected ? 'is-selected' : 'is-muted'}" data-code="${code}" role="button" tabindex="0" aria-pressed="${isSelected}" style="--tile-accent: ${meta.color};">
                     <div class="ai-tile-top">
-                        <span class="ai-tile-badge font-mono" style="background: ${meta.color}18; color: ${meta.color};">${layer.layer_id}</span>
-                        <span class="ai-tile-meta">${countLabel}<i data-lucide="chevron-right" width="13"></i></span>
+                        <span class="ai-tile-head-left">
+                            <span class="ai-tile-badge font-mono" style="background: ${meta.color}18; color: ${meta.color};">${code}</span>
+                            <span class="ai-tile-title">${meta.title}</span>
+                        </span>
+                        <button type="button" class="ai-tile-detail-btn" data-layer-id="${code}" aria-label="${code} ${i18n.pick('明细', 'Details')}">
+                            ${i18n.pick('明细', 'Details')}<i data-lucide="chevron-right" width="12"></i>
+                        </button>
                     </div>
-                    <div class="ai-tile-title">${meta.title}</div>
                     <div class="ai-tile-tickers">${tickerPreview || '--'}</div>
                     <div class="ai-tile-bottom">
                         <span class="ai-tile-ret font-mono ${retCls}">${retText}</span>
-                        <span class="ai-tile-horizon">${horizonLabel}</span>
+                        <span class="ai-tile-sub-ret font-mono ${dayCls}">${i18n.pick('当日', '1D')} ${dayStr}</span>
                     </div>
-                </button>
+                </div>
             `;
         }).join('');
 
-        // 第 8 张卡：全部 34 只核心标的汇总入口
-        const allVals = layers
-            .map(l => this.getLayerAvgForHorizon(l, horizonKey))
-            .filter(v => v != null && !isNaN(v));
-        const allAvg = allVals.length > 0 ? allVals.reduce((s, v) => s + v, 0) / allVals.length : null;
-        const allCls = allAvg != null ? (allAvg > 0 ? 'is-up' : allAvg < 0 ? 'is-down' : '') : '';
-        const allText = allAvg != null ? `${allAvg > 0 ? '+' : ''}${allAvg.toFixed(2)}%` : '--';
-        const totalTickers = layers.reduce((acc, l) => acc + ((l.items && l.items.length) || 0), 0);
-        const allMeta = this.getLayerMeta('ALL');
+        gridEl.innerHTML = tilesHtml;
 
-        const allTileHtml = `
-            <button type="button" class="ai-layer-tile is-all-tile" data-layer-id="ALL" aria-label="${allMeta.title}">
-                <div class="ai-tile-top">
-                    <span class="ai-tile-badge font-mono" style="background: rgba(51, 65, 85, 0.12); color: var(--text-primary);">ALL</span>
-                    <span class="ai-tile-meta">${i18n.pick(`${totalTickers}只`, `${totalTickers}`)}<i data-lucide="chevron-right" width="13"></i></span>
-                </div>
-                <div class="ai-tile-title">${allMeta.title}</div>
-                <div class="ai-tile-tickers">${i18n.pick('查看 7 层完整明细表', 'View all 7 layers table')}</div>
-                <div class="ai-tile-bottom">
-                    <span class="ai-tile-ret font-mono ${allCls}">${allText}</span>
-                    <span class="ai-tile-horizon">${i18n.pick(`${horizonLabel}均值`, `${horizonLabel} Avg`)}</span>
-                </div>
-            </button>
-        `;
+        const toggleLayer = (code) => {
+            if (!code) return;
+            if (this._selectedCompLayers.has(code)) {
+                if (this._selectedCompLayers.size <= 1) return;
+                this._selectedCompLayers.delete(code);
+            } else {
+                this._selectedCompLayers.add(code);
+            }
+            this.renderLayerTiles((this._lastData && this._lastData.layers) || layers);
+            this.updateComparisonChart();
+        };
 
-        gridEl.innerHTML = tilesHtml + allTileHtml;
-        gridEl.querySelectorAll('.ai-layer-tile').forEach(btn => {
-            btn.onclick = () => {
+        gridEl.querySelectorAll('.ai-tile-detail-btn').forEach(btn => {
+            btn.onclick = (e) => {
+                e.stopPropagation();
                 const lid = btn.dataset.layerId;
                 if (lid) this.openLayerModal(lid);
+            };
+        });
+
+        gridEl.querySelectorAll('.ai-layer-tile').forEach(tile => {
+            tile.onclick = (e) => {
+                if (e.target.closest('.ai-tile-detail-btn')) return;
+                toggleLayer(tile.dataset.code);
+            };
+            tile.onkeydown = (e) => {
+                if (e.target !== tile) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleLayer(tile.dataset.code);
+                }
             };
         });
 
@@ -487,14 +668,13 @@ class AIMarketController {
         if (!dialog || !this._lastData || !Array.isArray(this._lastData.layers)) return;
 
         const layers = this._lastData.layers;
-        const isAll = layerId === 'ALL';
-        const targetLayers = isAll ? layers : layers.filter(l => l.layer_id === layerId);
-        if (targetLayers.length === 0) return;
+        const layer = layers.find(l => l.layer_id === layerId);
+        if (!layer) return;
 
         const meta = this.getLayerMeta(layerId);
-        const totalCount = targetLayers.reduce((acc, l) => acc + ((l.items && l.items.length) || 0), 0);
-        const activeHorizon = (this._layersHorizon || '1d').toLowerCase();
-        const activeKey = activeHorizon.toUpperCase();
+        const items = layer.items || [];
+        const totalCount = items.length;
+        const activeKey = this._compPeriod === 'ytd' ? 'YTD' : (this._compPeriod === '1y' ? '1Y' : '1D');
 
         const badgeEl = document.getElementById('ai-layer-dialog-badge');
         const titleEl = document.getElementById('ai-layer-dialog-title');
@@ -505,7 +685,7 @@ class AIMarketController {
         const closeBtn = document.getElementById('ai-layer-dialog-close-btn');
 
         if (badgeEl) {
-            badgeEl.textContent = isAll ? 'L0–L6' : layerId;
+            badgeEl.textContent = layerId;
             badgeEl.style.background = meta.color;
         }
         if (titleEl) titleEl.textContent = meta.title;
@@ -520,10 +700,7 @@ class AIMarketController {
         const horizons = ['1D', '5D', '20D', 'YTD', '1Y'];
         if (summaryEl) {
             summaryEl.innerHTML = horizons.map(hKey => {
-                const vals = targetLayers
-                    .map(l => this.getLayerAvgForHorizon(l, hKey))
-                    .filter(v => v != null && !isNaN(v));
-                const avg = vals.length > 0 ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+                const avg = this.getLayerAvgForHorizon(layer, hKey);
                 const cls = avg != null ? (avg > 0 ? 'is-up' : avg < 0 ? 'is-down' : '') : '';
                 const text = avg != null ? `${avg > 0 ? '+' : ''}${avg.toFixed(2)}%` : '--';
                 return `
@@ -546,17 +723,37 @@ class AIMarketController {
         };
 
         const renderStockRow = (item) => {
-            const isCnStock = /^\d{6}$/.test(item.symbol || '');
+            const sym = String(item.symbol || '');
+            const cur = String(item.currency || '').toUpperCase();
+            const isKrStock = cur === 'KRW' || sym.endsWith('.KS');
+            const isJpStock = cur === 'JPY' || sym.endsWith('.T');
+            const isCnStock = !isKrStock && !isJpStock && (cur === 'CNY' || /^\d{6}$/.test(sym));
             const cleanName = this.getCleanStockName(item);
-            const priceStr = item.price != null ? (isCnStock ? `¥${item.price.toFixed(2)}` : `$${item.price.toFixed(2)}`) : '--';
+            let priceStr = '--';
+            if (item.price != null) {
+                if (isKrStock) priceStr = `₩${Math.round(item.price).toLocaleString('en-US')}`;
+                else if (isJpStock) priceStr = `JP¥${Math.round(item.price).toLocaleString('en-US')}`;
+                else if (isCnStock) priceStr = `¥${item.price.toFixed(2)}`;
+                else priceStr = `$${item.price.toFixed(2)}`;
+            }
             const peText = item.pe != null && item.pe > 0
                 ? `${item.pe.toFixed(1)}x${item.pe_ntm != null ? ` / ${item.pe_ntm.toFixed(1)}x` : ''}`
                 : (item.pe_ntm != null ? `-- / ${item.pe_ntm.toFixed(1)}x` : '--');
-            const mcapStr = item.market_cap != null && item.market_cap > 0
-                ? (item.market_cap >= 10000
-                    ? (isCnStock ? (i18n.isEn() ? `¥${(item.market_cap / 10000).toFixed(2)}T` : `${(item.market_cap / 10000).toFixed(2)}万亿`) : `$${(item.market_cap / 10000).toFixed(2)}T`)
-                    : (isCnStock ? (i18n.isEn() ? `¥${Math.round(item.market_cap * 0.1)}B` : `${Math.round(item.market_cap)}亿`) : `$${Math.round(item.market_cap)}B`))
-                : '--';
+            let mcapStr = '--';
+            if (item.market_cap != null && item.market_cap > 0) {
+                const mc = Number(item.market_cap); // 亿 CNY (A股) 或 亿 USD (美股及折算后韩股)
+                if (mc >= 10000) {
+                    mcapStr = isCnStock
+                        ? (i18n.isEn() ? `¥${(mc / 10000).toFixed(2)}T` : `${(mc / 10000).toFixed(2)}万亿`)
+                        : `$${(mc / 10000).toFixed(2)}T`;
+                } else {
+                    const bVal = mc * 0.1;
+                    const bStr = bVal < 10 ? bVal.toFixed(1) : `${Math.round(bVal)}`;
+                    mcapStr = isCnStock
+                        ? (i18n.isEn() ? `¥${bStr}B` : `${Math.round(mc)}亿`)
+                        : `$${bStr}B`;
+                }
+            }
 
             return `
                 <tr>
@@ -574,14 +771,7 @@ class AIMarketController {
             `;
         };
 
-        const rowsHtml = targetLayers.map(layer => {
-            const items = layer.items || [];
-            const groupHeader = isAll ? (() => {
-                const lm = this.getLayerMeta(layer.layer_id);
-                return `<tr class="ai-layer-group-row"><td colspan="9"><span style="color: ${lm.color}; font-family: var(--font-mono); margin-right: 6px;">${layer.layer_id}</span>${lm.title} · ${i18n.pick(`${items.length} 只`, `${items.length}`)}</td></tr>`;
-            })() : '';
-            return groupHeader + items.map(renderStockRow).join('');
-        }).join('');
+        const rowsHtml = items.map(renderStockRow).join('');
 
         if (bodyEl) {
             bodyEl.innerHTML = `
@@ -642,7 +832,7 @@ class AIMarketController {
             ? data.cycle_score
             : ((data.heat_score !== undefined && data.heat_score !== null) ? data.heat_score : 50);
         const {
-            trend_str, risk_level, risk_class, cycle_phase, cycle_status, cycle_desc,
+            trend_str, risk_level, risk_class, cycle_status,
             bubble_meter, layers
         } = data;
 
@@ -654,50 +844,31 @@ class AIMarketController {
         const neutralColor = isDark ? '#facc15' : '#ca8a04';
 
         let activeColor = neutralColor;
-        let shortStageLabel = i18n.pick('中性期', 'Neutral');
 
         if (isGreenUp) {
-            if (clampedScore < 25) { activeColor = '#dc2626'; shortStageLabel = i18n.pick('降温', 'Cool'); }
-            else if (clampedScore < 45) { activeColor = '#ef4444'; shortStageLabel = i18n.pick('偏弱', 'Soft'); }
-            else if (clampedScore <= 55) { activeColor = neutralColor; shortStageLabel = i18n.pick('震荡', 'Neutral'); }
-            else if (clampedScore <= 75) { activeColor = '#22c55e'; shortStageLabel = i18n.pick('走强', 'Strong'); }
-            else { activeColor = '#16a34a'; shortStageLabel = i18n.pick('过热', 'Hot'); }
+            if (clampedScore < 25) { activeColor = '#dc2626'; }
+            else if (clampedScore < 45) { activeColor = '#ef4444'; }
+            else if (clampedScore <= 55) { activeColor = neutralColor; }
+            else if (clampedScore <= 75) { activeColor = '#22c55e'; }
+            else { activeColor = '#16a34a'; }
         } else {
-            if (clampedScore < 25) { activeColor = '#16a34a'; shortStageLabel = i18n.pick('降温', 'Cool'); }
-            else if (clampedScore < 45) { activeColor = '#22c55e'; shortStageLabel = i18n.pick('偏弱', 'Soft'); }
-            else if (clampedScore <= 55) { activeColor = neutralColor; shortStageLabel = i18n.pick('震荡', 'Neutral'); }
-            else if (clampedScore <= 75) { activeColor = '#ea580c'; shortStageLabel = i18n.pick('走强', 'Strong'); }
-            else { activeColor = '#dc2626'; shortStageLabel = i18n.pick('过热', 'Hot'); }
+            if (clampedScore < 25) { activeColor = '#16a34a'; }
+            else if (clampedScore < 45) { activeColor = '#22c55e'; }
+            else if (clampedScore <= 55) { activeColor = neutralColor; }
+            else if (clampedScore <= 75) { activeColor = '#ea580c'; }
+            else { activeColor = '#dc2626'; }
         }
 
-        const phaseEnMap = {
-            active: 'Short-Term Rally',
-            neutral: 'Consolidation / Range',
-            warning: 'Divergent / Elevated',
-            cooling: 'Short-Term Pullback'
-        };
         const trendTag = i18n.isEn()
             ? (cycle_status === 'warning' ? 'Divergent' : cycle_status === 'cooling' ? '↓ Pullback' : cycle_status === 'active' ? '↑ Rally' : '→ Range')
             : (trend_str || '→ 震荡');
         const riskTag = i18n.isEn()
             ? (cycle_status === 'warning' || cycle_status === 'cooling' ? 'Elevated' : cycle_status === 'active' ? 'Low' : 'Moderate')
             : (risk_level || '中等');
-        const displayPhase = i18n.isEn()
-            ? (phaseEnMap[cycle_status] || 'Consolidation / Range')
-            : (cycle_phase || '短线震荡整固');
         const riskCls = risk_class || '';
         const riskClassAttr = (riskCls === 'high' || cycle_status === 'warning' || cycle_status === 'cooling')
             ? 'style="color: var(--color-danger); border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1);"'
             : '';
-
-        const conciseFocus = i18n.isEn()
-            ? 'Short-term 1D reading. Check the multi-horizon layer trend chart below for true capital rotation.'
-            : String(cycle_desc || '产业链各层涨跌互现，结合下方多周期走势图观察真实资金轮动方向。')
-                .replace(/★+☆*/g, '')
-                .replace(/机会聚焦：/g, '关注: ')
-                .replace(/风险警示：/g, '注意: ')
-                .replace(/\|/g, '·')
-                .trim();
 
         const renderThermoRow = (country, bm) => {
             const riskNum = Number(bm.bubble_risk) || 0;
@@ -740,7 +911,7 @@ class AIMarketController {
             const clampedRisk = Math.max(0, Math.min(100, riskNum));
 
             return `
-                <div class="svg-thermo-row" style="background: var(--bg-secondary, #f8fafc); border: 1px solid var(--border-light); border-radius: 6px; padding: 7px 10px; margin-bottom: 5px;">
+                <div class="svg-thermo-row" style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 6px; padding: 7px 10px; margin-bottom: 5px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; flex-wrap: wrap; gap: 4px;">
                         <span style="font-size: 11.5px; font-weight: 700; color: var(--text-primary);">${country} AI</span>
                         <span class="svg-thermo-badge ${badgeClass}">
@@ -769,7 +940,6 @@ class AIMarketController {
             `;
         };
 
-        const capex = data.hyperscaler_capex;
         const totalLayers = layers ? layers.length : 7;
         const totalTickers = (layers && layers.length > 0)
             ? layers.reduce((acc, l) => acc + (l.items ? l.items.length : 0), 0)
@@ -787,12 +957,12 @@ class AIMarketController {
         );
 
         const html = `
-            <!-- 1. AI 市场交易动能 -->
+            <!-- 1. AI 市场动能与估值 -->
             <div id="sec-ai-momentum" class="market-section anchor-section" tabindex="-1">
                 <div class="section-head">
                     <div class="section-head-title">
-                        <h3 class="subsection-title">${i18n.pick('AI 市场交易动能', 'AI Market Momentum')}</h3>
-                        <span class="comparison-date-badge">${i18n.pick('1D 短线行情', '1D Session')}</span>
+                        <h3 class="subsection-title">${i18n.pick('AI 市场动能与估值', 'AI Momentum & Valuation')}</h3>
+                        <span class="comparison-date-badge">${i18n.pick('短线动能 · 估值温度', 'Momentum · Valuation')}</span>
                     </div>
                     <span class="ai-update-tag" style="font-size: 11px; font-weight: 500; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 4px;">
                         <span class="beacon-dot up" style="width: 6px; height: 6px; display: inline-block;"></span>
@@ -853,57 +1023,34 @@ class AIMarketController {
                         </div>
 
                         <div class="ai-cycle-box">
-                            <div class="ai-badge-label" style="display: flex; align-items: center; justify-content: space-between;">
-                                <span>${i18n.pick('短线交易状态 (1D)', 'Session Regime (1D)')}</span>
-                                <span class="ai-stage-pill status-${cycle_status}">${shortStageLabel}</span>
+                            <div class="ai-score-header">
+                                <div class="ai-badge-label" style="display: flex; align-items: center; margin-bottom: 0;">
+                                    <span>${i18n.pick('AI 估值与折现温度计', 'AI Valuation & Discount Meter')}</span>
+                                    <button type="button" class="info-btn" id="info-ai-bubble" title="${i18n.pick('温度计说明', 'Valuation Notes')}" style="margin-left: 6px;"><i data-lucide="help-circle" width="14"></i></button>
+                                </div>
+                                <span class="ai-model-pill font-mono">10Y ${data.us_10y_yield || 4.25}%</span>
                             </div>
-                            <div class="ai-stage-title status-${cycle_status}">${displayPhase}</div>
-                            <div class="ai-stage-stepper">
-                                <div class="stage-step step-cooling ${cycle_status === 'cooling' ? 'active' : ''}">
-                                    <span class="step-dot"></span>${i18n.pick('降温', 'Cool')}
+                            ${bubble_meter ? `
+                                <div class="svg-thermo-container" style="gap: 2px;">
+                                    ${renderThermoRow(i18n.pick('美国', 'US'), bubble_meter.us || {})}
+                                    ${renderThermoRow(i18n.pick('中国', 'China'), bubble_meter.cn || {})}
                                 </div>
-                                <div class="stage-step step-neutral ${cycle_status === 'neutral' ? 'active' : ''}">
-                                    <span class="step-dot"></span>${i18n.pick('整固', 'Range')}
+                                <div style="font-size: 10px; color: var(--text-tertiary); padding-top: 2px; text-align: right;">
+                                    ${i18n.pick(`折现锚定：10Y 美债收益率 ${data.us_10y_yield || 4.25}%`, `Discount Anchor: 10Y Treasury Yield ${data.us_10y_yield || 4.25}%`)}
                                 </div>
-                                <div class="stage-step step-active ${cycle_status === 'active' ? 'active' : ''}">
-                                    <span class="step-dot"></span>${i18n.pick('走强', 'Rally')}
-                                </div>
-                                <div class="stage-step step-warning ${cycle_status === 'warning' ? 'active' : ''}">
-                                    <span class="step-dot"></span>${i18n.pick('分歧', 'Div.')}
-                                </div>
-                            </div>
-                            <div class="ai-stage-focus status-${cycle_status}">${conciseFocus}</div>
+                            ` : `<div class="text-secondary">${i18n.pick('暂无估值数据', 'No valuation data')}</div>`}
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 2. AI 产业链 7 层全景拆解 (紧凑网格 + 点击弹窗看明细表) -->
+            <!-- 2. AI 产业链 7 层走势与拆解 (上 4×2 交互卡片 + 下全宽走势图) -->
             <div id="sec-ai-layers" class="market-section anchor-section" tabindex="-1">
                 <div class="section-head">
                     <div class="section-head-title">
-                        <h3 class="subsection-title">${i18n.pick('AI 产业链 7 层全景拆解', '7-Layer AI Supply Chain Breakdown')}</h3>
-                        <span class="comparison-date-badge">${i18n.pick(`${totalLayers} 大层级 · ${totalTickers} 只核心标的`, `${totalLayers} Layers · ${totalTickers} Core Tickers`)}</span>
-                        <button type="button" class="info-btn" id="info-ai-layers" title="${i18n.pick('拆解说明', 'Layer Guide')}"><i data-lucide="help-circle" width="14"></i></button>
-                    </div>
-                    <div class="period-pills" id="ai-layers-period-pills">
-                        <button type="button" class="period-pill ${this._layersHorizon === '1d' ? 'active' : ''}" data-horizon="1d">${i18n.pick('当日', '1D')}</button>
-                        <button type="button" class="period-pill ${this._layersHorizon === '5d' ? 'active' : ''}" data-horizon="5d">${i18n.pick('5日', '5D')}</button>
-                        <button type="button" class="period-pill ${this._layersHorizon === '20d' ? 'active' : ''}" data-horizon="20d">${i18n.pick('20日', '20D')}</button>
-                        <button type="button" class="period-pill ${this._layersHorizon === 'ytd' ? 'active' : ''}" data-horizon="ytd">${i18n.pick('今年以来', 'YTD')}</button>
-                        <button type="button" class="period-pill ${this._layersHorizon === '1y' ? 'active' : ''}" data-horizon="1y">${i18n.pick('近1年', '1Y')}</button>
-                    </div>
-                </div>
-                <div id="ai-layers-grid" class="ai-layer-tiles-grid"></div>
-            </div>
-
-            <!-- 3. AI 产业链各层走势对比 (真实历史日线曲线) -->
-            <div id="sec-ai-comparison" class="market-section anchor-section" tabindex="-1">
-                <div class="section-head">
-                    <div class="comparison-header-info">
-                        <h3 class="subsection-title" style="margin: 0;">${i18n.pick('AI 产业链各层走势对比', 'AI Layer Performance Comparison')}</h3>
-                        <span class="comparison-date-badge" id="ai-comp-latest-date" style="display:none;"></span>
-                        <button type="button" class="info-btn" id="info-ai-comparison" title="${i18n.pick('对比说明', 'Comparison Notes')}"><i data-lucide="help-circle" width="14"></i></button>
+                        <h3 class="subsection-title">${i18n.pick('AI 产业链 7 层走势与拆解', 'AI 7-Layer Trends & Breakdown')}</h3>
+                        <span class="comparison-date-badge" id="ai-comp-latest-date">${i18n.pick(`${totalLayers} 大层级 · ${totalTickers} 只标的`, `${totalLayers} Layers · ${totalTickers} Tickers`)}</span>
+                        <button type="button" class="info-btn" id="info-ai-layers" title="${i18n.pick('层级与走势说明', 'Layer & Trend Notes')}"><i data-lucide="help-circle" width="14"></i></button>
                     </div>
                     <div class="period-pills" id="ai-comp-period-pills">
                         <button type="button" class="period-pill ${this._compPeriod === '1m' ? 'active' : ''}" data-period="1m">${i18n.pick('近1月', '1M')}</button>
@@ -913,117 +1060,33 @@ class AIMarketController {
                         <button type="button" class="period-pill ${this._compPeriod === '1y' ? 'active' : ''}" data-period="1y">${i18n.pick('近1年', '1Y')}</button>
                     </div>
                 </div>
-                <div class="card comparison-card" style="width: 100%;">
-                    <div class="index-chips-wrap">
-                        <div class="index-chips-toolbar">
-                            <span class="index-chips-label">${i18n.pick('对比层级:', 'Layers:')}</span>
-                            <div class="index-chips-actions">
-                                <button type="button" class="chip-action-btn" id="btn-ai-comp-all">${i18n.pick('全选', 'All')}</button>
-                            </div>
+                <div class="card comparison-card ai-unified-card" style="width: 100%;">
+                    <div id="ai-layers-grid" class="ai-layer-tiles-grid"></div>
+                    <div class="ai-unified-chart-wrap">
+                        <div id="ai-layers-comparison-chart" style="width: 100%; height: 380px;">
+                            <div class="loading">${i18n.pick('加载中...', 'Loading...')}</div>
                         </div>
-                        <div class="index-chips-list" id="ai-comp-chips-container">
-                            <span class="text-secondary" style="font-size: 12px;">${i18n.pick('正在加载历史走势...', 'Loading layer trends...')}</span>
-                        </div>
-                    </div>
-                    <div id="ai-layers-comparison-chart" style="width: 100%; height: 420px;">
-                        <div class="loading">${i18n.pick('加载中...', 'Loading...')}</div>
                     </div>
                 </div>
             </div>
 
-            <!-- 3. 产业估值与资本开支 (精简为 2 张客观数据卡) -->
-            <div id="sec-ai-valuation" class="market-section anchor-section" tabindex="-1">
+            <!-- 3. 大模型能力榜 (OpenRouter Benchmarks) -->
+            <div id="sec-ai-models" class="market-section anchor-section" tabindex="-1">
                 <div class="section-head">
                     <div class="section-head-title">
-                        <h3 class="subsection-title">${i18n.pick('产业估值与资本开支', 'Valuation & Hyperscaler CapEx')}</h3>
+                        <h3 class="subsection-title">${i18n.pick('大模型能力榜', 'AI Model Benchmarks')}</h3>
+                        <span class="comparison-date-badge" id="ai-bench-meta-badge">OpenRouter Benchmarks</span>
+                        <button type="button" class="info-btn" id="info-ai-models" title="${i18n.pick('榜单说明', 'Benchmark Notes')}"><i data-lucide="help-circle" width="14"></i></button>
+                    </div>
+                    <div class="period-pills" id="ai-bench-cat-pills">
+                        <button type="button" class="period-pill ${this._benchCategory === 'intelligence' ? 'active' : ''}" data-bench-cat="intelligence">${i18n.pick('综合智能', 'Intelligence')}</button>
+                        <button type="button" class="period-pill ${this._benchCategory === 'coding_agent' ? 'active' : ''}" data-bench-cat="coding_agent">${i18n.pick('编程 Agent', 'Coding Agent')}</button>
+                        <button type="button" class="period-pill ${this._benchCategory === 'finance' ? 'active' : ''}" data-bench-cat="finance">${i18n.pick('金融财会', 'Finance')}</button>
+                        <button type="button" class="period-pill ${this._benchCategory === 'gpqa' ? 'active' : ''}" data-bench-cat="gpqa">${i18n.pick('GPQA 科学', 'GPQA')}</button>
                     </div>
                 </div>
-                <div class="ai-grid-row">
-                    <div class="card ai-card-module">
-                        <div class="card-header" style="margin-bottom: 4px;">
-                            <div class="card-title"><i data-lucide="thermometer" width="16" style="vertical-align: middle;"></i> ${i18n.pick('AI 估值与折现温度计', 'AI Valuation & Discount Meter')}</div>
-                            <button type="button" class="info-btn" id="info-ai-bubble" title="${i18n.pick('温度计说明', 'Valuation Notes')}"><i data-lucide="help-circle" width="14"></i></button>
-                        </div>
-                        <div class="card-body" style="padding: 2px 6px 4px 6px; justify-content: space-between;">
-                            ${bubble_meter ? `
-                                <div class="svg-thermo-container" style="gap: 2px;">
-                                    ${renderThermoRow(i18n.pick('美国', 'US'), bubble_meter.us || {})}
-                                    ${renderThermoRow(i18n.pick('中国', 'China'), bubble_meter.cn || {})}
-                                </div>
-                                <div style="font-size: 10px; color: var(--text-tertiary); background: rgba(0,0,0,0.02); padding: 4px 8px; border-radius: 4px; text-align: center; border: 1px dashed var(--border-light); margin-top: 2px;">
-                                    ${i18n.pick(`折现锚定：10Y 美债收益率 ${data.us_10y_yield || 4.25}% · 动态折现中枢`, `Discount Anchor: 10Y Treasury Yield ${data.us_10y_yield || 4.25}%`)}
-                                </div>
-                            ` : `<div class="text-secondary">${i18n.pick('暂无估值数据', 'No valuation data')}</div>`}
-                        </div>
-                    </div>
-
-                    ${capex ? (() => {
-                        const qTotal = capex.quarterly_total_b;
-                        const aggFcf = capex.quarterly_fcf_total_b;
-                        const aggRatio = capex.capex_to_ocf_pct;
-                        const aggYoy = capex.yoy_growth_pct;
-                        const qBadge = capex.latest_quarter
-                            ? `SEC 10-Q · ${capex.latest_quarter}`
-                            : (i18n.isEn() ? 'SEC Filing Ref.' : (capex.benchmark_period || 'SEC 季报参考'));
-                        const defaultCompanies = [
-                            { symbol: 'AMZN', name_zh: '亚马逊 (AWS)', name_en: 'Amazon (AWS)', capex_b: capex.amzn_quarterly_capex_b, fcf_b: null, capex_to_ocf_pct: null, yoy_pct: null },
-                            { symbol: 'GOOGL', name_zh: '谷歌 (GCP)', name_en: 'Alphabet (GCP)', capex_b: capex.googl_quarterly_capex_b, fcf_b: null, capex_to_ocf_pct: null, yoy_pct: null },
-                            { symbol: 'MSFT', name_zh: '微软 (Azure)', name_en: 'Microsoft (Azure)', capex_b: capex.msft_quarterly_capex_b, fcf_b: null, capex_to_ocf_pct: null, yoy_pct: null },
-                            { symbol: 'META', name_zh: 'Meta (自建集群)', name_en: 'Meta Platforms', capex_b: capex.meta_quarterly_capex_b, fcf_b: null, capex_to_ocf_pct: null, yoy_pct: null }
-                        ];
-                        const list = Array.isArray(capex.companies) && capex.companies.length > 0 ? capex.companies : defaultCompanies;
-                        const fcfHtml = (aggFcf != null)
-                            ? `<span class="${aggFcf < 0 ? 'ai-capex-fcf-neg' : 'ai-capex-fcf-pos'} font-mono">${aggFcf >= 0 ? '+' : '-'}$${Math.abs(aggFcf).toFixed(1)}B</span>`
-                            : '--';
-                        const cardsHtml = list.map(c => {
-                            const cName = i18n.isEn() ? (c.name_en || c.symbol) : (c.name_zh || c.symbol);
-                            const cCapex = c.capex_b != null ? `$${Number(c.capex_b).toFixed(1)}B` : '--';
-                            const cRatio = c.capex_to_ocf_pct != null
-                                ? `<span class="ai-capex-ratio-tag font-mono ${c.capex_to_ocf_pct >= 100 ? 'is-over' : ''}">${c.capex_to_ocf_pct.toFixed(0)}% OCF</span>`
-                                : '';
-                            const cFcf = c.fcf_b != null
-                                ? `<span class="${c.fcf_b < 0 ? 'ai-capex-fcf-neg' : 'ai-capex-fcf-pos'} font-mono">FCF ${c.fcf_b >= 0 ? '+' : '-'}$${Math.abs(c.fcf_b).toFixed(1)}B</span>`
-                                : '';
-                            const cYoy = c.yoy_pct != null
-                                ? `<span class="font-mono">YoY ${c.yoy_pct >= 0 ? '+' : ''}${c.yoy_pct.toFixed(0)}%</span>`
-                                : '';
-                            return `
-                                <div class="ai-capex-item">
-                                    <div class="ai-capex-head-row">
-                                        <span class="ai-capex-company">${cName}</span>
-                                        ${cRatio}
-                                    </div>
-                                    <div class="ai-capex-val font-mono">${cCapex} <span style="font-size: 9.5px; font-weight: 500; color: var(--text-tertiary);">${i18n.pick('/季', '/Qtr')}</span></div>
-                                    <div class="ai-capex-meta-row">${cFcf}${cYoy}</div>
-                                </div>
-                            `;
-                        }).join('');
-
-                        return `
-                            <div class="card ai-card-module">
-                                <div class="card-header" style="margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
-                                    <div class="card-title">
-                                        <i data-lucide="bar-chart-3" width="16" style="vertical-align: middle;"></i> ${i18n.pick('四大云巨头 CapEx & FCF', 'Hyperscaler CapEx & FCF')}
-                                    </div>
-                                    <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
-                                        <span style="font-size: 10px; color: var(--text-tertiary); background: rgba(0,0,0,0.04); padding: 1px 6px; border-radius: 4px; white-space: nowrap;">${qBadge}</span>
-                                        <button type="button" class="info-btn" id="info-ai-capex" title="${i18n.pick('口径说明', 'CapEx Notes')}"><i data-lucide="help-circle" width="14"></i></button>
-                                    </div>
-                                </div>
-                                <div class="card-body" style="padding-top: 2px;">
-                                    <div class="ai-capex-summary-row">
-                                        <span>${i18n.pick('年化 CapEx:', 'Run Rate:')} <strong class="font-mono" style="color: var(--color-primary, #3b82f6);">$${capex.annual_run_rate_b}B</strong>${qTotal != null ? ` <span class="font-mono" style="font-size: 10.5px; color: var(--text-tertiary);">(${i18n.pick('单季', 'Q')} $${Number(qTotal).toFixed(1)}B)</span>` : ''}</span>
-                                        <span>${i18n.pick('合计 FCF:', 'Total FCF:')} ${fcfHtml}</span>
-                                        ${aggRatio != null ? `<span>${i18n.pick('占OCF:', 'CapEx/OCF:')} <strong class="font-mono ${aggRatio >= 100 ? 'ai-capex-fcf-neg' : ''}">${aggRatio}%</strong></span>` : ''}
-                                        ${aggYoy != null ? `<span>YoY <strong class="font-mono" style="color: var(--color-up, #ef4444);">+${aggYoy}%</strong></span>` : ''}
-                                    </div>
-                                    <div class="ai-capex-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                                        ${cardsHtml}
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                    })() : `<div class="card ai-card-module"><div class="card-header"><div class="card-title">${i18n.pick('CapEx 资本开支', 'Hyperscaler CapEx')}</div></div><div class="card-body text-secondary">${i18n.pick('暂无数据', 'No data')}</div></div>`}
+                <div class="card ai-bench-card" id="ai-bench-card">
+                    <div class="ai-bench-empty">${i18n.pick('正在加载 OpenRouter 能力榜...', 'Loading OpenRouter benchmarks...')}</div>
                 </div>
             </div>
         `;
@@ -1033,11 +1096,14 @@ class AIMarketController {
 
         this.renderLayerTiles(layers);
         this.bindComparisonEvents();
-        this.bindLayersPeriodEvents(layers);
+        this.bindBenchmarkEvents();
         this.bindInfoButtons(data);
 
         if (this._layersComparison) {
             this.syncComparisonUI();
+        }
+        if (this._benchmarks) {
+            this.renderBenchmarks();
         }
 
         if (window.lucide) {
@@ -1061,19 +1127,19 @@ class AIMarketController {
                 const defaultWeights = isEn ? [
                     { layer: 'L0 Power & Grid', weight: '10%', targets: 'GEV, CEG, VST, ETN' },
                     { layer: 'L1 Compute & Silicon', weight: '25%', targets: 'NVDA, AMD, AVGO, ARM, MRVL' },
-                    { layer: 'L2 Memory / Foundry / Net', weight: '20%', targets: 'MU, TSM, ASML, ANET' },
+                    { layer: 'L2 Memory / Foundry / Net', weight: '20%', targets: 'MU, TSM, ASML, ANET, SK Hynix, Samsung, Kioxia, SNDK' },
                     { layer: 'L3 Servers & Cooling', weight: '15%', targets: 'SMCI, DELL, VRT' },
-                    { layer: 'L4 Cloud Hyperscalers', weight: '10%', targets: 'MSFT, GOOGL, AMZN, META, ORCL' },
-                    { layer: 'L5 Software & Agents', weight: '10%', targets: 'PLTR, NOW, CRM' },
-                    { layer: 'L6 China A-Share Core', weight: '10%', targets: 'Cambricon, Hygon, Innolight, Eoptolink, Foxconn Ind., Inspur, Victory Giant, iFlytek' }
+                    { layer: 'L4 Cloud & Hyperscale', weight: '10%', targets: 'MSFT, GOOGL, AMZN, META, ORCL, SPCX' },
+                    { layer: 'L5 Models & AI Software', weight: '10%', targets: 'ANT, PLTR, NOW, CRM' },
+                    { layer: 'L6 China A-Share Core', weight: '10%', targets: 'Cambricon, Hygon, Innolight, Eoptolink, Foxconn Ind., Inspur, Victory Giant, iFlytek, CXMT' }
                 ] : [
                     { layer: 'L0 能源电力', weight: '10%', targets: 'GEV, CEG, VST, ETN' },
                     { layer: 'L1 算力芯片', weight: '25%', targets: 'NVDA, AMD, AVGO, ARM, MRVL' },
-                    { layer: 'L2 存储代工与互联', weight: '20%', targets: 'MU, TSM, ASML, ANET' },
+                    { layer: 'L2 存储代工与互联', weight: '20%', targets: 'MU, TSM, ASML, ANET, SK海力士, 三星电子, 铠侠, 闪迪' },
                     { layer: 'L3 服务器与液冷基建', weight: '15%', targets: 'SMCI, DELL, VRT' },
-                    { layer: 'L4 云计算四大巨头', weight: '10%', targets: 'MSFT, GOOGL, AMZN, META, ORCL' },
-                    { layer: 'L5 软件应用', weight: '10%', targets: 'PLTR, NOW, CRM' },
-                    { layer: 'L6 A股核心标的', weight: '10%', targets: '寒武纪, 海光, 旭创, 新易盛, 工业富联, 浪潮, 胜宏, 讯飞' }
+                    { layer: 'L4 云计算与超算', weight: '10%', targets: 'MSFT, GOOGL, AMZN, META, ORCL, SPCX' },
+                    { layer: 'L5 模型与软件', weight: '10%', targets: 'ANT, PLTR, NOW, CRM' },
+                    { layer: 'L6 A股核心标的', weight: '10%', targets: '寒武纪, 海光, 旭创, 新易盛, 工业富联, 浪潮, 胜宏, 讯飞, 长鑫科技' }
                 ];
                 const weightsList = (!isEn && exp.weights && exp.weights.length > 0) ? exp.weights : defaultWeights;
 
@@ -1111,31 +1177,6 @@ class AIMarketController {
             };
         }
 
-        const compBtn = document.getElementById('info-ai-comparison');
-        if (compBtn) {
-            compBtn.onclick = (e) => {
-                e.stopPropagation();
-                const bodyHtml = isEn ? `
-                    <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary); line-height: 1.55;">
-                        <p style="margin: 0 0 6px 0;">Compares cumulative equal-weighted returns across all 7 AI supply-chain layers (L0–L6) against Nasdaq 100 (<strong>QQQ</strong>).</p>
-                        <ul style="margin: 6px 0 0 18px; padding: 0; color: var(--text-secondary); font-size: 11.5px;">
-                            <li>Uses forward-adjusted daily close prices to normalize stock splits and dividends.</li>
-                            <li>Each layer is rebased to 0.00% at the selected period start date (1M / 3M / 6M / YTD / 1Y).</li>
-                            <li>US &amp; China holiday gaps are forward-filled across the unified trading calendar.</li>
-                        </ul>
-                    </div>` : `
-                    <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary); line-height: 1.55;">
-                        <p style="margin: 0 0 6px 0;">对比 AI 产业链 L0–L6 各层等权归一化累计收益率，并以 <strong>纳指100 (QQQ)</strong> 作为基准参照。</p>
-                        <ul style="margin: 6px 0 0 18px; padding: 0; color: var(--text-secondary); font-size: 11.5px;">
-                            <li>底层采用前复权日线收盘价，消除拆股与分红带来的价格跳变。</li>
-                            <li>以所选周期起点为 0.00%，直观对比近 1 月 / 3 月 / 半年 / 今年以来 / 近 1 年谁在领涨与轮动。</li>
-                            <li>中美市场节假日休市自动前向填充对齐，确保曲线连续可比。</li>
-                        </ul>
-                    </div>`;
-                utils.showInfoModal(isEn ? 'AI Layer Performance Notes' : 'AI 产业链各层走势对比说明', bodyHtml);
-            };
-        }
-
         const bubbleBtn = document.getElementById('info-ai-bubble');
         if (bubbleBtn) {
             bubbleBtn.onclick = (e) => {
@@ -1154,33 +1195,6 @@ class AIMarketController {
             };
         }
 
-        const capexBtn = document.getElementById('info-ai-capex');
-        if (capexBtn) {
-            capexBtn.onclick = (e) => {
-                e.stopPropagation();
-                const bodyHtml = isEn ? `
-                    <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary); line-height: 1.55;">
-                        <p style="margin: 0 0 6px 0;">Automatically pulled from the official <strong>SEC EDGAR CompanyFacts XBRL API</strong> (10-Q / 10-K filings) for Amazon, Alphabet, Microsoft, and Meta.</p>
-                        <ul style="margin: 6px 0 0 18px; padding: 0; color: var(--text-secondary); font-size: 11.5px;">
-                            <li><strong>FCF = Operating Cash Flow (OCF) − CapEx</strong></li>
-                            <li><strong>CapEx/OCF &gt; 100%</strong> means quarterly capital spending exceeds operating cash flow (negative FCF — requires cash reserves or debt financing).</li>
-                            <li>Standalone quarters are derived from cumulative YTD/FY filings when needed (e.g. 9M − 6M for Q3).</li>
-                            <li>Cached 24h and refreshes automatically after new quarterly filings.</li>
-                        </ul>
-                    </div>` : `
-                    <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary); line-height: 1.55;">
-                        <p style="margin: 0 0 6px 0;">数据直连官方 <strong>SEC EDGAR CompanyFacts (10-Q / 10-K XBRL)</strong> 接口自动提取，覆盖亚马逊、谷歌、微软、Meta 最新季度财报。</p>
-                        <ul style="margin: 6px 0 0 18px; padding: 0; color: var(--text-secondary); font-size: 11.5px;">
-                            <li><strong>自由现金流 FCF = 经营现金流 (OCF) − 资本开支 (CapEx)</strong></li>
-                            <li><strong>CapEx/OCF &gt; 100%</strong> 表示当季资本开支已超过主业经营现金流（自由现金流转负，需动用账面现金或举债支撑扩张）。</li>
-                            <li>对于仅披露累计口径的公司，系统自动通过相邻期末差值（如 9M − 6M）拆出精确单季值。</li>
-                            <li>24 小时热缓存，新财报披露后自动更新。</li>
-                        </ul>
-                    </div>`;
-                utils.showInfoModal(isEn ? 'Hyperscaler CapEx & FCF Notes' : '四大云巨头 CapEx & FCF 口径说明', bodyHtml);
-            };
-        }
-
         const layersBtn = document.getElementById('info-ai-layers');
         if (layersBtn) {
             layersBtn.onclick = (e) => {
@@ -1191,28 +1205,59 @@ class AIMarketController {
                         <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11px;">
                             <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L0 Power &amp; Grid</strong>: GEV, CEG, VST, ETN.</div>
                             <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L1 Compute &amp; Silicon</strong>: NVDA, AMD, AVGO, ARM, MRVL, SMH, SOXX.</div>
-                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L2 Memory, Foundry &amp; Net</strong>: MU, TSM, ASML, ANET.</div>
+                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L2 Memory, Foundry &amp; Net</strong>: MU, TSM, ASML, ANET, SK Hynix, Samsung, Kioxia, SNDK.</div>
                             <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L3 Servers &amp; Liquid Cooling</strong>: SMCI, VRT, DELL.</div>
-                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L4 Cloud Hyperscalers</strong>: MSFT, GOOGL, AMZN, META, ORCL.</div>
-                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L5 AI Software &amp; Agents</strong>: PLTR, NOW, CRM.</div>
-                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L6 China A-Share Core</strong>: Cambricon, Hygon, Innolight, Eoptolink, Foxconn Ind., Inspur, Victory Giant, iFlytek.</div>
+                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L4 Cloud &amp; Hyperscale</strong>: MSFT, GOOGL, AMZN, META, ORCL, SPCX.</div>
+                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L5 Models &amp; AI Software</strong>: ANT, PLTR, NOW, CRM.</div>
+                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L6 China A-Share Core</strong>: Cambricon, Hygon, Innolight, Eoptolink, Foxconn Ind., Inspur, Victory Giant, iFlytek, CXMT.</div>
                         </div>
-                        <div style="margin-top: 8px; font-size: 10.5px; color: var(--text-tertiary);">Use the horizon switcher (1D / 5D / 20D / YTD / 1Y) to inspect equal-weighted layer averages and individual forward-adjusted stock returns.</div>
+                        <div style="margin-top: 8px; font-size: 10.5px; color: var(--text-tertiary); line-height: 1.5;">
+                            Compares cumulative equal-weighted returns (forward-adjusted daily close, rebased to 0.00% at period start; US/CN holiday gaps forward-filled) against <strong>QQQ</strong>. Click a card to toggle its curve, or click <strong>Details</strong> for 1D/5D/20D/YTD/1Y ticker tables.
+                        </div>
                     </div>` : `
                     <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary);">
                         <div style="font-weight: 600; font-size: 12px; margin-bottom: 6px;">AI 产业链 7 层结构 (L0–L6)：</div>
                         <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11px;">
                             <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L0 能源电力基建</strong>：GEV、CEG、VST、ETN。</div>
                             <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L1 算力芯片与架构</strong>：NVDA、AMD、AVGO、ARM、MRVL、SMH、SOXX。</div>
-                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L2 存储代工与互联</strong>：MU、TSM、ASML、ANET。</div>
+                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L2 存储代工与互联</strong>：MU、TSM、ASML、ANET、SK海力士、三星电子、铠侠、闪迪。</div>
                             <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L3 服务器与液冷基建</strong>：SMCI、VRT、DELL。</div>
-                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L4 云计算巨头</strong>：MSFT、GOOGL、AMZN、META、ORCL。</div>
-                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L5 软件与 Agent 应用</strong>：PLTR、NOW、CRM。</div>
-                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L6 A股核心龙头</strong>：寒武纪、海光信息、中际旭创、新易盛、工业富联、浪潮信息、胜宏科技、科大讯飞。</div>
+                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L4 云计算与超算</strong>：MSFT、GOOGL、AMZN、META、ORCL、SPCX。</div>
+                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L5 模型与软件</strong>：ANT、PLTR、NOW、CRM。</div>
+                            <div style="padding: 5px 8px; background: rgba(255,255,255,0.03); border-radius: 4px;"><strong style="color: var(--color-primary, #3b82f6);">L6 A股核心龙头</strong>：寒武纪、海光信息、中际旭创、新易盛、工业富联、浪潮信息、胜宏科技、科大讯飞、长鑫科技。</div>
                         </div>
-                        <div style="margin-top: 8px; font-size: 10.5px; color: var(--text-tertiary);">支持切换「当日 / 5日 / 20日 / 今年以来 / 近1年」查看各层等权均值与成分股前复权涨跌幅。</div>
+                        <div style="margin-top: 8px; font-size: 10.5px; color: var(--text-tertiary); line-height: 1.5;">
+                            底层采用前复权日线收盘价（以所选周期起点归零对比，中美休市日自动前向填充），并以 <strong>纳指100 (QQQ)</strong> 为基准。点击卡片切换曲线显隐，点击「明细」查看成分股 1D/5D/20D/YTD/1Y 涨跌与估值。
+                        </div>
                     </div>`;
-                utils.showInfoModal(isEn ? '7-Layer AI Supply Chain Breakdown' : 'AI 产业链 7 层拆解说明', bodyHtml);
+                utils.showInfoModal(isEn ? 'AI 7-Layer Trends & Breakdown' : 'AI 产业链 7 层走势与拆解说明', bodyHtml);
+            };
+        }
+
+        const modelsBtn = document.getElementById('info-ai-models');
+        if (modelsBtn) {
+            modelsBtn.onclick = (e) => {
+                e.stopPropagation();
+                const bodyHtml = isEn ? `
+                    <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary); line-height: 1.55;">
+                        <p style="margin: 0 0 6px 0;">Powered by the official <strong>OpenRouter Benchmarks API</strong> (<code>/api/v1/benchmarks</code>, CC BY 4.0), combining Artificial Analysis indices and OpenRouter's own GPQA Diamond evaluations.</p>
+                        <ul style="margin: 6px 0 0 18px; padding: 0; color: var(--text-secondary); font-size: 11.5px;">
+                            <li><strong>Intelligence / Coding Agent / Finance</strong>: Artificial Analysis index scores, deduplicated to each model's best evaluated configuration.</li>
+                            <li><strong>GPQA</strong>: OpenRouter's live GPQA Diamond accuracy median across providers, alongside average cost per task.</li>
+                            <li><strong>7D Tokens</strong>: Real paid usage volume from OpenRouter <code>/datasets/rankings-daily</code> (trailing 7 days).</li>
+                            <li>Cached 6 hours with 7-day stale fallback.</li>
+                        </ul>
+                    </div>` : `
+                    <div class="ai-info-modal" style="white-space: normal; font-size: 12px; color: var(--text-primary); line-height: 1.55;">
+                        <p style="margin: 0 0 6px 0;">数据直连官方 <strong>OpenRouter Benchmarks API</strong>（<code>/api/v1/benchmarks</code>，CC BY 4.0），汇聚 Artificial Analysis 评测指数与 OpenRouter 自跑 GPQA Diamond 科学推理榜单。</p>
+                        <ul style="margin: 6px 0 0 18px; padding: 0; color: var(--text-secondary); font-size: 11.5px;">
+                            <li><strong>综合智能 / 编程 Agent / 金融财会</strong>：取自 Artificial Analysis 指数，同一模型按最高配置成绩去重排名。</li>
+                            <li><strong>GPQA 科学</strong>：OpenRouter 自跑 GPQA Diamond 跨供应商准确率中位数及单题平均成本。</li>
+                            <li><strong>7日调用</strong>：叠加 OpenRouter <code>/datasets/rankings-daily</code> 近 7 日真实付费调用 Token 量。</li>
+                            <li>6 小时热缓存 + 7 天陈旧兜底。</li>
+                        </ul>
+                    </div>`;
+                utils.showInfoModal(isEn ? 'AI Model Benchmarks Notes' : '大模型能力榜说明', bodyHtml);
             };
         }
 
