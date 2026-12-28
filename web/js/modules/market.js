@@ -751,6 +751,17 @@ class WesternMarketController {
                 const inst = echarts.getInstanceByDom(chartEl);
                 if (inst) inst.dispose();
             }
+            const opener = dialog._openerEl;
+            const openedByKeyboard = dialog._openedByKeyboard;
+            dialog._openerEl = null;
+            dialog._openedByKeyboard = false;
+            if (!openedByKeyboard && opener && typeof opener.blur === 'function') {
+                const clearRing = () => {
+                    if (document.activeElement === opener) opener.blur();
+                };
+                clearRing();
+                queueMicrotask(clearRing);
+            }
         });
 
         // Safari fallback for closedby="any" light-dismiss
@@ -856,6 +867,11 @@ class WesternMarketController {
         }
 
         utils.renderSkeleton('fx-dialog-chart', 'chart');
+        const opener = document.activeElement;
+        dialog._openerEl = opener;
+        dialog._openedByKeyboard = Boolean(
+            opener && typeof opener.matches === 'function' && opener.matches(':focus-visible')
+        );
         if (!dialog.open) dialog.showModal();
         if (window.lucide) lucide.createIcons();
 
