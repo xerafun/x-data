@@ -934,28 +934,14 @@ class Sec13FController {
     }
 
     openHoldingsModal(managerId) {
-        let overlay = document.getElementById('sec13f-modal');
-        if (!overlay) {
-            overlay = document.createElement('div');
-            overlay.id = 'sec13f-modal';
-            overlay.className = 'qdii-modal-overlay';
-            document.body.appendChild(overlay);
-
-            overlay.onclick = (e) => {
-                if (e.target === overlay) this.closeHoldingsModal();
-            };
-
-            overlay.addEventListener('touchmove', (e) => {
-                if (e.target === overlay) {
-                    e.preventDefault();
-                }
-            }, { passive: false });
-
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && overlay.classList.contains('active')) {
-                    this.closeHoldingsModal();
-                }
-            });
+        let dialog = document.getElementById('sec13f-modal');
+        if (!dialog) {
+            dialog = document.createElement('dialog');
+            dialog.id = 'sec13f-modal';
+            dialog.className = 'app-dialog app-dialog--lg';
+            dialog.setAttribute('closedby', 'any');
+            dialog.setAttribute('aria-labelledby', 'sec13f-dialog-title');
+            document.body.appendChild(dialog);
         }
 
         const entry = this.managerCache.get(managerId);
@@ -1004,24 +990,28 @@ class Sec13FController {
                 { symbol: "USD_CASH", name: "美元现金等价物", role: "流动性防线", color: "#64748b", weight: 20.0, desc: "无风险美元短期国债/SOFR恒定复利安全垫 (年化 ~4.8%)，暴跌时的机动弹药" }
             ];
 
-            overlay.innerHTML = `
-                <div class="qdii-modal-card holdings-modal-card">
-                    <div class="qdii-modal-header" style="padding: 12px 16px;">
-                        <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
-                            <img class="holdings-avatar holdings-avatar--modal" src="img/avatars/xerafun.png" alt="${isEn ? '5×20% Equal-Weight Model' : '五等分等权参考模型'}" onerror="this.style.display='none'">
-                            <div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
-                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                    <span style="font-size: 15px; font-weight: 800; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.3px;">${isEn ? '5×20% Equal-Weight Model' : '五等分等权参考模型'}</span>
-                                    <span style="font-size: 10px; background: rgba(37,99,235,0.12); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37,99,235,0.25); padding: 1px 6px; border-radius: 4px; font-weight: 700;">${isEn ? 'USD Denominated' : 'USD 纯美元持仓'}</span>
-                                </div>
-                                <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${isEn ? '5×20% Quantitative Reference Benchmark · Not Investment Advice' : '5×20% 历史量化研究对照 · 非投资建议'}</span>
+            dialog.innerHTML = `
+                <div class="app-dialog-header">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+                        <img class="holdings-avatar holdings-avatar--modal" src="img/avatars/xerafun.png" alt="${isEn ? '5×20% Equal-Weight Model' : '五等分等权参考模型'}" onerror="this.style.display='none'">
+                        <div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                <h1 id="sec13f-dialog-title" class="app-dialog-title" style="font-size: 15px; font-weight: 800; letter-spacing: -0.3px;">${isEn ? '5×20% Equal-Weight Model' : '五等分等权参考模型'}</h1>
+                                <span style="font-size: 10px; background: rgba(37,99,235,0.12); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37,99,235,0.25); padding: 1px 6px; border-radius: 4px; font-weight: 700; white-space: nowrap;">${isEn ? 'USD Denominated' : 'USD 纯美元持仓'}</span>
                             </div>
+                            <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${isEn ? '5×20% Quantitative Reference Benchmark · Not Investment Advice' : '5×20% 历史量化研究对照 · 非投资建议'}</span>
                         </div>
-                        <button class="qdii-modal-close" aria-label="${isEn ? 'Close' : '关闭'}">&times;</button>
                     </div>
+                    <form method="dialog">
+                        <button type="submit" class="app-dialog-close" aria-label="${isEn ? 'Close' : '关闭'}" title="${isEn ? 'Close' : '关闭'}">
+                            <i data-lucide="x" width="18"></i>
+                        </button>
+                    </form>
+                </div>
 
+                <div class="app-dialog-body">
                     <div class="holdings-modal-meta">
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap;">
                             <span>${isEn ? 'Currency' : '计价货币'} <b style="color: var(--accent-blue, #2563eb);">${isEn ? 'USD' : 'USD (美元)'}</b></span>
                             <span style="color: var(--border-light);">·</span>
                             <span>${isEn ? 'Structure' : '组合架构'} <b>${isEn ? '5×20% Equal-Weight' : '5大类等权 (5×20%)'}</b></span>
@@ -1036,18 +1026,16 @@ class Sec13FController {
                         </div>
                     </div>
 
-                    <div class="holdings-modal-scroll" style="padding: 12px 14px;">
-                        <!-- 五等分视觉色彩条 -->
-                        <div style="margin-bottom: 14px;">
-                            <div style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 3px; margin-bottom: 8px;">
-                                ${pillars.map(p => `<div style="flex: 1; background: ${p.color}; border-radius: 2px;" title="${p.name} 20%"></div>`).join('')}
-                            </div>
-                            <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); flex-wrap: wrap; gap: 6px;">
-                                ${pillars.map(p => `<span style="display: flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: ${p.color};"></span>${p.name} <b>20%</b></span>`).join('')}
-                            </div>
+                    <div>
+                        <div style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 3px; margin-bottom: 8px;">
+                            ${pillars.map(p => `<div style="flex: 1; background: ${p.color}; border-radius: 2px;" title="${p.name} 20%"></div>`).join('')}
                         </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); flex-wrap: wrap; gap: 6px;">
+                            ${pillars.map(p => `<span style="display: flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: ${p.color};"></span>${p.name} <b>20%</b></span>`).join('')}
+                        </div>
+                    </div>
 
-                        <!-- 5大资产基石详细列表 -->
+                    <div>
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                             <div style="font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 5px;">
                                 <i data-lucide="layers" style="width: 13px; height: 13px;"></i>
@@ -1055,175 +1043,186 @@ class Sec13FController {
                             </div>
                             <span style="font-size: 0.7rem; color: var(--text-tertiary);">${isEn ? 'Total:' : '总权重:'} <strong style="color: var(--text-primary); font-family: monospace;">100.0%</strong></span>
                         </div>
-                        <table class="qdii-holding-table" style="margin-bottom: 14px;">
+                        <table class="qdii-holding-table sec13f-holding-table">
                             <thead>
                                 <tr>
-                                    <th style="width: 24px; text-align: center;">#</th>
-                                    <th>${isEn ? 'Asset Class / Underlying' : '大类资产 / 底层标的'}</th>
-                                    <th style="width: 80px; text-align: center;">${isEn ? 'Role' : '角色定位'}</th>
-                                    <th style="width: 65px; text-align: right;">${isEn ? 'Weight' : '配置权重'}</th>
+                                    <th class="sec13f-col-rank" style="width: 24px; text-align: center;">#</th>
+                                    <th class="sec13f-col-name">${isEn ? 'Asset Class / Underlying' : '大类资产 / 底层标的'}</th>
+                                    <th class="sec13f-col-qoq" style="width: 84px; text-align: center;">${isEn ? 'Role' : '角色定位'}</th>
+                                    <th class="sec13f-col-weight" style="width: 72px; text-align: right;">${isEn ? 'Weight' : '配置权重'}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 ${pillars.map((p, idx) => `
                                     <tr>
-                                        <td style="width: 24px; text-align: center; font-weight: bold; color: var(--text-secondary); font-size: 0.78rem;">${idx + 1}</td>
-                                        <td>
-                                            <div style="font-size: 0.84rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
-                                                <span style="width: 8px; height: 8px; border-radius: 2px; background: ${p.color};"></span>
+                                        <td class="sec13f-col-rank" style="width: 24px; text-align: center; font-weight: bold; color: var(--text-secondary); font-size: 0.78rem;">${idx + 1}</td>
+                                        <td class="sec13f-col-name">
+                                            <div class="sec13f-name-top" style="font-size: 0.84rem; font-weight: 700; color: var(--text-primary);">
+                                                <span class="sec13f-rank-inline">${idx + 1}</span>
+                                                <span style="width: 8px; height: 8px; border-radius: 2px; background: ${p.color}; flex-shrink: 0;"></span>
                                                 <span>${p.name}</span>
-                                                <span style="font-size: 0.68rem; font-family: monospace; background: var(--bg-subtle); border: 1px solid var(--border-light); padding: 0 4px; border-radius: 3px; color: var(--text-secondary);">${p.symbol}</span>
+                                                <span class="holding-market-badge" style="background: var(--bg-subtle); border-color: var(--border-light); color: var(--text-secondary); font-family: monospace;">${p.symbol}</span>
                                             </div>
-                                            <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px; line-height: 1.3;">${p.desc}</div>
+                                            <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px; line-height: 1.35;">${p.desc}</div>
                                         </td>
-                                        <td style="width: 80px; text-align: center;">
+                                        <td class="sec13f-col-qoq" style="width: 84px; text-align: center;">
                                             <span style="font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; font-weight: 600; background: var(--bg-subtle); border: 1px solid var(--border-light); color: var(--text-primary); white-space: nowrap;">${p.role}</span>
                                         </td>
-                                        <td style="width: 65px; text-align: right; font-weight: 800; font-family: monospace; font-size: 0.88rem; color: var(--text-primary);">${p.weight.toFixed(1)}%</td>
+                                        <td class="sec13f-col-weight" style="width: 72px; text-align: right; font-weight: 800; font-family: monospace; font-size: 0.88rem; color: var(--text-primary);">
+                                            <div class="sec13f-weight-cell">
+                                                <span>${p.weight.toFixed(1)}%</span>
+                                                <span class="sec13f-mobile-qoq" style="font-family: var(--font-sans); font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; background: var(--bg-subtle); border: 1px solid var(--border-light); color: var(--text-secondary); font-weight: 600; white-space: nowrap;">${p.role}</span>
+                                            </div>
+                                        </td>
                                     </tr>
                                 `).join('')}
                             </tbody>
                         </table>
+                    </div>
 
-                        <!-- 美股前10大巨头穿透样本 (均衡各 2%) -->
-                        <div style="border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 12px; background: var(--bg-subtle);">
-                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 4px;">
-                                <div style="font-size: 0.76rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 5px;">
-                                    <i data-lucide="award" style="width: 12px; height: 12px; color: var(--accent-blue, #2563eb);"></i>
-                                    <span>${isEn ? 'US Top 10 Mega-Cap Sample (2.0% Each · USD)' : '美股前10大巨头穿透样本 (均衡各 2.0% · 纯美元)'}</span>
-                                </div>
-                                <span style="font-size: 0.7rem; color: var(--text-secondary);">${isEn ? 'Mega-Cap Leaders' : '顶流垄断龙头 Alpha 超额'}</span>
+                    <div style="border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 12px; background: var(--bg-subtle);">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 4px;">
+                            <div style="font-size: 0.76rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 5px;">
+                                <i data-lucide="award" style="width: 12px; height: 12px; color: var(--accent-blue, #2563eb);"></i>
+                                <span>${isEn ? 'US Top 10 Mega-Cap Sample (2.0% Each · USD)' : '美股前10大巨头穿透样本 (均衡各 2.0% · 纯美元)'}</span>
                             </div>
-                            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px;">
-                                ${top10MegaCaps.map((f, i) => `
-                                    <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 4px; padding: 6px 9px; display: flex; align-items: center; justify-content: space-between; font-size: 0.73rem;">
-                                        <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
-                                            <span style="font-family: monospace; font-size: 10px; font-weight: 700; color: var(--text-tertiary); width: 14px;">${i + 1}</span>
-                                            <div style="display: flex; flex-direction: column; min-width: 0;">
-                                                <div style="display: flex; align-items: center; gap: 4px;">
-                                                    <span style="font-weight: 700; color: var(--text-primary); font-family: var(--font-mono); font-size: 11px;">${f.symbol}</span>
-                                                    <span style="color: var(--text-secondary); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px;" title="${f.name}">${f.name}</span>
-                                                </div>
-                                                <span style="font-size: 9px; color: var(--text-tertiary);">${f.sector}</span>
+                            <span style="font-size: 0.7rem; color: var(--text-secondary);">${isEn ? 'Mega-Cap Leaders' : '顶流垄断龙头 Alpha 超额'}</span>
+                        </div>
+                        <div class="sec13f-megacap-grid">
+                            ${top10MegaCaps.map((f, i) => `
+                                <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 6px; padding: 6px 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.73rem; min-width: 0;">
+                                    <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+                                        <span style="font-family: monospace; font-size: 10px; font-weight: 700; color: var(--text-tertiary); width: 14px; flex-shrink: 0;">${i + 1}</span>
+                                        <div style="display: flex; flex-direction: column; min-width: 0;">
+                                            <div style="display: flex; align-items: center; gap: 4px; min-width: 0;">
+                                                <span style="font-weight: 700; color: var(--text-primary); font-family: var(--font-mono); font-size: 11px; flex-shrink: 0;">${f.symbol}</span>
+                                                <span style="color: var(--text-secondary); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${f.name}">${f.name}</span>
                                             </div>
-                                        </div>
-                                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 1px;">
-                                            <span class="font-mono" style="font-weight: 700; color: var(--color-up, #ef4444); white-space: nowrap;">+${Number(f.return_1y || 0).toFixed(1)}%</span>
-                                            <span style="font-size: 9px; color: var(--text-tertiary); font-family: var(--font-mono);">2.0%</span>
+                                            <span style="font-size: 9px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${f.sector}</span>
                                         </div>
                                     </div>
-                                `).join('')}
-                            </div>
+                                    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0;">
+                                        <span class="font-mono" style="font-weight: 700; color: var(--color-up, #ef4444); white-space: nowrap;">+${Number(f.return_1y || 0).toFixed(1)}%</span>
+                                        <span style="font-size: 9px; color: var(--text-tertiary); font-family: var(--font-mono);">2.0%</span>
+                                    </div>
+                                </div>
+                            `).join('')}
                         </div>
                     </div>
                 </div>
             `;
         } else {
             const disp = this.getEntityDisplay(manager);
-            overlay.innerHTML = `
-            <div class="qdii-modal-card holdings-modal-card">
-                <div class="qdii-modal-header" style="padding: 12px 16px;">
+            dialog.innerHTML = `
+                <div class="app-dialog-header">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
                         <img class="holdings-avatar holdings-avatar--modal" src="${disp.avatarUrl}" alt="${disp.manager}" onerror="this.style.display='none'">
                         <div style="display: flex; flex-direction: column; min-width: 0; gap: 1px;">
-                            <span style="font-size: 15px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${disp.shortInstitution}</span>
+                            <h1 id="sec13f-dialog-title" class="app-dialog-title" style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${disp.shortInstitution}</h1>
                             <span style="font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${disp.manager}</span>
                         </div>
                     </div>
-                    <button class="qdii-modal-close" aria-label="${i18n.pick('关闭', 'Close')}">&times;</button>
+                    <form method="dialog">
+                        <button type="submit" class="app-dialog-close" aria-label="${i18n.pick('关闭', 'Close')}" title="${i18n.pick('关闭', 'Close')}">
+                            <i data-lucide="x" width="18"></i>
+                        </button>
+                    </form>
                 </div>
 
-                <div class="holdings-modal-meta">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <span>${i18n.pick('规模', 'AUM')} <b>${this.formatMoney(manager.total_value)}</b></span>
-                        <span style="color: var(--border-light);">·</span>
-                        <span>CR10 <b>${manager.cr10}%</b></span>
-                        <span style="color: var(--border-light);">·</span>
-                        <span>${i18n.pick('持股', 'Positions')} <b>${i18n.pick(`${manager.holding_count}只`, `${manager.holding_count}`)}</b></span>
-                        <span style="color: var(--border-light);">·</span>
-                        <span><b>${(window.i18n && window.i18n.isEn() && manager.filing_date === '每日实时更新') ? 'Daily Live' : manager.filing_date}</b></span>
-                        ${/^\d+$/.test(String(manager.cik || '')) ? (() => {
-                            const cikInt = parseInt(manager.cik, 10);
-                            const acc = String(manager.accession || '').trim();
-                            const secUrl = acc && /^[\d-]+$/.test(acc)
-                                ? `https://www.sec.gov/Archives/edgar/data/${cikInt}/${acc.replace(/-/g, '')}/${acc}-index.htm`
-                                : `https://www.sec.gov/edgar/browse/?CIK=${String(manager.cik).padStart(10, '0')}`;
-                            return `<a href="${secUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue, #2563eb); text-decoration: none; font-weight: 600; font-size: 11.5px; display: inline-flex; align-items: center; gap: 2px;">${i18n.pick('SEC 原文 ↗', 'SEC Filing ↗')}</a>`;
-                        })() : ''}
-                        ${manager.filing_note ? `
-                            <span style="color: var(--text-secondary); font-size: 11px; font-family: var(--font-sans); margin-left: 2px;">
-                                (${(() => {
-                                    if (!(window.i18n && window.i18n.isEn())) return manager.filing_note;
-                                    if (manager.id === 'aschenbrenner') return 'SEC Q3 2026 on record (incl. call options; excl. private / Q4 IPO stakes)';
-                                    if (manager.id === 'burry') return 'Latest SEC filing on record · No 2026 13F-HR above $100M threshold';
-                                    return /[\u4e00-\u9fa5]/.test(manager.filing_note) ? 'Latest SEC 13F-HR on record' : manager.filing_note;
-                                })()})
-                            </span>
-                        ` : (manager.id === 'burry' ? `
-                            <span style="color: var(--text-secondary); font-size: 11px; font-family: var(--font-sans); margin-left: 2px;">
-                                (${i18n.pick('SEC官方最新在册 · 该机构2026年未达1亿美元法定申报门槛或已清仓美股多头', 'Latest SEC filing on record · No 2026 13F-HR above $100M threshold')})
-                            </span>
-                        ` : '')}
-                    </div>
-                </div>
-
-                <div class="holdings-modal-scroll" style="padding: 12px 14px;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                        <div style="font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 5px;">
-                            <i data-lucide="layers" style="width: 13px; height: 13px;"></i>
-                            <span>${holdings.length <= 10 ? i18n.pick('前十大重仓明细', 'Top Holdings') : i18n.pick('全景持仓明细', 'All Holdings')}</span>
+                <div class="app-dialog-body">
+                    <div class="holdings-modal-meta">
+                        <div style="display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap;">
+                            <span>${i18n.pick('规模', 'AUM')} <b>${this.formatMoney(manager.total_value)}</b></span>
+                            <span style="color: var(--border-light);">·</span>
+                            <span>CR10 <b>${manager.cr10}%</b></span>
+                            <span style="color: var(--border-light);">·</span>
+                            <span>${i18n.pick('持股', 'Positions')} <b>${i18n.pick(`${manager.holding_count}只`, `${manager.holding_count}`)}</b></span>
+                            <span style="color: var(--border-light);">·</span>
+                            <span><b>${(window.i18n && window.i18n.isEn() && manager.filing_date === '每日实时更新') ? 'Daily Live' : manager.filing_date}</b></span>
+                            ${/^\d+$/.test(String(manager.cik || '')) ? (() => {
+                                const cikInt = parseInt(manager.cik, 10);
+                                const acc = String(manager.accession || '').trim();
+                                const secUrl = acc && /^[\d-]+$/.test(acc)
+                                    ? `https://www.sec.gov/Archives/edgar/data/${cikInt}/${acc.replace(/-/g, '')}/${acc}-index.htm`
+                                    : `https://www.sec.gov/edgar/browse/?CIK=${String(manager.cik).padStart(10, '0')}`;
+                                return `<a href="${secUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue, #2563eb); text-decoration: none; font-weight: 600; font-size: 11.5px; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;">${i18n.pick('SEC 原文 ↗', 'SEC Filing ↗')}</a>`;
+                            })() : ''}
+                            ${manager.filing_note ? `
+                                <span style="color: var(--text-secondary); font-size: 11px; font-family: var(--font-sans);">
+                                    (${(() => {
+                                        if (!(window.i18n && window.i18n.isEn())) return manager.filing_note;
+                                        if (manager.id === 'aschenbrenner') return 'SEC Q3 2026 on record (incl. call options; excl. private / Q4 IPO stakes)';
+                                        if (manager.id === 'burry') return 'Latest SEC filing on record · No 2026 13F-HR above $100M threshold';
+                                        return /[\u4e00-\u9fa5]/.test(manager.filing_note) ? 'Latest SEC 13F-HR on record' : manager.filing_note;
+                                    })()})
+                                </span>
+                            ` : (manager.id === 'burry' ? `
+                                <span style="color: var(--text-secondary); font-size: 11px; font-family: var(--font-sans);">
+                                    (${i18n.pick('SEC官方最新在册 · 该机构2026年未达1亿美元法定申报门槛或已清仓美股多头', 'Latest SEC filing on record · No 2026 13F-HR above $100M threshold')})
+                                </span>
+                            ` : '')}
                         </div>
-                        <span style="font-size: 0.7rem; color: var(--text-tertiary);">${i18n.pick('CR10 集中度:', 'CR10:')} <strong style="color: var(--text-primary); font-family: monospace;">${manager.cr10}%</strong></span>
                     </div>
-                    <table class="qdii-holding-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 24px; text-align: center;">#</th>
-                                <th>${i18n.pick('股票名称 / 代码', 'Security / Ticker')}</th>
-                                <th style="width: 70px; text-align: right; white-space: nowrap;">${i18n.pick('持仓占比', 'Weight')}</th>
-                                <th style="width: 95px; text-align: right; white-space: nowrap;">${i18n.pick('较上季', 'QoQ')}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${holdings.map((h, idx) => {
-                                const stockName = h.name || h.symbol;
-                                return `
-                                    <tr>
-                                        <td style="width: 24px; text-align: center; font-weight: bold; color: var(--text-secondary); font-size: 0.78rem;">
-                                            ${h.rank || idx + 1}
-                                        </td>
-                                        <td style="font-weight: 600;">
-                                            <div style="font-size: 0.84rem; line-height: 1.25; color: var(--text-primary);">${i18n.isEn() ? (h.raw_name || stockName || h.symbol) : stockName}</div>
-                                            <div style="font-size: 0.72rem; color: var(--text-tertiary); font-family: monospace; margin-top: 2px; display: flex; align-items: center; gap: 4px;">
-                                                <span>${h.symbol}</span>
-                                                <span style="font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; font-weight: 700; background: rgba(37, 99, 235, 0.1); color: var(--accent-blue, #2563eb); border: 1px solid rgba(37, 99, 235, 0.25); line-height: 1.2;">${i18n.pick('美股', 'US')}</span>
-                                                <span>·</span>
-                                                <span>${this.formatMoney(h.value)}</span>
-                                            </div>
-                                        </td>
-                                        <td style="width: 70px; text-align: right; font-weight: 700; font-family: monospace; white-space: nowrap; font-size: 0.86rem; color: var(--text-primary);">
-                                            ${h.weight}%
-                                        </td>
-                                        <td style="width: 95px; text-align: right; font-weight: 600; white-space: nowrap;">
-                                            ${this.renderActionBadge(h.action, h.action_label)}
-                                        </td>
-                                    </tr>
-                                `;
-                            }).join('')}
-                        </tbody>
-                    </table>
+
+                    <div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                            <div style="font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 5px;">
+                                <i data-lucide="layers" style="width: 13px; height: 13px;"></i>
+                                <span>${holdings.length <= 10 ? i18n.pick('前十大重仓明细', 'Top Holdings') : i18n.pick('全景持仓明细', 'All Holdings')}</span>
+                            </div>
+                            <span style="font-size: 0.7rem; color: var(--text-tertiary);">${i18n.pick('CR10 集中度:', 'CR10:')} <strong style="color: var(--text-primary); font-family: monospace;">${manager.cr10}%</strong></span>
+                        </div>
+                        <table class="qdii-holding-table sec13f-holding-table">
+                            <thead>
+                                <tr>
+                                    <th class="sec13f-col-rank" style="width: 24px; text-align: center;">#</th>
+                                    <th class="sec13f-col-name">${i18n.pick('股票名称 / 代码', 'Security / Ticker')}</th>
+                                    <th class="sec13f-col-weight" style="width: 72px; text-align: right; white-space: nowrap;"><span class="sec13f-th-desktop">${i18n.pick('持仓占比', 'Weight')}</span><span class="sec13f-th-mobile">${i18n.pick('占比 / 较上季', 'Weight / QoQ')}</span></th>
+                                    <th class="sec13f-col-qoq" style="width: 110px; text-align: right; white-space: nowrap;">${i18n.pick('较上季', 'QoQ')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${holdings.map((h, idx) => {
+                                    const stockName = h.name || h.symbol;
+                                    const rankNum = h.rank || idx + 1;
+                                    const actionBadge = this.renderActionBadge(h.action, h.action_label);
+                                    return `
+                                        <tr>
+                                            <td class="sec13f-col-rank" style="width: 24px; text-align: center; font-weight: bold; color: var(--text-secondary); font-size: 0.78rem;">
+                                                ${rankNum}
+                                            </td>
+                                            <td class="sec13f-col-name" style="font-weight: 600;">
+                                                <div class="sec13f-name-top" style="font-size: 0.84rem; line-height: 1.25; color: var(--text-primary);">
+                                                    <span class="sec13f-rank-inline">${rankNum}</span>
+                                                    <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis;">${i18n.isEn() ? (h.raw_name || stockName || h.symbol) : stockName}</span>
+                                                </div>
+                                                <div class="holding-sub-meta">
+                                                    <span>${h.symbol}</span>
+                                                    <span class="holding-market-badge">${i18n.pick('美股', 'US')}</span>
+                                                    <span>·</span>
+                                                    <span class="holding-meta-val">${this.formatMoney(h.value)}</span>
+                                                </div>
+                                            </td>
+                                            <td class="sec13f-col-weight" style="width: 72px; text-align: right; font-weight: 700; font-family: monospace; white-space: nowrap; font-size: 0.86rem; color: var(--text-primary);">
+                                                <div class="sec13f-weight-cell">
+                                                    <span>${h.weight}%</span>
+                                                    <span class="sec13f-mobile-qoq" style="font-family: var(--font-sans);">${actionBadge}</span>
+                                                </div>
+                                            </td>
+                                            <td class="sec13f-col-qoq" style="width: 110px; text-align: right; font-weight: 600; white-space: nowrap;">
+                                                ${actionBadge}
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
             `;
         }
 
-        const closeBtn = overlay.querySelector('.qdii-modal-close');
-        if (closeBtn) {
-            closeBtn.onclick = () => this.closeHoldingsModal();
-        }
-
-        overlay.classList.add('active');
-        document.body.classList.add('modal-open');
+        utils.openDialog(dialog);
 
         if (window.lucide) {
             lucide.createIcons();
@@ -1231,11 +1230,10 @@ class Sec13FController {
     }
 
     closeHoldingsModal() {
-        const overlay = document.getElementById('sec13f-modal');
-        if (overlay) {
-            overlay.classList.remove('active');
+        const dialog = document.getElementById('sec13f-modal');
+        if (dialog) {
+            utils.closeDialog(dialog);
         }
-        document.body.classList.remove('modal-open');
     }
 
     // =========================================================================

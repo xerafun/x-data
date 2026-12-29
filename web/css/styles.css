@@ -2342,10 +2342,6 @@ footer a:hover {
 }
 
 /* AI layer detail modal */
-.fx-dialog.ai-layer-dialog {
-    width: min(580px, calc(100% - 24px));
-}
-
 .ai-layer-dialog-badge {
     display: inline-flex;
     align-items: center;
@@ -4146,9 +4142,7 @@ footer a:hover {
     opacity: 0.85;
 }
 
-body.modal-open {
-    overflow: hidden !important;
-}
+/* Unified modern top-layer <dialog> handles scroll containment without locking body */
 
 .qdii-modal-overlay {
     position: fixed;
@@ -5244,9 +5238,10 @@ body.modal-open {
 }
 
 .holdings-modal-meta {
-    padding: 8px 16px;
+    padding: 8px 12px;
     background: var(--bg-subtle);
-    border-bottom: 1px solid var(--border-light);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -5263,12 +5258,129 @@ body.modal-open {
 }
 
 .holdings-modal-scroll {
-    max-height: 65vh;
-    max-height: 65dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
     padding: 0;
+}
+
+/* Holdings market badge & sub-meta (prevent vertical wrapping on mobile) */
+.holding-sub-meta {
+    font-size: 0.72rem;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.holding-market-badge {
+    font-size: 0.65rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    background: rgba(37, 99, 235, 0.1);
+    color: var(--accent-blue, #2563eb);
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    line-height: 1.25;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.holding-meta-val {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.sec13f-rank-inline,
+.sec13f-mobile-qoq,
+.sec13f-th-mobile {
+    display: none;
+}
+
+.sec13f-name-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sec13f-megacap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 6px;
+}
+
+@media (max-width: 640px) {
+    .sec13f-holding-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .sec13f-holding-table .sec13f-col-rank,
+    .sec13f-holding-table .sec13f-col-qoq,
+    .sec13f-th-desktop {
+        display: none;
+    }
+
+    .sec13f-th-mobile {
+        display: inline;
+    }
+
+    .sec13f-rank-inline {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 3px;
+        border-radius: 4px;
+        background: var(--bg-subtle);
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    .sec13f-holding-table .sec13f-col-name {
+        width: auto;
+        padding-left: 4px;
+        padding-right: 8px;
+    }
+
+    .sec13f-holding-table .sec13f-col-weight {
+        width: 126px;
+        padding-left: 4px;
+        padding-right: 4px;
+        vertical-align: middle;
+    }
+
+    .sec13f-weight-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 3px;
+    }
+
+    .sec13f-mobile-qoq {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+    }
+
+    .sec13f-mobile-qoq .badge-action {
+        font-size: 9.5px;
+        padding: 1px 4px;
+    }
+
+    .sec13f-megacap-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
 }
 
 /* 弹窗持仓表格移动端自适应 */
@@ -7282,6 +7394,8 @@ body.modal-open {
 }
 
 /* Standard thin scrollbars for scrollable modal bodies (WCAG >= 3:1 contrast) */
+.app-dialog-body,
+.ai-layer-dialog-table-wrap,
 .modal-content,
 .qdii-modal-body,
 .holdings-modal-scroll,
@@ -7293,6 +7407,8 @@ body.modal-open {
 }
 
 @supports not (scrollbar-color: auto) {
+    .app-dialog-body,
+    .ai-layer-dialog-table-wrap,
     .modal-content,
     .qdii-modal-body,
     .holdings-modal-scroll,
@@ -7300,6 +7416,8 @@ body.modal-open {
         scrollbar-width: auto;
     }
 
+    .app-dialog-body::-webkit-scrollbar,
+    .ai-layer-dialog-table-wrap::-webkit-scrollbar,
     .modal-content::-webkit-scrollbar,
     .qdii-modal-body::-webkit-scrollbar,
     .holdings-modal-scroll::-webkit-scrollbar,
@@ -7308,6 +7426,8 @@ body.modal-open {
         height: 8px;
     }
 
+    .app-dialog-body::-webkit-scrollbar-thumb,
+    .ai-layer-dialog-table-wrap::-webkit-scrollbar-thumb,
     .modal-content::-webkit-scrollbar-thumb,
     .qdii-modal-body::-webkit-scrollbar-thumb,
     .holdings-modal-scroll::-webkit-scrollbar-thumb,
@@ -7316,6 +7436,8 @@ body.modal-open {
         border-radius: 4px;
     }
 
+    .app-dialog-body::-webkit-scrollbar-track,
+    .ai-layer-dialog-table-wrap::-webkit-scrollbar-track,
     .modal-content::-webkit-scrollbar-track,
     .qdii-modal-body::-webkit-scrollbar-track,
     .holdings-modal-scroll::-webkit-scrollbar-track,
@@ -7324,8 +7446,8 @@ body.modal-open {
     }
 }
 
-/* Native FX history modal dialog */
-.fx-dialog {
+/* Unified Modern Native Top-Layer <dialog> System */
+dialog.app-dialog {
     margin: auto;
     padding: 0;
     border: 1px solid var(--border-light);
@@ -7337,61 +7459,253 @@ body.modal-open {
     background: var(--bg-card);
     color: var(--text-primary);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
-    overflow-y: auto;
+    overflow: hidden;
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.22s;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    transition-behavior: allow-discrete;
 }
 
-.fx-dialog:modal {
+@media (prefers-reduced-motion: no-preference) {
+    dialog.app-dialog {
+        transform: scale(0.97);
+    }
+}
+
+dialog.app-dialog--sm {
+    width: min(520px, calc(100% - 24px));
+}
+
+dialog.app-dialog--md {
+    width: min(580px, calc(100% - 24px));
+}
+
+dialog.app-dialog--lg {
+    width: min(760px, calc(100% - 24px));
+}
+
+dialog.app-dialog--share {
+    width: min(760px, calc(100% - 24px));
+    max-height: 92vh;
+    max-height: 92dvh;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+}
+
+dialog.app-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+dialog.app-dialog:modal {
     overscroll-behavior: contain;
 }
 
-.fx-dialog::backdrop {
+dialog.app-dialog::backdrop {
+    background: rgba(0, 0, 0, 0);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    transition-property: background-color, backdrop-filter, display, overlay;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+:is(dialog.app-dialog[open]):where(:not([data-closing])) {
+    opacity: 1;
+    @starting-style {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :is(dialog.app-dialog[open]):where(:not([data-closing])) {
+        transform: scale(1);
+        @starting-style {
+            transform: scale(0.97);
+        }
+    }
+}
+
+:is(dialog.app-dialog[open]):where(:not([data-closing]))::backdrop {
     background: rgba(0, 0, 0, 0.52);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
-    overflow: hidden;
-    overscroll-behavior: contain;
+    @starting-style {
+        background: rgba(0, 0, 0, 0);
+        backdrop-filter: blur(0px);
+        -webkit-backdrop-filter: blur(0px);
+    }
 }
 
-.fx-dialog[open] {
-    display: flex;
-    flex-direction: column;
+:is(dialog.app-dialog--share[open]):where(:not([data-closing]))::backdrop {
+    background: rgba(0, 0, 0, 0.85);
 }
 
-.fx-dialog-shell {
-    padding: 18px 20px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+@media (prefers-reduced-motion: reduce) {
+    dialog.app-dialog,
+    dialog.app-dialog::backdrop {
+        transition-duration: 0.1s;
+    }
 }
 
-.fx-dialog-header {
+.app-dialog-header {
+    flex-shrink: 0;
     display: flex;
-    justify-content: space-between;
     align-items: flex-start;
+    justify-content: space-between;
     gap: 12px;
-    padding-bottom: 12px;
+    padding: 14px 18px 12px;
     border-bottom: 1px solid var(--border-light);
+    background: var(--bg-card);
 }
 
-.fx-dialog-title-group {
+.app-dialog-title-group {
     min-width: 0;
+    flex: 1;
 }
 
-.fx-dialog-title-row {
+.app-dialog-title-row {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
 }
 
-.fx-dialog-title {
-    font-size: 17px;
+.app-dialog-title {
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.3;
     margin: 0;
     color: var(--text-primary);
 }
 
+.app-dialog-close {
+    width: 34px;
+    height: 34px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s;
+}
+
+.app-dialog-close:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+}
+
+.app-dialog-close:focus-visible {
+    outline: 2px solid var(--accent-blue, #3b82f6);
+    outline-offset: 2px;
+}
+
+.app-dialog-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 14px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Screenshot share dialog internals */
+.app-share-close-form {
+    display: flex;
+    justify-content: flex-end;
+    padding-bottom: 8px;
+}
+
+.app-share-close {
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.app-share-close:hover {
+    background: rgba(255, 255, 255, 0.24);
+}
+
+.app-share-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+}
+
+.app-share-img {
+    max-width: 100%;
+    max-height: 76dvh;
+    object-fit: contain;
+    border-radius: 6px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+.app-share-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(30, 30, 30, 0.95);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 4px 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+.app-share-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 8px;
+    min-width: 96px;
+    transition: color 0.15s;
+}
+
+.app-share-btn:hover {
+    color: #fff;
+}
+
+.app-share-divider {
+    width: 1px;
+    height: 16px;
+    background: rgba(255, 255, 255, 0.2);
+    margin: 0 12px;
+}
+
+/* FX history dialog content styles (chrome inherited from .app-dialog) */
 .fx-dialog-pair-tag {
     font-size: 11px;
     font-weight: 600;
@@ -7527,9 +7841,53 @@ body.modal-open {
 }
 
 @media (max-width: 640px) {
-    .fx-dialog,
-    .fx-dialog.ai-layer-dialog {
-        width: calc(100% - 16px);
+    dialog.app-dialog,
+    dialog.app-dialog--sm,
+    dialog.app-dialog--md,
+    dialog.app-dialog--lg,
+    dialog.app-dialog--share {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        dialog.app-dialog {
+            transform: translateY(18px);
+        }
+
+        :is(dialog.app-dialog[open]):where(:not([data-closing])) {
+            transform: translateY(0);
+            @starting-style {
+                transform: translateY(18px);
+            }
+        }
+    }
+
+    dialog.app-dialog--share {
+        background: rgba(10, 10, 12, 0.96);
+        padding: calc(12px + env(safe-area-inset-top, 0px)) 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .app-dialog-header {
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 10px 16px;
+        align-items: center;
+    }
+
+    .app-dialog-close {
+        width: 44px;
+        height: 44px;
+        margin: -6px -4px -6px 0;
+    }
+
+    .app-dialog-body {
+        padding: 12px 14px calc(18px + env(safe-area-inset-bottom, 0px));
     }
 
     .ai-layer-table th,

@@ -841,36 +841,7 @@ class AIMarketController {
             `;
         }
 
-        if (!dialog._backdropBound) {
-            dialog.addEventListener('click', (e) => {
-                if (e.target === dialog) dialog.close();
-            });
-            dialog.addEventListener('close', () => {
-                const opener = dialog._openerEl;
-                const openedByKeyboard = dialog._openedByKeyboard;
-                dialog._openerEl = null;
-                dialog._openedByKeyboard = false;
-                if (!openedByKeyboard && opener && typeof opener.blur === 'function') {
-                    const clearRing = () => {
-                        if (document.activeElement === opener) opener.blur();
-                    };
-                    clearRing();
-                    queueMicrotask(clearRing);
-                }
-            });
-            dialog._backdropBound = true;
-        }
-
-        const opener = document.activeElement;
-        dialog._openerEl = opener;
-        dialog._openedByKeyboard = Boolean(
-            opener && typeof opener.matches === 'function' && opener.matches(':focus-visible')
-        );
-        if (typeof dialog.showModal === 'function') {
-            if (!dialog.open) dialog.showModal();
-        } else {
-            dialog.setAttribute('open', '');
-        }
+        utils.openDialog(dialog);
         if (window.lucide) lucide.createIcons();
     }
 

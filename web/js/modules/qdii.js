@@ -612,47 +612,32 @@ class QDIIController {
     async openHoldingsModal(code, name) {
         let overlay = document.getElementById('qdii-holdings-modal');
         if (!overlay) {
-            overlay = document.createElement('div');
+            overlay = document.createElement('dialog');
             overlay.id = 'qdii-holdings-modal';
-            overlay.className = 'qdii-modal-overlay';
+            overlay.className = 'app-dialog app-dialog--lg';
+            overlay.setAttribute('closedby', 'any');
+            overlay.setAttribute('aria-labelledby', 'qdii-dialog-title');
             document.body.appendChild(overlay);
-
-            overlay.onclick = (e) => {
-                if (e.target === overlay) this.closeHoldingsModal();
-            };
-
-            overlay.addEventListener('touchmove', (e) => {
-                if (e.target === overlay) {
-                    e.preventDefault();
-                }
-            }, { passive: false });
-
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && overlay.classList.contains('active')) {
-                    this.closeHoldingsModal();
-                }
-            });
         }
 
         overlay.innerHTML = `
-            <div class="qdii-modal-card">
-                <div class="qdii-modal-header">
-                    <h3 class="qdii-modal-title">
+            <div class="app-dialog-header">
+                <div class="app-dialog-title-group">
+                    <h1 id="qdii-dialog-title" class="app-dialog-title">
                         ${name} <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-tertiary);">(${code})</span>
-                    </h3>
-                    <button class="qdii-modal-close" aria-label="关闭">&times;</button>
+                    </h1>
                 </div>
-                <div class="qdii-modal-body" id="qdii-modal-body-content">
-                    <div class="loading"><i data-lucide="loader-2" class="spin"></i> 正在读取最新已披露季报重仓明细...</div>
-                </div>
+                <form method="dialog">
+                    <button type="submit" class="app-dialog-close" aria-label="关闭" title="关闭">
+                        <i data-lucide="x" width="18"></i>
+                    </button>
+                </form>
+            </div>
+            <div class="app-dialog-body qdii-modal-body" id="qdii-modal-body-content">
+                <div class="loading"><i data-lucide="loader-2" class="spin"></i> 正在读取最新已披露季报重仓明细...</div>
             </div>
         `;
-        const closeBtn = overlay.querySelector('.qdii-modal-close');
-        if (closeBtn) {
-            closeBtn.onclick = () => this.closeHoldingsModal();
-        }
-        overlay.classList.add('active');
-        document.body.classList.add('modal-open');
+        utils.openDialog(overlay);
         if (window.lucide) lucide.createIcons();
 
         try {
@@ -749,7 +734,7 @@ class QDIIController {
                         borderColor = 'rgba(156, 163, 175, 0.25)';
                     }
                     
-                    badgeHtml = `<span style="font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; font-weight: 700; background: ${bgColor}; color: ${textColor}; border: 1px solid ${borderColor}; display: inline-flex; align-items: center; justify-content: center; line-height: 1; vertical-align: middle;">${h.stock_type}</span>`;
+                    badgeHtml = `<span class="holding-market-badge" style="background: ${bgColor}; color: ${textColor}; border-color: ${borderColor};">${h.stock_type}</span>`;
                 }
 
                 // 计算较上季变化渲染内容
@@ -769,7 +754,7 @@ class QDIIController {
                         <td style="width: 24px; text-align: center; font-weight: bold; color: var(--text-secondary); font-size: 0.78rem;">${h.rank}</td>
                         <td style="font-weight: 600;">
                             <div style="font-size: 0.84rem; line-height: 1.25;">${h.stock_name}</div>
-                            <div style="font-size: 0.72rem; color: var(--text-tertiary); font-family: monospace; margin-top: 2px; display: flex; align-items: center; gap: 4px;">
+                            <div class="holding-sub-meta">
                                 <span>${h.stock_code}</span>
                                 ${badgeHtml}
                             </div>
@@ -968,8 +953,7 @@ class QDIIController {
 
     closeHoldingsModal() {
         const overlay = document.getElementById('qdii-holdings-modal');
-        if (overlay) overlay.classList.remove('active');
-        document.body.classList.remove('modal-open');
+        if (overlay) utils.closeDialog(overlay);
     }
 }
 

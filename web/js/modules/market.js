@@ -744,40 +744,15 @@ class WesternMarketController {
             });
         }
 
-        dialog.addEventListener('close', () => {
-            dialog.returnValue = '';
-            const chartEl = document.getElementById('fx-dialog-chart');
-            if (chartEl && typeof echarts !== 'undefined') {
-                const inst = echarts.getInstanceByDom(chartEl);
-                if (inst) inst.dispose();
-            }
-            const opener = dialog._openerEl;
-            const openedByKeyboard = dialog._openedByKeyboard;
-            dialog._openerEl = null;
-            dialog._openedByKeyboard = false;
-            if (!openedByKeyboard && opener && typeof opener.blur === 'function') {
-                const clearRing = () => {
-                    if (document.activeElement === opener) opener.blur();
-                };
-                clearRing();
-                queueMicrotask(clearRing);
-            }
+        utils.initDialog(dialog, {
+            onClose: () => {
+                const chartEl = document.getElementById('fx-dialog-chart');
+                if (chartEl && typeof echarts !== 'undefined') {
+                    const inst = echarts.getInstanceByDom(chartEl);
+                    if (inst) inst.dispose();
+                }
+            },
         });
-
-        // Safari fallback for closedby="any" light-dismiss
-        if (!('closedBy' in HTMLDialogElement.prototype)) {
-            const isOutside = (e) => {
-                const r = dialog.getBoundingClientRect();
-                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-            };
-            let pressedOutside = false;
-            dialog.addEventListener('pointerdown', (e) => {
-                pressedOutside = isOutside(e);
-            });
-            dialog.addEventListener('pointerup', (e) => {
-                if (pressedOutside && isOutside(e)) dialog.close();
-            });
-        }
 
         window.addEventListener('resize', () => {
             if (!dialog.open || typeof echarts === 'undefined') return;
@@ -867,12 +842,15 @@ class WesternMarketController {
         }
 
         utils.renderSkeleton('fx-dialog-chart', 'chart');
-        const opener = document.activeElement;
-        dialog._openerEl = opener;
-        dialog._openedByKeyboard = Boolean(
-            opener && typeof opener.matches === 'function' && opener.matches(':focus-visible')
-        );
-        if (!dialog.open) dialog.showModal();
+        utils.openDialog(dialog, {
+            onClose: () => {
+                const chartEl = document.getElementById('fx-dialog-chart');
+                if (chartEl && typeof echarts !== 'undefined') {
+                    const inst = echarts.getInstanceByDom(chartEl);
+                    if (inst) inst.dispose();
+                }
+            },
+        });
         if (window.lucide) lucide.createIcons();
 
         const cached = this._fxHistoryMap.get(pair);

@@ -53,19 +53,19 @@
     </script>
 
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="css/styles.css?v=139">
+    <link rel="stylesheet" href="css/styles.css?v=140">
     <script src="js/config.js?v=3" defer></script>
     <script src="js/i18n.js?v=16" defer></script>
     <script src="js/echarts.min.js?v=33" defer></script>
     <script src="js/api.js?v=48" defer></script>
     <script src="js/charts.js?v=55" defer></script>
-    <script src="js/utils.js?v=38" defer></script>
-    <script src="js/modules/market.js?v=65" defer></script>
+    <script src="js/utils.js?v=39" defer></script>
+    <script src="js/modules/market.js?v=66" defer></script>
     <script src="js/modules/chart.js?v=14" defer></script>
-    <script src="js/modules/ai.js?v=90" defer></script>
+    <script src="js/modules/ai.js?v=91" defer></script>
     <script src="js/modules/gold.js?v=59" defer></script>
-    <script src="js/modules/qdii.js?v=86" defer></script>
-    <script src="js/modules/sec13f.js?v=4" defer></script>
+    <script src="js/modules/qdii.js?v=87" defer></script>
+    <script src="js/modules/sec13f.js?v=5" defer></script>
     <script src="js/main.js?v=68" defer></script>
     <script src="js/lucide.min.js?v=33" defer fetchpriority="low"></script>
 </head>
@@ -662,22 +662,22 @@
 
     <div id="tooltip" style="display:none;"></div>
 
-    <dialog id="fx-history-dialog" class="fx-dialog" closedby="any" aria-labelledby="fx-dialog-title">
-        <div class="fx-dialog-shell">
-            <div class="fx-dialog-header">
-                <div class="fx-dialog-title-group">
-                    <div class="fx-dialog-title-row">
-                        <h1 id="fx-dialog-title" class="fx-dialog-title">--</h1>
-                        <span id="fx-dialog-pair" class="fx-dialog-pair-tag font-mono">--</span>
-                    </div>
-                    <div id="fx-dialog-quote" class="fx-dialog-quote-row"></div>
+    <dialog id="fx-history-dialog" class="app-dialog app-dialog--lg fx-dialog" closedby="any" aria-labelledby="fx-dialog-title">
+        <div class="app-dialog-header">
+            <div class="app-dialog-title-group">
+                <div class="app-dialog-title-row">
+                    <h1 id="fx-dialog-title" class="app-dialog-title">--</h1>
+                    <span id="fx-dialog-pair" class="fx-dialog-pair-tag font-mono">--</span>
                 </div>
-                <form method="dialog">
-                    <button type="submit" class="fx-dialog-close" id="fx-dialog-close-btn" aria-label="Close" title="Close">
-                        <i data-lucide="x" width="18"></i>
-                    </button>
-                </form>
+                <div id="fx-dialog-quote" class="fx-dialog-quote-row"></div>
             </div>
+            <form method="dialog">
+                <button type="submit" class="app-dialog-close" id="fx-dialog-close-btn" aria-label="Close" title="Close">
+                    <i data-lucide="x" width="18"></i>
+                </button>
+            </form>
+        </div>
+        <div class="app-dialog-body">
             <div class="fx-dialog-toolbar">
                 <div class="period-pills fx-dialog-periods" id="fx-dialog-periods" role="tablist">
                     <button type="button" class="period-pill" data-fx-period="1M">1M</button>
@@ -695,23 +695,23 @@
         </div>
     </dialog>
 
-    <dialog id="ai-layer-dialog" class="fx-dialog ai-layer-dialog" closedby="any" aria-labelledby="ai-layer-dialog-title">
-        <div class="fx-dialog-shell">
-            <div class="fx-dialog-header">
-                <div class="fx-dialog-title-group">
-                    <div class="fx-dialog-title-row">
-                        <span id="ai-layer-dialog-badge" class="ai-layer-dialog-badge font-mono">L0</span>
-                        <h1 id="ai-layer-dialog-title" class="fx-dialog-title">--</h1>
-                        <span id="ai-layer-dialog-count" class="fx-dialog-pair-tag font-mono">--</span>
-                    </div>
-                    <div id="ai-layer-dialog-desc" class="ai-layer-dialog-desc"></div>
+    <dialog id="ai-layer-dialog" class="app-dialog app-dialog--md ai-layer-dialog" closedby="any" aria-labelledby="ai-layer-dialog-title">
+        <div class="app-dialog-header">
+            <div class="app-dialog-title-group">
+                <div class="app-dialog-title-row">
+                    <span id="ai-layer-dialog-badge" class="ai-layer-dialog-badge font-mono">L0</span>
+                    <h1 id="ai-layer-dialog-title" class="app-dialog-title">--</h1>
+                    <span id="ai-layer-dialog-count" class="fx-dialog-pair-tag font-mono">--</span>
                 </div>
-                <form method="dialog">
-                    <button type="submit" class="fx-dialog-close" id="ai-layer-dialog-close-btn" aria-label="Close" title="Close">
-                        <i data-lucide="x" width="18"></i>
-                    </button>
-                </form>
+                <div id="ai-layer-dialog-desc" class="ai-layer-dialog-desc"></div>
             </div>
+            <form method="dialog">
+                <button type="submit" class="app-dialog-close" id="ai-layer-dialog-close-btn" aria-label="Close" title="Close">
+                    <i data-lucide="x" width="18"></i>
+                </button>
+            </form>
+        </div>
+        <div class="app-dialog-body">
             <div id="ai-layer-dialog-summary" class="ai-layer-dialog-summary"></div>
             <div id="ai-layer-dialog-body" class="ai-layer-dialog-table-wrap"></div>
         </div>

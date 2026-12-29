@@ -469,70 +469,208 @@ class Utils {
         }
     }
 
-    // Modal
+    // Modern Top-Layer <dialog> Engine (with @starting-style / Safari & Firefox exit fallback)
+    static canTransitionDisplay() {
+        if (Utils._supportsDisplayTransition !== undefined) return Utils._supportsDisplayTransition;
+        if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+            return false;
+        }
+        const probe = document.createElement('div');
+        probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+        document.body.appendChild(probe);
+        getComputedStyle(probe).display;
+        probe.style.display = 'none';
+        Utils._supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+        probe.remove();
+        return Utils._supportsDisplayTransition;
+    }
+
+    static supportsTopLayerExit() {
+        return Boolean(window.CSS?.supports?.('overlay', 'auto') && Utils.canTransitionDisplay());
+    }
+
+    static initDialog(dialog, options = {}) {
+        if (!dialog) return dialog;
+        dialog._appDialogOpts = options;
+        if (dialog._appDialogInit) return dialog;
+        dialog._appDialogInit = true;
+
+        if (!dialog.hasAttribute('closedby')) {
+            dialog.setAttribute('closedby', 'any');
+        }
+
+        // Safari fallback for closedby="any" light-dismiss
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const isOutside = (e) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            let pressedOutside = false;
+            dialog.addEventListener('pointerdown', (e) => {
+                pressedOutside = isOutside(e);
+            });
+            dialog.addEventListener('pointerup', (e) => {
+                if (pressedOutside && isOutside(e)) Utils.closeDialog(dialog);
+            });
+        }
+
+        // Animate Esc / cancel requests where overlay + discrete display transition is unsupported
+        dialog.addEventListener('cancel', (e) => {
+            if (!Utils.supportsTopLayerExit()) {
+                e.preventDefault();
+                Utils.closeDialog(dialog);
+            }
+        });
+
+        // Animate declarative <form method="dialog"> submit close where needed
+        dialog.addEventListener('submit', (e) => {
+            if (e.target && typeof e.target.matches === 'function' && e.target.matches('form[method="dialog"]')) {
+                if (!Utils.supportsTopLayerExit()) {
+                    e.preventDefault();
+                    Utils.closeDialog(dialog);
+                }
+            }
+        });
+
+        dialog.addEventListener('close', () => {
+            dialog.returnValue = '';
+            const opener = dialog._openerEl;
+            const openedByKeyboard = dialog._openedByKeyboard;
+            dialog._openerEl = null;
+            dialog._openedByKeyboard = false;
+            if (!openedByKeyboard && opener && typeof opener.blur === 'function') {
+                const clearRing = () => {
+                    if (document.activeElement === opener) opener.blur();
+                };
+                clearRing();
+                queueMicrotask(clearRing);
+            }
+            const opts = dialog._appDialogOpts || {};
+            if (typeof opts.onClose === 'function') {
+                opts.onClose(dialog);
+            }
+            if (opts.removeOnClose) {
+                dialog.remove();
+            }
+        });
+
+        return dialog;
+    }
+
+    static openDialog(dialog, options = {}) {
+        if (!dialog) return;
+        Utils.initDialog(dialog, options);
+        dialog.removeAttribute('data-closing');
+        const opener = document.activeElement;
+        dialog._openerEl = opener;
+        dialog._openedByKeyboard = Boolean(
+            opener && typeof opener.matches === 'function' && opener.matches(':focus-visible')
+        );
+        if (typeof dialog.showModal === 'function') {
+            if (!dialog.open) dialog.showModal();
+        } else {
+            dialog.setAttribute('open', '');
+        }
+    }
+
+    static async closeDialog(dialog) {
+        if (!dialog) return;
+        if (!dialog.open && !dialog.hasAttribute('open')) return;
+        if (typeof dialog.close !== 'function') {
+            dialog.removeAttribute('open');
+            return;
+        }
+        if (!Utils.supportsTopLayerExit()) {
+            if (dialog.hasAttribute('data-closing')) return;
+            dialog.setAttribute('data-closing', '');
+            const animations = typeof dialog.getAnimations === 'function'
+                ? dialog.getAnimations({ subtree: true })
+                : [];
+            if (animations.length > 0) {
+                await Promise.race([
+                    Promise.allSettled(animations.map((a) => a.finished)),
+                    new Promise((r) => setTimeout(r, 450)),
+                ]);
+            }
+            if (!dialog.hasAttribute('data-closing')) return;
+            dialog.removeAttribute('data-closing');
+        }
+        if (dialog.open) dialog.close();
+    }
+
+    // Modal (Modern Native <dialog>)
     static showInfoModal(title, content) {
-        // Remove existing modal if any
-        const existingModal = document.querySelector('.modal-overlay');
-        if (existingModal) existingModal.remove();
+        const existing = document.getElementById('app-info-dialog') || document.querySelector('.modal-overlay');
+        if (existing) existing.remove();
 
         const trimmed = String(content || '').trim();
         const isHtml = /<[a-z][\s\S]*>/i.test(trimmed);
+        const closeLbl = (window.i18n && typeof window.i18n.pick === 'function')
+            ? window.i18n.pick('关闭', 'Close')
+            : 'Close';
 
-        const html = `
-            <div class="modal-overlay" onclick="if(event.target===this) this.remove()">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <div class="modal-title">${title}</div>
-                        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">
-                            <i data-lucide="x" width="18"></i>
-                        </button>
-                    </div>
-                    <div class="modal-body${isHtml ? ' is-html' : ''}">${trimmed}</div>
-                </div>
+        const dialog = document.createElement('dialog');
+        dialog.id = 'app-info-dialog';
+        dialog.className = 'app-dialog app-dialog--sm';
+        dialog.setAttribute('closedby', 'any');
+        dialog.setAttribute('aria-labelledby', 'app-info-dialog-title');
+        dialog.innerHTML = `
+            <div class="app-dialog-header">
+                <h1 id="app-info-dialog-title" class="app-dialog-title">${title}</h1>
+                <form method="dialog">
+                    <button type="submit" class="app-dialog-close" aria-label="${closeLbl}" title="${closeLbl}">
+                        <i data-lucide="x" width="18"></i>
+                    </button>
+                </form>
+            </div>
+            <div class="app-dialog-body">
+                <div class="modal-body${isHtml ? ' is-html' : ''}">${trimmed}</div>
             </div>
         `;
 
-        document.body.insertAdjacentHTML('beforeend', html);
+        document.body.appendChild(dialog);
         if (window.lucide) lucide.createIcons();
+        Utils.openDialog(dialog, { removeOnClose: true });
     }
 
-    // Screenshot Share Modal (Minimalist)
+    // Screenshot Share Modal (Modern Native <dialog>)
     static showShareModal(dataURL, title = '截图分享') {
-        const existingModal = document.querySelector('.modal-overlay');
-        if (existingModal) existingModal.remove();
+        const existing = document.getElementById('app-share-dialog') || document.querySelector('.modal-overlay');
+        if (existing) existing.remove();
 
-        // Minimalist layout matching reference screenshot exactly
-        const html = `
-            <div class="modal-overlay share-modal-overlay" style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.85); z-index: 10000;" onclick="if(event.target===this) this.remove()">
-                
-                <button style="position: absolute; top: 24px; right: 24px; background: rgba(255,255,255,0.1); border: none; color: white; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s;" onclick="this.closest('.share-modal-overlay').remove()" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">
+        const isEn = window.i18n && window.i18n.isEn();
+        const closeLbl = isEn ? 'Close' : '关闭';
+        const downloadLbl = isEn ? 'Save' : '下载保存';
+        const copyLbl = isEn ? 'Copy' : '复制图片';
+
+        const dialog = document.createElement('dialog');
+        dialog.id = 'app-share-dialog';
+        dialog.className = 'app-dialog app-dialog--share';
+        dialog.setAttribute('closedby', 'any');
+        dialog.setAttribute('aria-label', title);
+        dialog.innerHTML = `
+            <form method="dialog" class="app-share-close-form">
+                <button type="submit" class="app-share-close" aria-label="${closeLbl}" title="${closeLbl}">
                     <i data-lucide="x" width="20"></i>
                 </button>
-                
-                <div style="position: relative; display: flex; justify-content: center; align-items: center; max-width: 90vw;">
-                    <img src="${dataURL}" style="max-width: 100%; max-height: 80vh; object-fit: contain; border-radius: 4px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);" />
-                    
-                    <!-- Floating actions panel mimicking the screenshot exactly -->
-                    <div style="position: absolute; bottom: 20px; display: flex; align-items: center; justify-content: center; background: rgba(30, 30, 30, 0.95); backdrop-filter: blur(8px); padding: 4px 16px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
-                        
-                        <button id="btn-download-img" style="background: transparent; border: none; color: rgba(255,255,255,0.85); font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; width: 96px; transition: color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,0.85)'">
-                            <i data-lucide="download" width="16"></i> 下载保存
-                        </button>
-                        
-                        <div style="width: 1px; height: 16px; background: rgba(255,255,255,0.2); margin: 0 16px;"></div>
-                        
-                        <button id="btn-copy-img" style="background: transparent; border: none; color: rgba(255,255,255,0.85); font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; width: 96px; transition: color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,0.85)'">
-                            <i data-lucide="copy" width="16"></i> 复制图片
-                        </button>
-                        
-                    </div>
+            </form>
+            <div class="app-share-stage">
+                <img src="${dataURL}" alt="${title}" class="app-share-img" />
+                <div class="app-share-actions">
+                    <button type="button" id="btn-download-img" class="app-share-btn">
+                        <i data-lucide="download" width="16"></i> ${downloadLbl}
+                    </button>
+                    <span class="app-share-divider" aria-hidden="true"></span>
+                    <button type="button" id="btn-copy-img" class="app-share-btn">
+                        <i data-lucide="copy" width="16"></i> ${copyLbl}
+                    </button>
                 </div>
-                
             </div>
         `;
 
-        document.body.insertAdjacentHTML('beforeend', html);
+        document.body.appendChild(dialog);
         if (window.lucide) lucide.createIcons();
+        Utils.openDialog(dialog, { removeOnClose: true });
 
         // Bind events
         document.getElementById('btn-download-img').onclick = function() {
