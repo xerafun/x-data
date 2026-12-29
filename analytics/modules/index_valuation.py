@@ -4,7 +4,8 @@
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Optional, Tuple
+import time
 import requests
 import numpy as np
 import pandas as pd
@@ -12,9 +13,12 @@ import akshare as ak
 from datetime import datetime, timedelta
 import pytz
 
-from ..core.cache import cached
+from ..core.cache import cache, cached, make_cache_key
 from ..core.utils import safe_float, akshare_call_with_retry
 from ..core.logger import logger
+
+_KRX_COOLDOWN_SECONDS = 21600  # 6 hours
+_KRX_COOLDOWN_UNTIL = 0.0
 
 INDEX_MAPPING = {
     "SH000300": {
@@ -62,24 +66,103 @@ INDEX_MAPPING = {
 }
 
 
+def _load_previous_krx_history(index_code: str) -> Dict[str, Tuple[float, float]]:
+    """读取上次健康的 KRX 历史序列（兼容位置参数与历史关键字参数缓存键）。"""
+    from ..core.snapshot import load_snapshot
+
+    keys = [
+        make_cache_key("index_valuation:v6", index_code),
+        make_cache_key("index_valuation:v6", index_code=index_code),
+    ]
+    best: Dict[str, Tuple[float, float]] = {}
+
+    for key in keys:
+        sources = []
+        try:
+            sources.append(cache.get(key))
+        except Exception as exc:
+            logger.debug(f"[IndexValuation] 读取旧缓存跳过 [{key}]: {exc}")
+        try:
+            sources.append(load_snapshot(key))
+        except Exception as exc:
+            logger.debug(f"[IndexValuation] 读取旧快照跳过 [{key}]: {exc}")
+
+        for raw in sources:
+            if not isinstance(raw, dict):
+                continue
+            payload = raw.get("data") if isinstance(raw.get("data"), dict) else raw
+            pe_series = payload.get("pe_series") or []
+            price_series = payload.get("price_series") or []
+            if not isinstance(pe_series, list) or not isinstance(price_series, list):
+                continue
+            price_map = {}
+            for item in price_series:
+                if isinstance(item, (list, tuple)) and len(item) >= 2:
+                    p_val = safe_float(item[1], default=None)
+                    if p_val is not None and p_val > 0:
+                        price_map[str(item[0])] = round(p_val, 2)
+            cur_map: Dict[str, Tuple[float, float]] = {}
+            for item in pe_series:
+                if isinstance(item, (list, tuple)) and len(item) >= 2:
+                    d_str = str(item[0])
+                    pe_val = safe_float(item[1], default=None)
+                    close_val = price_map.get(d_str)
+                    if pe_val is not None and pe_val > 0 and close_val is not None and close_val > 0:
+                        cur_map[d_str] = (round(pe_val, 4), close_val)
+            if len(cur_map) > len(best):
+                best = cur_map
+
+    return best
+
+
+def _serialize_krx_history(
+    by_date: Dict[str, Tuple[float, float]],
+    start_bound_str: Optional[str] = None,
+) -> Tuple[List[List[Any]], List[List[Any]]]:
+    sorted_dates = sorted(
+        d for d in by_date.keys() if not start_bound_str or d >= start_bound_str
+    )
+    pe_series = [[d, by_date[d][0]] for d in sorted_dates]
+    price_series = [[d, by_date[d][1]] for d in sorted_dates]
+    return pe_series, price_series
+
+
 def _fetch_krx_index_valuation(
     ind_tp: str = "1",
     ind_tp2: str = "001",
     years: int = 10,
+    index_code: str = "KOSPI",
 ) -> Tuple[List[List[Any]], List[List[Any]]]:
-    """从 KRX 韩国交易所官方接口分段抓取近 years 年指数收盘价与加权 PER"""
+    """从 KRX 韩国交易所官方接口抓取指数收盘价与加权 PER（支持增量续拼与 6h 冷却兜底）"""
+    global _KRX_COOLDOWN_UNTIL
     from curl_cffi import requests as curl_requests
 
     beijing_tz = pytz.timezone("Asia/Shanghai")
     end_date = datetime.now(beijing_tz).date()
     start_bound = end_date - timedelta(days=365 * years)
+    start_bound_str = start_bound.strftime("%Y-%m-%d")
+
+    by_date = _load_previous_krx_history(index_code)
+    has_prev = len(by_date) >= 200
+
+    if has_prev and time.time() < _KRX_COOLDOWN_UNTIL:
+        logger.debug(
+            f"[IndexValuation] KRX 冷却中，直接沿用历史快照 ({len(by_date)} 条)"
+        )
+        return _serialize_krx_history(by_date, start_bound_str)
 
     windows: List[Tuple[str, str]] = []
-    cur_end = end_date
-    while cur_end > start_bound:
-        cur_start = max(start_bound, cur_end - timedelta(days=719))
-        windows.append((cur_start.strftime("%Y%m%d"), cur_end.strftime("%Y%m%d")))
-        cur_end = cur_start - timedelta(days=1)
+    if has_prev:
+        latest_cached_str = max(by_date.keys())
+        latest_cached_date = datetime.strptime(latest_cached_str, "%Y-%m-%d").date()
+        inc_start = max(start_bound, latest_cached_date - timedelta(days=10))
+        windows.append((inc_start.strftime("%Y%m%d"), end_date.strftime("%Y%m%d")))
+    else:
+        cur_end = end_date
+        while cur_end > start_bound:
+            cur_start = max(start_bound, cur_end - timedelta(days=719))
+            windows.append((cur_start.strftime("%Y%m%d"), cur_end.strftime("%Y%m%d")))
+            cur_end = cur_start - timedelta(days=1)
 
     krx_url = "https://data.krx.co.kr/comm/bldAttendant/getJsonData.cmd"
     krx_headers = {
@@ -105,16 +188,30 @@ def _fetch_krx_index_valuation(
             data=payload,
             headers=krx_headers,
             impersonate="chrome120",
-            timeout=15,
+            timeout=12,
         )
         resp.raise_for_status()
         data = resp.json()
         return data.get("output", []) if isinstance(data, dict) else []
 
-    by_date: Dict[str, Tuple[float, float]] = {}
-    logger.info(f"Fetching KRX index valuation ({len(windows)} windows, indTp={ind_tp}/{ind_tp2})")
-    with ThreadPoolExecutor(max_workers=5) as ex:
-        results = list(ex.map(_fetch_window, windows))
+    mode = "incremental" if has_prev else "full"
+    logger.info(
+        f"Fetching KRX index valuation ({len(windows)} {mode} window(s), indTp={ind_tp}/{ind_tp2})"
+    )
+    try:
+        if len(windows) == 1:
+            results = [_fetch_window(windows[0])]
+        else:
+            with ThreadPoolExecutor(max_workers=2) as ex:
+                results = list(ex.map(_fetch_window, windows))
+    except Exception as exc:
+        _KRX_COOLDOWN_UNTIL = time.time() + _KRX_COOLDOWN_SECONDS
+        if has_prev:
+            logger.warning(
+                f"[IndexValuation] KRX 接口暂不可达 ({exc})，进入 6 小时冷却并沿用历史快照 ({len(by_date)} 条)"
+            )
+            return _serialize_krx_history(by_date, start_bound_str)
+        raise
 
     for rows in results:
         for row in rows:
@@ -129,15 +226,13 @@ def _fetch_krx_index_valuation(
                 continue
             by_date[date_str] = (round(pe_val, 4), round(close_val, 2))
 
-    if len(by_date) < 200:
-        raise RuntimeError(f"KRX returned insufficient rows ({len(by_date)})")
+    pe_series, price_series = _serialize_krx_history(by_date, start_bound_str)
+    if len(pe_series) < 200:
+        raise RuntimeError(f"KRX returned insufficient rows ({len(pe_series)})")
 
-    sorted_dates = sorted(by_date.keys())
-    pe_series = [[d, by_date[d][0]] for d in sorted_dates]
-    price_series = [[d, by_date[d][1]] for d in sorted_dates]
     return pe_series, price_series
 
-@cached("index_valuation:v6", ttl=14400, stale_ttl=28800, sync_on_cold=True)
+@cached("index_valuation:v6", ttl=14400, stale_ttl=86400 * 7, sync_on_cold=True)
 def get_index_valuation(index_code: str) -> Dict[str, Any]:
     """
     获取指定指数的估值及价格历史数据
@@ -160,6 +255,7 @@ def get_index_valuation(index_code: str) -> Dict[str, Any]:
             ind_tp=cfg.get("krx_ind_tp", "1"),
             ind_tp2=cfg.get("krx_ind_tp2", "001"),
             years=10,
+            index_code=code_upper,
         )
     else:
         dj_code = cfg["dj_code"]

@@ -486,14 +486,23 @@ def setup_default_jobs():
         interval_minutes=45
     )
 
-    # 指数估值温度计定时保鲜 (每 60 分钟)
+    # 指数估值温度计定时保鲜 (常规指数每 60 分钟；KRX 源每 6 小时)
+    last_krx_warmup = {"ts": 0.0}
+
     def warmup_index_valuations():
         from ..modules.index_valuation import get_index_valuation, INDEX_MAPPING
-        for code in INDEX_MAPPING:
+        now_ts = time_module.time()
+        for code, cfg in INDEX_MAPPING.items():
+            if cfg.get("source") == "krx" and (now_ts - last_krx_warmup["ts"]) < 21600:
+                continue
             try:
-                warmup_cache(get_index_valuation, index_code=code)
+                warmup_cache(get_index_valuation, code)
+                if cfg.get("source") == "krx":
+                    last_krx_warmup["ts"] = now_ts
             except Exception as e:
                 logger.warning(f"指数估值定时预热失败 [{code}]: {e}")
+                if cfg.get("source") == "krx":
+                    last_krx_warmup["ts"] = now_ts
             time_module.sleep(2)
 
     scheduler.add_simple_job(
@@ -652,7 +661,7 @@ def initial_warmup():
         valuation_ok = 0
         for code in INDEX_MAPPING:
             try:
-                warmup_cache(get_index_valuation, index_code=code)
+                warmup_cache(get_index_valuation, code)
                 valuation_ok += 1
             except Exception as e:
                 logger.warning(f"指数估值预热失败 [{code}]: {e}")
