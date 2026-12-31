@@ -748,12 +748,17 @@ class AIMarketController {
 
         const horizons = ['1Y'];
         if (summaryEl) {
-            const avg = this.getLayerAvgForHorizon(layer, '1Y');
-            const cls = avg != null ? (avg > 0 ? 'is-up' : avg < 0 ? 'is-down' : '') : '';
-            const text = avg != null ? `${avg > 0 ? '+' : ''}${avg.toFixed(2)}%` : '--';
+            const compLayer = this._layersComparison && Array.isArray(this._layersComparison.layers)
+                ? this._layersComparison.layers.find(i => i.code === layerId)
+                : null;
+            const curve1Y = compLayer && compLayer.returns && compLayer.returns['1Y'] != null
+                ? Number(compLayer.returns['1Y'])
+                : this.getLayerAvgForHorizon(layer, '1Y');
+            const cls = curve1Y != null ? (curve1Y > 0 ? 'is-up' : curve1Y < 0 ? 'is-down' : '') : '';
+            const text = curve1Y != null ? `${curve1Y > 0 ? '+' : ''}${curve1Y.toFixed(2)}%` : '--';
             summaryEl.innerHTML = `
                 <span class="ai-dialog-stat-pill">
-                    <span>${i18n.pick('近1年均值', '1Y Avg')}</span>
+                    <span>${i18n.pick('板块近1年', 'Layer 1Y')}</span>
                     <strong class="${cls}">${text}</strong>
                 </span>
             `;

@@ -151,8 +151,8 @@
             'toc.gold.reserves': 'Global Top 10'
         },
         zh: {
-            'meta.title': 'Data.XeraFun | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII折溢价',
-            'meta.desc': 'Data.XeraFun：美股 13F 公开机构持仓、大类资产比价、指数估值分位、AI 六层产业链与 QDII 折溢价公开数据看板，聚合公开市场流动性与宏观数据。',
+            'meta.title': 'Data.XeraFun | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII基金',
+            'meta.desc': 'Data.XeraFun：美股 13F 公开机构持仓、大类资产比价、指数估值分位、AI 产业链与 QDII 跨境基金公开数据看板，聚合公开市场流动性与宏观数据。',
             'nav.home': '回到首页',
             'nav.refresh_time': '数据刷新时间',
             'nav.refresh': '刷新',

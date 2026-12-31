@@ -9,6 +9,8 @@ class QDIIController {
             'NDX': { name: '纳斯达克100 原生指数', return_1y: 21.14 },
             'SPX': { name: '标普500 原生指数', return_1y: 16.48 }
         };
+        this._holdingsRetryTimer = null;
+        this._activeHoldingsCode = null;
         window.qdiiController = this;
     }
 
@@ -609,7 +611,13 @@ class QDIIController {
         if (window.lucide) lucide.createIcons();
     }
 
-    async openHoldingsModal(code, name) {
+    async openHoldingsModal(code, name, retryAttempt = 0) {
+        if (this._holdingsRetryTimer) {
+            clearTimeout(this._holdingsRetryTimer);
+            this._holdingsRetryTimer = null;
+        }
+        this._activeHoldingsCode = code;
+
         let overlay = document.getElementById('qdii-holdings-modal');
         if (!overlay) {
             overlay = document.createElement('dialog');
@@ -617,6 +625,13 @@ class QDIIController {
             overlay.className = 'app-dialog app-dialog--lg';
             overlay.setAttribute('closedby', 'any');
             overlay.setAttribute('aria-labelledby', 'qdii-dialog-title');
+            overlay.addEventListener('close', () => {
+                if (this._holdingsRetryTimer) {
+                    clearTimeout(this._holdingsRetryTimer);
+                    this._holdingsRetryTimer = null;
+                }
+                this._activeHoldingsCode = null;
+            });
             document.body.appendChild(overlay);
         }
 
@@ -637,24 +652,50 @@ class QDIIController {
                 <div class="loading"><i data-lucide="loader-2" class="spin"></i> 正在读取最新已披露季报重仓明细...</div>
             </div>
         `;
-        utils.openDialog(overlay);
+        if (!overlay.open) {
+            utils.openDialog(overlay);
+        }
         if (window.lucide) lucide.createIcons();
 
         try {
             const res = await api.getQDIIHoldings(code);
+            if (this._activeHoldingsCode !== code || !overlay.open) return;
             const data = res.data || res;
 
             if (data._warming_up || data.status === 'warming_up') {
                 const bodyEl = overlay.querySelector('.qdii-modal-body');
                 if (bodyEl) {
-                    bodyEl.innerHTML = `
-                        <div style="text-align: center; padding: 32px 16px;">
-                            <div class="loading" style="margin-bottom: 12px; font-size: 0.85rem;"><i data-lucide="loader-2" class="spin"></i> 数据后台计算同步中，请稍候...</div>
-                            <button class="qdii-retry-btn" style="padding: 6px 16px; font-size: 0.8rem; border-radius: 6px; background: var(--accent-blue); color: #fff; border: none; cursor: pointer; font-weight: 500;">刷新重试</button>
-                        </div>
-                    `;
+                    if (retryAttempt < 5) {
+                        bodyEl.innerHTML = `
+                            <div style="text-align: center; padding: 32px 16px;">
+                                <div class="loading" style="margin-bottom: 12px; font-size: 0.85rem;"><i data-lucide="loader-2" class="spin"></i> 数据后台计算同步中，自动刷新中... (${retryAttempt + 1}/5)</div>
+                                <button class="qdii-retry-btn" style="padding: 6px 16px; font-size: 0.8rem; border-radius: 6px; background: var(--accent-blue); color: #fff; border: none; cursor: pointer; font-weight: 500;">立即刷新</button>
+                            </div>
+                        `;
+                        this._holdingsRetryTimer = setTimeout(() => {
+                            this._holdingsRetryTimer = null;
+                            if (overlay.open && this._activeHoldingsCode === code) {
+                                this.openHoldingsModal(code, name, retryAttempt + 1);
+                            }
+                        }, 2500);
+                    } else {
+                        bodyEl.innerHTML = `
+                            <div style="text-align: center; padding: 32px 16px;">
+                                <div class="loading" style="margin-bottom: 12px; font-size: 0.85rem;">数据后台计算同步中，请稍后重试</div>
+                                <button class="qdii-retry-btn" style="padding: 6px 16px; font-size: 0.8rem; border-radius: 6px; background: var(--accent-blue); color: #fff; border: none; cursor: pointer; font-weight: 500;">刷新重试</button>
+                            </div>
+                        `;
+                    }
                     const retryBtn = bodyEl.querySelector('.qdii-retry-btn');
-                    if (retryBtn) retryBtn.onclick = () => this.openHoldingsModal(code, name);
+                    if (retryBtn) {
+                        retryBtn.onclick = () => {
+                            if (this._holdingsRetryTimer) {
+                                clearTimeout(this._holdingsRetryTimer);
+                                this._holdingsRetryTimer = null;
+                            }
+                            this.openHoldingsModal(code, name, 0);
+                        };
+                    }
                     if (window.lucide) lucide.createIcons();
                 }
                 return;
@@ -670,7 +711,7 @@ class QDIIController {
                         </div>
                     `;
                     const retryBtn = bodyEl.querySelector('.qdii-retry-btn');
-                    if (retryBtn) retryBtn.onclick = () => this.openHoldingsModal(code, name);
+                    if (retryBtn) retryBtn.onclick = () => this.openHoldingsModal(code, name, 0);
                     if (window.lucide) lucide.createIcons();
                 }
                 return;

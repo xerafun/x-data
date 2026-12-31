@@ -71,14 +71,17 @@ class TestSec13FModule(unittest.TestCase):
 
     def test_manager_detail_ackman_and_wood(self):
         """Verify detail for Bill Ackman and Cathie Wood"""
-        # Bill Ackman
+        # Bill Ackman (Pershing Square Inc., 2026 Q3)
         ackman_detail = Sec13FService.get_manager_detail("ackman")
         self.assertIsNotNone(ackman_detail)
         self.assertEqual(ackman_detail["status"], "ok")
-        self.assertEqual(ackman_detail["data"]["manager"]["name"], "比尔·阿克曼")
+        ackman_mgr = ackman_detail["data"]["manager"]
+        self.assertEqual(ackman_mgr["name"], "比尔·阿克曼")
+        self.assertEqual(ackman_mgr["cik"], "0002026053")
+        self.assertEqual(ackman_mgr["filing_date"], "2026-11-16")
         ackman_holdings = ackman_detail["data"]["holdings"]
-        self.assertEqual(len(ackman_holdings), 11)
-        self.assertEqual(ackman_holdings[0]["symbol"], "BROOK")
+        self.assertEqual(len(ackman_holdings), 16)
+        self.assertEqual(ackman_holdings[0]["symbol"], "PS")
 
         # Cathie Wood
         wood_detail = Sec13FService.get_manager_detail("wood")

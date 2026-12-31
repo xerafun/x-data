@@ -874,7 +874,7 @@ class App {
             '13f': 'Data.XeraFun｜美股 13F 公开持仓 (@xerafun)',
             ai: 'Data.XeraFun｜AI 产业链监控 (@xerafun)',
             gold: 'Data.XeraFun｜黄金与宏观联动 (@xerafun)',
-            qdii: 'Data.XeraFun｜QDII 估值折溢价 (@xerafun)'
+            qdii: 'Data.XeraFun｜QDII 跨境基金 (@xerafun)'
         };
 
         const text = (isZh ? copyZh[tab] : copyEn[tab]) || (isZh ? copyZh.global : copyEn.global);

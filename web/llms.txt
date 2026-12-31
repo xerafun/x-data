@@ -1,6 +1,6 @@
 # Data.XeraFun
 
-> Data.XeraFun：全球宏观财经日历、主要股指对比与估值分位、美元基准外汇与 8 国主权利率、SEC 13F 公开机构持仓、AI 六层产业链、贵金属宏观联动与 QDII 折溢价公开数据看板。
+> Data.XeraFun：全球宏观财经日历、主要股指对比与估值分位、美元基准外汇与 8 国主权利率、SEC 13F 公开机构持仓、AI 七层产业链、贵金属宏观联动与 QDII 跨境基金公开数据看板。
 
 ## 核心看板
 
@@ -8,7 +8,7 @@
 - [13F · 公开机构持仓](https://data.xerafun.com/?tab=13f): 聚合 SEC 13F 季度公开持仓与等权参考模型历史数据对比（仅作公开数据研究，非投资建议）。
 - [AI · 产业链监控](https://data.xerafun.com/?tab=ai): 涵盖算力芯片、光模块、数据中心、云巨头与软件应用的六层产业链监控。
 - [Gold · 贵金属与宏观联动](https://data.xerafun.com/?tab=gold): COMEX/现货金银行情、金银比、10Y 美债 & 美元指数与黄金联动（含美国 CPI 与实际利率对照）、央行购金与 SPDR ETF 持仓。
-- [QDII · 折溢价看板（中文模式）](https://data.xerafun.com/?tab=qdii): 支持主动型、纳斯达克、标普分类筛选，跟踪场外 A 类 QDII 基金实时折溢价、限购状态与底层持仓。
+- [QDII · 跨境基金看板（中文模式）](https://data.xerafun.com/?tab=qdii): 支持主动型、纳斯达克、标普分类筛选，跟踪场外 A 类 QDII 基金实时估值、限购状态与底层持仓。
 
 ## 页面
 

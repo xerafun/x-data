@@ -117,7 +117,7 @@ TRACKED_MANAGERS: Dict[str, Dict[str, Any]] = {
         "name": "比尔·阿克曼",
         "en_name": "Bill Ackman",
         "institution": "潘兴广场 (Pershing Square)",
-        "cik": "0001336528",
+        "cik": "0002026053",
         "style": "激进维权 · 极度集中 · 消费与科技大票",
         "style_tags": ["激进投资", "大消费核心", "极度集中"],
         "category": "activist",

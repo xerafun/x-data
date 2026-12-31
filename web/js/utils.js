@@ -187,9 +187,14 @@ class Utils {
             tags.push(`<span class="heat-tag ${kdjCls} has-tooltip" data-tooltip="${kdjTip}">KDJ: ${kdjSignal}</span>`);
         }
 
+        const isShfeGold = data.symbol === 'au0' || data.name === '沪金主力';
+        const oboLabel = isShfeGold
+            ? (isEn ? 'SHFE Gold Signal' : '沪金主力信号')
+            : (isEn ? 'Tech Signal' : '技术信号');
+
         container.innerHTML = `
             <div class="obo-signal ${signalClass}">
-                <span class="obo-label">${isEn ? 'Tech Signal' : '技术信号'}</span>
+                <span class="obo-label">${oboLabel}</span>
                 <span class="obo-level">${signalText}</span>
                 <span class="obo-strength">${strength.toFixed(1)}${isEn ? ' pts' : '分'}</span>
             </div>

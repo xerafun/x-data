@@ -43,7 +43,7 @@ const EXTRA_MANAGERS_FALLBACK = [
         name: "比尔·阿克曼",
         en_name: "Bill Ackman",
         institution: "潘兴广场 (Pershing Square)",
-        cik: "0001336528",
+        cik: "0002026053",
         style: "激进维权 · 极度集中 · 消费与科技大票",
         style_tags: ["激进投资", "大消费核心", "极度集中"],
         category: "activist",
@@ -132,8 +132,8 @@ class Sec13FController {
         this.overviewData = null;
         this.rawManagers = [];
         this.benchmarks = {
-            'SPX': { name: '标普500 (SPX)', return_1y: 19.23 },
-            'NDX': { name: '纳斯达克100 (NDX)', return_1y: 24.69 }
+            'SPX': { name: '标普500 (SPX)', return_1y: null },
+            'NDX': { name: '纳斯达克100 (NDX)', return_1y: null }
         };
         this.managerCache = new Map();
         this._retryCount = 0;
@@ -394,8 +394,15 @@ class Sec13FController {
             return;
         }
 
-        const spxReturn = this.benchmarks.SPX?.return_1y || 19.23;
-        const ndxReturn = this.benchmarks.NDX?.return_1y || 24.69;
+        const spxReturn = this.benchmarks.SPX?.return_1y;
+        const ndxReturn = this.benchmarks.NDX?.return_1y;
+        const fmtBenchPill = (val) => {
+            if (val == null || Number.isNaN(Number(val))) return '<strong>--</strong>';
+            const num = Number(val);
+            const cls = num > 0 ? 'text-up' : (num < 0 ? 'text-down' : '');
+            const sign = num > 0 ? '+' : '';
+            return `<strong class="${cls}">${sign}${utils.formatPercentage(num)}</strong>`;
+        };
 
         // 1. 榜单区块一级标题与基准指标胶囊
         const benchmarkNotice = `
@@ -406,8 +413,8 @@ class Sec13FController {
                     <button class="info-btn" id="info-holdings-overview" title="${i18n.pick('说明', 'Info')}"><i data-lucide="help-circle" width="14"></i></button>
                 </div>
                 <div class="holdings-benchmark-pills font-mono">
-                    <span class="benchmark-pill">${i18n.pick('标普500', 'SPX')} <strong class="text-up">+${utils.formatPercentage(spxReturn)}</strong></span>
-                    <span class="benchmark-pill">${i18n.pick('纳指100', 'NDX')} <strong class="text-up">+${utils.formatPercentage(ndxReturn)}</strong></span>
+                    <span class="benchmark-pill">${i18n.pick('标普500', 'SPX')} ${fmtBenchPill(spxReturn)}</span>
+                    <span class="benchmark-pill">${i18n.pick('纳指100', 'NDX')} ${fmtBenchPill(ndxReturn)}</span>
                 </div>
             </div>
         `;
@@ -1493,6 +1500,23 @@ class Sec13FController {
             });
         });
 
+        const spxReturns = sp500.returns || {
+            "1D": Number(((spCloses[n - 1] - spCloses[n - 2]) / spCloses[n - 2] * 100).toFixed(2)),
+            "1W": Number(((spCloses[n - 1] - spCloses[idx_1w]) / spCloses[idx_1w] * 100).toFixed(2)),
+            "1M": Number(((spCloses[n - 1] - spCloses[idx_1m]) / spCloses[idx_1m] * 100).toFixed(2)),
+            "3M": Number(((spCloses[n - 1] - spCloses[idx_3m]) / spCloses[idx_3m] * 100).toFixed(2)),
+            "6M": Number(((spCloses[n - 1] - spCloses[idx_6m]) / spCloses[idx_6m] * 100).toFixed(2)),
+            "YTD": Number(((spCloses[n - 1] - spCloses[idx_ytd]) / spCloses[idx_ytd] * 100).toFixed(2)),
+            "1Y": Number(sp500_ret_1y.toFixed(2)),
+            "3Y": Number(((spCloses[n - 1] - spCloses[idx_3y]) / spCloses[idx_3y] * 100).toFixed(2)),
+        };
+        if (spxReturns["1Y"] != null && !Number.isNaN(Number(spxReturns["1Y"]))) {
+            this.benchmarks.SPX = {
+                ...(this.benchmarks.SPX || { name: '标普500 (SPX)' }),
+                return_1y: Number(spxReturns["1Y"])
+            };
+        }
+
         // 标普500基准 (实线/虚线基准对比)
         result.push({
             code: "SP500",
@@ -1506,20 +1530,27 @@ class Sec13FController {
             latest_close: sp500.latest_close || spCloses[n - 1],
             history: sp500.history,
             alpha: 0.0,
-            returns: sp500.returns || {
-                "1D": Number(((spCloses[n - 1] - spCloses[n - 2]) / spCloses[n - 2] * 100).toFixed(2)),
-                "1W": Number(((spCloses[n - 1] - spCloses[idx_1w]) / spCloses[idx_1w] * 100).toFixed(2)),
-                "1M": Number(((spCloses[n - 1] - spCloses[idx_1m]) / spCloses[idx_1m] * 100).toFixed(2)),
-                "3M": Number(((spCloses[n - 1] - spCloses[idx_3m]) / spCloses[idx_3m] * 100).toFixed(2)),
-                "6M": Number(((spCloses[n - 1] - spCloses[idx_6m]) / spCloses[idx_6m] * 100).toFixed(2)),
-                "YTD": Number(((spCloses[n - 1] - spCloses[idx_ytd]) / spCloses[idx_ytd] * 100).toFixed(2)),
-                "1Y": Number(sp500_ret_1y.toFixed(2)),
-                "3Y": Number(((spCloses[n - 1] - spCloses[idx_3y]) / spCloses[idx_3y] * 100).toFixed(2)),
-            }
+            returns: spxReturns
         });
 
         if (ndx && ndx.history) {
             const ndx_ret_1y = ((ndxCloses[n - 1] - ndxCloses[idx_1y]) / ndxCloses[idx_1y]) * 100;
+            const ndxReturns = ndx.returns || {
+                "1D": Number(((ndxCloses[n - 1] - ndxCloses[n - 2]) / ndxCloses[n - 2] * 100).toFixed(2)),
+                "1W": Number(((ndxCloses[n - 1] - ndxCloses[idx_1w]) / ndxCloses[idx_1w] * 100).toFixed(2)),
+                "1M": Number(((ndxCloses[n - 1] - ndxCloses[idx_1m]) / ndxCloses[idx_1m] * 100).toFixed(2)),
+                "3M": Number(((ndxCloses[n - 1] - ndxCloses[idx_3m]) / ndxCloses[idx_3m] * 100).toFixed(2)),
+                "6M": Number(((ndxCloses[n - 1] - ndxCloses[idx_6m]) / ndxCloses[idx_6m] * 100).toFixed(2)),
+                "YTD": Number(((ndxCloses[n - 1] - ndxCloses[idx_ytd]) / ndxCloses[idx_ytd] * 100).toFixed(2)),
+                "1Y": Number(ndx_ret_1y.toFixed(2)),
+                "3Y": Number(((ndxCloses[n - 1] - ndxCloses[idx_3y]) / ndxCloses[idx_3y] * 100).toFixed(2)),
+            };
+            if (ndxReturns["1Y"] != null && !Number.isNaN(Number(ndxReturns["1Y"]))) {
+                this.benchmarks.NDX = {
+                    ...(this.benchmarks.NDX || { name: '纳斯达克100 (NDX)' }),
+                    return_1y: Number(ndxReturns["1Y"])
+                };
+            }
             result.push({
                 code: "NDX",
                 name: "纳指100 (基准)",
@@ -1532,16 +1563,7 @@ class Sec13FController {
                 latest_close: ndx.latest_close || ndxCloses[n - 1],
                 history: ndx.history,
                 alpha: Number((ndx_ret_1y - sp500_ret_1y).toFixed(2)),
-                returns: ndx.returns || {
-                    "1D": Number(((ndxCloses[n - 1] - ndxCloses[n - 2]) / ndxCloses[n - 2] * 100).toFixed(2)),
-                    "1W": Number(((ndxCloses[n - 1] - ndxCloses[idx_1w]) / ndxCloses[idx_1w] * 100).toFixed(2)),
-                    "1M": Number(((ndxCloses[n - 1] - ndxCloses[idx_1m]) / ndxCloses[idx_1m] * 100).toFixed(2)),
-                    "3M": Number(((ndxCloses[n - 1] - ndxCloses[idx_3m]) / ndxCloses[idx_3m] * 100).toFixed(2)),
-                    "6M": Number(((ndxCloses[n - 1] - ndxCloses[idx_6m]) / ndxCloses[idx_6m] * 100).toFixed(2)),
-                    "YTD": Number(((ndxCloses[n - 1] - ndxCloses[idx_ytd]) / ndxCloses[idx_ytd] * 100).toFixed(2)),
-                    "1Y": Number(ndx_ret_1y.toFixed(2)),
-                    "3Y": Number(((ndxCloses[n - 1] - ndxCloses[idx_3y]) / ndxCloses[idx_3y] * 100).toFixed(2)),
-                }
+                returns: ndxReturns
             });
         }
 

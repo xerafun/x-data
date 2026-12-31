@@ -742,13 +742,17 @@ class GoldController {
             ? `+${data.change_tonnes} ${isEn ? 't' : '吨'}`
             : `${data.change_tonnes} ${isEn ? 't' : '吨'}`;
         const valueBillions = (data.total_value_usd / 1e9).toFixed(1);
+        const valueYi = (data.total_value_usd / 1e8).toLocaleString('en-US', {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1
+        });
 
         const html = `
             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; width: 100%; padding: 4px 0;">
                 <div style="font-size: 32px; font-weight: 700; line-height: 1; margin-bottom: 6px; font-family: var(--font-mono);">${data.current_tonnes.toLocaleString()} <span style="font-size: 14px; font-weight: 600; color: var(--text-secondary);">${isEn ? 't' : '吨'}</span></div>
                 
                 <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; padding: 4px 12px; background: var(--bg-secondary); border-radius: 12px; font-weight: 600;">
-                    ${isEn ? `AUM ≈ $${valueBillions}B` : `持仓市值约 $${valueBillions} 亿`}
+                    ${isEn ? `AUM ≈ $${valueBillions}B` : `持仓市值约 $${valueYi} 亿`}
                 </div>
 
                 <div style="text-align: center; margin-bottom: 16px; padding: 0 12px;">

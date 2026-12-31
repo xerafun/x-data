@@ -192,6 +192,8 @@ class AsiaMarketController {
             }));
         }
 
+        curveItems = curveItems.filter(item => item.yield != null && !Number.isNaN(Number(item.yield)));
+
         if (keyRates) {
             const rawComment = data.curve_analysis?.comment || '';
             const mapCNBondComment = (txt) => {

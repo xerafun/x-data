@@ -5,7 +5,7 @@
 import os
 import json
 from typing import Dict, Any, List, Optional
-from ...core.cache import cached
+from ...core.cache import cached, RedisCache, make_cache_key
 from ...core.config import settings
 from ...core.logger import logger
 from ...core.utils import get_beijing_time
@@ -31,8 +31,38 @@ class Sec13FService:
             return None
 
     @staticmethod
+    def _get_live_benchmarks() -> Dict[str, Dict[str, Any]]:
+        """从全局指数对比缓存读取实时 SPX / NDX 近 1 年收益（冷缓存时返回 None，避免阻塞或写死旧值）"""
+        benchmarks: Dict[str, Dict[str, Any]] = {
+            "SPX": {"name": "标普500 (SPX)", "return_1y": None},
+            "NDX": {"name": "纳斯达克100 (NDX)", "return_1y": None},
+        }
+        try:
+            cache = RedisCache.get_instance()
+            cached_entry = cache.get(make_cache_key("chart:indices_comparison:v6"))
+            if not isinstance(cached_entry, dict):
+                return benchmarks
+            payload = cached_entry.get("data", cached_entry)
+            if not isinstance(payload, dict):
+                return benchmarks
+            for idx in (payload.get("indices") or []):
+                if not isinstance(idx, dict):
+                    continue
+                code = idx.get("code")
+                ret_1y = (idx.get("returns") or {}).get("1Y")
+                if ret_1y is None:
+                    continue
+                if code == "SP500":
+                    benchmarks["SPX"]["return_1y"] = round(float(ret_1y), 2)
+                elif code == "NDX":
+                    benchmarks["NDX"]["return_1y"] = round(float(ret_1y), 2)
+        except Exception as e:
+            logger.warning(f"读取 13F 实时基准收益失败: {e}")
+        return benchmarks
+
+    @staticmethod
     @cached(
-        "sec_13f:overview_v1",
+        "sec_13f:overview_v2",
         ttl=86400,
         stale_ttl=86400 * 7,
         sync_on_cold=True
@@ -123,10 +153,7 @@ class Sec13FService:
         # 共识排序：持有机构数降序 -> 合计市值降序
         consensus_list.sort(key=lambda x: (x["holders_count"], x["total_value"]), reverse=True)
 
-        benchmarks = {
-            "SPX": {"name": "标普500 (SPX)", "return_1y": 19.23},
-            "NDX": {"name": "纳斯达克100 (NDX)", "return_1y": 24.69}
-        }
+        benchmarks = Sec13FService._get_live_benchmarks()
 
         return {
             "managers": managers_list,
