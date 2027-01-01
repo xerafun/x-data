@@ -563,6 +563,17 @@ def setup_default_jobs():
         cron_expr="15 */2 * * *",
     )
 
+    # 5. 外管局 QDII 审批额度（低频公示，每日早晚各检查 1 次）
+    def warmup_qdii_quota_job():
+        from ..modules.qdii_quota import get_qdii_quota_overview
+        warmup_cache(get_qdii_quota_overview)
+
+    scheduler.add_cron_job(
+        job_id="warmup:qdii:quota",
+        func=warmup_qdii_quota_job,
+        cron_expr="20 9,21 * * *",
+    )
+
     # =========================================================================
     # 数据库持久化任务
     # =========================================================================
@@ -626,6 +637,8 @@ def initial_warmup():
         # QDII
         from ..modules.qdii import get_qdii_passive_funds
         warmup_cache(get_qdii_passive_funds)
+        from ..modules.qdii_quota import get_qdii_quota_overview
+        warmup_cache(get_qdii_quota_overview)
 
         logger.info("✅ 核心指标预热完成")
         

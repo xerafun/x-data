@@ -560,7 +560,10 @@ class App {
                 { id: 'sec-gold-flows', labelKey: 'toc.gold.flows', fallbackEn: 'PBOC & ETF', fallbackZh: '央行与ETF' },
                 { id: 'sec-gold-reserves', labelKey: 'toc.gold.reserves', fallbackEn: 'Global Top 10', fallbackZh: '全球储备' }
             ],
-            qdii: []
+            qdii: [
+                { id: 'sec-qdii-quota', labelKey: 'toc.qdii.quota', fallbackEn: 'Approval Quota', fallbackZh: '审批额度' },
+                { id: 'sec-qdii-funds', labelKey: 'toc.qdii.funds', fallbackEn: 'Fund Picker', fallbackZh: '基金精选' }
+            ]
         };
         return configs[tabId] || [];
     }

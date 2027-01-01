@@ -148,7 +148,9 @@
             'toc.gold.prices': 'Prices & Heat',
             'toc.gold.macro': '10Y Yield vs Gold',
             'toc.gold.flows': 'PBOC & ETF',
-            'toc.gold.reserves': 'Global Top 10'
+            'toc.gold.reserves': 'Global Top 10',
+            'toc.qdii.quota': 'Approval Quota',
+            'toc.qdii.funds': 'Fund Picker'
         },
         zh: {
             'meta.title': 'Data.XeraFun | 全球宏观 · 13F持仓 · 指数估值 · AI产业链 · 贵金属 · QDII基金',
@@ -252,7 +254,9 @@
             'toc.gold.prices': '价格与技术',
             'toc.gold.macro': '美债联动',
             'toc.gold.flows': '央行与ETF',
-            'toc.gold.reserves': '全球储备'
+            'toc.gold.reserves': '全球储备',
+            'toc.qdii.quota': '审批额度',
+            'toc.qdii.funds': '基金精选'
         }
     };
 

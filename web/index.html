@@ -613,7 +613,25 @@
         <!-- QDII Funds (ZH only) -->
         <section class="tab-content" id="qdii" data-zh-only="true">
             <h2 class="sr-only">QDII · 跨境基金与业绩对比</h2>
-            <div class="market-section">
+            <div class="market-section anchor-section" id="sec-qdii-quota" tabindex="-1">
+                <div class="section-head">
+                    <div class="section-head-title">
+                        <h3 class="subsection-title">中国 QDII 审批额度趋势</h3>
+                        <span class="comparison-date-badge" id="qdii-quota-date-badge" style="display: none;"></span>
+                        <button class="info-btn" id="info-qdii-quota" title="说明" aria-label="QDII 审批额度说明"><i data-lucide="help-circle" width="14"></i></button>
+                    </div>
+                </div>
+                <div class="card qdii-quota-card">
+                    <div id="qdii-quota-summary" class="qdii-quota-summary">
+                        <div class="sk-list-stack" aria-hidden="true">
+                            <div class="sk-list-row"><span class="sk sk-line-lg" style="width: 140px;"></span><span class="sk sk-line-lg" style="width: 140px;"></span></div>
+                            <div class="sk-list-row"><span class="sk sk-line" style="width: 100%;"></span></div>
+                        </div>
+                    </div>
+                    <div id="qdii-quota-chart" class="qdii-quota-chart-wrap" aria-label="中国历年 QDII 累计批准额度与年度净新增图表"></div>
+                </div>
+            </div>
+            <div class="market-section anchor-section" id="sec-qdii-funds" tabindex="-1">
                 <div class="section-head">
                     <div class="section-head-title">
                         <h3 class="subsection-title">QDII 跨境基金精选</h3>

@@ -351,6 +351,10 @@ class API {
         return this.request(`/qdii/holdings/${code}`);
     }
 
+    async getQDIIQuota() {
+        return this.request('/qdii/quota', { timeout: 20000 });
+    }
+
     // 指数估值 API
     async getIndexValuation(indexCode) {
         return this.request(`/index-valuation/valuation/${indexCode}`, { timeout: 30000 });

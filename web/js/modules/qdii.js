@@ -11,6 +11,12 @@ class QDIIController {
         };
         this._holdingsRetryTimer = null;
         this._activeHoldingsCode = null;
+        this._quotaData = null;
+        this._quotaChart = null;
+        this._quotaRetryTimer = null;
+        this._quotaRetryCount = 0;
+        this._quotaInfoBound = false;
+        this._quotaResizeBound = false;
         window.qdiiController = this;
     }
 
@@ -26,6 +32,9 @@ class QDIIController {
     }
 
     async loadData() {
+        this._bindQuotaInfoButton();
+        this.loadQuotaData();
+
         const container = document.getElementById('qdii-table-container');
         if (container && (!this.rawFunds || this.rawFunds.length === 0)) {
             utils.renderSkeleton('qdii-table-container', 'qdii');
@@ -83,6 +92,317 @@ class QDIIController {
         } catch (error) {
             console.error('加载 QDII 基金数据失败:', error);
             utils.renderError('qdii-table-container', 'QDII 基金数据加载失败');
+        }
+    }
+
+    _escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    _bindQuotaInfoButton() {
+        if (this._quotaInfoBound) return;
+        const btn = document.getElementById('info-qdii-quota');
+        if (!btn) return;
+        this._quotaInfoBound = true;
+        btn.addEventListener('click', () => {
+            const sourceUrl = (this._quotaData && this._quotaData.source_url) || 'https://www.safe.gov.cn/safe/2018/0425/16849.html';
+            const pdfUrl = this._quotaData && this._quotaData.latest && this._quotaData.latest.pdf_url;
+            const updateTime = (this._quotaData && this._quotaData.update_time) || '--';
+            const statusText = (this._quotaData && this._quotaData.source_status === 'snapshot') ? '（快照兜底）' : '';
+            utils.showInfoModal(
+                '中国 QDII 审批额度说明',
+                `
+                    <p style="font-size: 13px; line-height: 1.65; margin-bottom: 10px;">
+                        展示国家外汇管理局（SAFE）公布的<strong>合格境内机构投资者（QDII）</strong>历年累计批准额度及年度净新增变化，用于观察国内对外证券投资额度的周期性放松或收紧节奏。
+                    </p>
+                    <ul style="font-size: 12.5px; line-height: 1.7; padding-left: 18px; color: var(--text-secondary); margin-bottom: 10px;">
+                        <li><strong>历史基线（2015–2026）</strong>：核实自外管局历期《QDII 投资额度审批情况表》（2020 年口径截至 11 月末，当年 12 月无集中发放）。</li>
+                        <li><strong>自动同步</strong>：每日早晚检查外管局官网最新 PDF，校验四大类之和与总计一致后更新并留存快照，后续年份曲线自动生长。</li>
+                        <li><strong>类别说明</strong>：证券基金类（公募基金/券商资管）、保险类、银行及理财类、信托类。</li>
+                        <li><strong>更新时间</strong>：${this._escapeHtml(updateTime)}${statusText}</li>
+                    </ul>
+                    <div style="font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px;">
+                        <a href="${this._escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: none;">外管局公示页 ↗</a>
+                        ${pdfUrl ? `<a href="${this._escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-blue); text-decoration: none;">最新一期 PDF ↗</a>` : ''}
+                    </div>
+                `
+            );
+        });
+    }
+
+    async loadQuotaData() {
+        const summaryEl = document.getElementById('qdii-quota-summary');
+        const chartEl = document.getElementById('qdii-quota-chart');
+        if (!summaryEl || !chartEl) return;
+
+        try {
+            const res = await api.getQDIIQuota();
+            const data = (res && res.data) ? res.data : res;
+
+            if (data && (data.status === 'warming_up' || data._warming_up)) {
+                this._quotaRetryCount = (this._quotaRetryCount || 0) + 1;
+                if (this._quotaRetryCount <= 5 && !this._quotaRetryTimer) {
+                    this._quotaRetryTimer = setTimeout(() => {
+                        this._quotaRetryTimer = null;
+                        this.loadQuotaData();
+                    }, 3000);
+                }
+                return;
+            }
+            this._quotaRetryCount = 0;
+
+            if (!data || data.error || data._error || !data.latest || !Array.isArray(data.annual_series)) {
+                summaryEl.innerHTML = `<div class="qdii-quota-empty">${this._escapeHtml((data && (data.message || data.error)) || '暂未获取到 QDII 审批额度数据')}</div>`;
+                chartEl.style.display = 'none';
+                return;
+            }
+
+            this._quotaData = data;
+            this.renderQuotaCard(data);
+        } catch (error) {
+            console.error('加载 QDII 审批额度数据失败:', error);
+            summaryEl.innerHTML = '<div class="qdii-quota-empty">QDII 审批额度数据加载失败，请稍后刷新</div>';
+            chartEl.style.display = 'none';
+        }
+    }
+
+    renderQuotaCard(data) {
+        const summaryEl = document.getElementById('qdii-quota-summary');
+        const badgeEl = document.getElementById('qdii-quota-date-badge');
+        const chartEl = document.getElementById('qdii-quota-chart');
+        if (!summaryEl || !chartEl) return;
+
+        const latest = data.latest || {};
+        const cats = Array.isArray(data.categories) ? data.categories : [];
+        const series = Array.isArray(data.annual_series) ? data.annual_series : [];
+
+        if (badgeEl && latest.as_of_label) {
+            badgeEl.textContent = `截至 ${latest.as_of_label}${data.source_status === 'snapshot' ? ' · 快照' : ''}`;
+            badgeEl.style.display = 'inline-block';
+        }
+        const infoBtn = document.getElementById('info-qdii-quota');
+        if (infoBtn) {
+            infoBtn.style.display = 'inline-flex';
+        }
+
+        const totalStr = latest.total_usd_b != null
+            ? `$${Number(latest.total_usd_b).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 亿`
+            : '--';
+
+        const netAdd = latest.net_add_latest_year_usd_b;
+        const netAddStr = netAdd != null
+            ? `${netAdd > 0 ? '+' : ''}$${Number(netAdd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 亿`
+            : '--';
+        const netAddCls = netAdd != null ? (netAdd > 0 ? 'is-up' : (netAdd < 0 ? 'is-down' : '')) : '';
+        const yoyStr = latest.yoy_pct_latest_year != null
+            ? `较上年 ${latest.yoy_pct_latest_year > 0 ? '+' : ''}${Number(latest.yoy_pct_latest_year).toFixed(1)}%`
+            : '年度新增额度';
+
+        const countStr = latest.institution_count != null ? `${latest.institution_count} 家` : '--';
+        const approvalStr = latest.latest_approval_date ? this._escapeHtml(latest.latest_approval_date) : '--';
+        const batchSub = latest.major_batch_date
+            ? `主力批次 ${this._escapeHtml(latest.major_batch_date)}`
+            : '国家外汇管理局 (SAFE)';
+
+        const catColors = {
+            securities: '#2563eb',
+            insurance: '#0d9488',
+            banks: '#f59e0b',
+            trusts: '#94a3b8'
+        };
+
+        const barHtml = cats.map(c => {
+            const pct = Math.max(0, Number(c.share_pct) || 0);
+            const color = catColors[c.key] || '#64748b';
+            return `<div class="qdii-quota-dist-seg" style="width: ${pct}%; background: ${color};" title="${this._escapeHtml(c.name)} ${pct}% ($${Number(c.amount_usd_b).toFixed(2)}亿)"></div>`;
+        }).join('');
+
+        const legendHtml = cats.map(c => {
+            const color = catColors[c.key] || '#64748b';
+            const cnt = c.count != null ? ` (${c.count}家)` : '';
+            const amtStr = Number(c.amount_usd_b).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+            return `
+                <span class="qdii-quota-legend-item">
+                    <span class="qdii-quota-legend-dot" style="background: ${color};"></span>
+                    <span>${this._escapeHtml(c.name)}${cnt}</span>
+                    <span class="qdii-quota-legend-val font-mono">${Number(c.share_pct).toFixed(1)}% · $${amtStr}亿</span>
+                </span>
+            `;
+        }).join('');
+
+        summaryEl.innerHTML = `
+            <div class="qdii-quota-kpis">
+                <div class="qdii-quota-kpi">
+                    <span class="qdii-quota-kpi-label">累计批准总额</span>
+                    <span class="qdii-quota-kpi-value font-mono">${totalStr}</span>
+                    <span class="qdii-quota-kpi-sub">截至 ${this._escapeHtml(latest.as_of_label || '--')}</span>
+                </div>
+                <div class="qdii-quota-kpi">
+                    <span class="qdii-quota-kpi-label">${latest.year || ''}年净新增</span>
+                    <span class="qdii-quota-kpi-value font-mono ${netAddCls}">${netAddStr}</span>
+                    <span class="qdii-quota-kpi-sub">${yoyStr}</span>
+                </div>
+                <div class="qdii-quota-kpi">
+                    <span class="qdii-quota-kpi-label">持牌获批机构</span>
+                    <span class="qdii-quota-kpi-value font-mono">${countStr}</span>
+                    <span class="qdii-quota-kpi-sub">银行 / 证券基金 / 保险 / 信托</span>
+                </div>
+                <div class="qdii-quota-kpi">
+                    <span class="qdii-quota-kpi-label">最新批复日期</span>
+                    <span class="qdii-quota-kpi-value font-mono">${approvalStr}</span>
+                    <span class="qdii-quota-kpi-sub">${batchSub}</span>
+                </div>
+            </div>
+            ${cats.length ? `
+                <div class="qdii-quota-dist">
+                    <div class="qdii-quota-dist-bar" role="img" aria-label="QDII 额度四大类机构占比">${barHtml}</div>
+                    <div class="qdii-quota-dist-legend">${legendHtml}</div>
+                </div>
+            ` : ''}
+        `;
+
+        chartEl.style.display = '';
+        this.renderQuotaChart(series);
+    }
+
+    renderQuotaChart(series) {
+        const chartEl = document.getElementById('qdii-quota-chart');
+        if (!chartEl || !window.echarts || !series.length) return;
+
+        let chart = echarts.getInstanceByDom(chartEl);
+        if (!chart) {
+            chart = echarts.init(chartEl);
+        }
+        this._quotaChart = chart;
+
+        const isMobile = window.innerWidth <= 768;
+        const years = series.map(d => String(d.year));
+        const netAdds = series.map(d => Number(d.net_add_usd_b) || 0);
+        const totals = series.map(d => Number(d.total_usd_b) || 0);
+        const minTotal = Math.max(0, Math.floor((Math.min(...totals) - 100) / 200) * 200);
+        const maxTotal = Math.ceil((Math.max(...totals) + 100) / 200) * 200;
+        const maxAdd = Math.max(500, Math.ceil((Math.max(...netAdds) + 50) / 100) * 100);
+
+        const barActiveColor = '#2563eb';
+        const barZeroColor = '#cbd5e1';
+        const lineColor = '#0f172a';
+
+        const option = {
+            animationDuration: 500,
+            grid: {
+                top: 34,
+                right: isMobile ? 46 : 56,
+                bottom: 24,
+                left: isMobile ? 38 : 48
+            },
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow' },
+                backgroundColor: 'rgba(255,255,255,0.96)',
+                borderColor: '#e2e8f0',
+                borderWidth: 1,
+                textStyle: { color: '#0f172a', fontSize: 12 },
+                formatter: (params) => {
+                    if (!Array.isArray(params) || !params.length) return '';
+                    const idx = params[0].dataIndex;
+                    const item = series[idx];
+                    if (!item) return '';
+                    const addText = `${item.net_add_usd_b > 0 ? '+' : ''}${item.net_add_usd_b.toFixed(2)} 亿美元`;
+                    const yoyText = item.yoy_pct != null ? ` (${item.yoy_pct > 0 ? '+' : ''}${item.yoy_pct.toFixed(1)}%)` : '';
+                    return [
+                        `<div style="font-weight:700;margin-bottom:4px;">${item.year} 年 <span style="font-weight:400;color:#64748b;font-size:11px;">(${item.as_of})</span></div>`,
+                        `<div>年度净新增：<b>${addText}</b>${yoyText}</div>`,
+                        `<div>累计批准总额：<b>$${item.total_usd_b.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 亿</b></div>`
+                    ].join('');
+                }
+            },
+            legend: {
+                top: 0,
+                right: 0,
+                itemWidth: 12,
+                itemHeight: 8,
+                textStyle: { fontSize: 11, color: '#64748b' },
+                data: ['年度净新增 (亿美元)', '累计总额 (亿美元)']
+            },
+            xAxis: {
+                type: 'category',
+                data: years,
+                axisLine: { lineStyle: { color: '#e2e8f0' } },
+                axisTick: { show: false },
+                axisLabel: { color: '#64748b', fontSize: isMobile ? 10 : 11 }
+            },
+            yAxis: [
+                {
+                    type: 'value',
+                    name: '',
+                    min: 0,
+                    max: maxAdd,
+                    interval: maxAdd / 5,
+                    splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+                    axisLabel: { color: '#64748b', fontSize: 10 }
+                },
+                {
+                    type: 'value',
+                    name: '',
+                    min: minTotal,
+                    max: maxTotal,
+                    splitLine: { show: false },
+                    axisLabel: {
+                        color: '#64748b',
+                        fontSize: 10,
+                        formatter: (v) => `${Math.round(v)}`
+                    }
+                }
+            ],
+            series: [
+                {
+                    name: '年度净新增 (亿美元)',
+                    type: 'bar',
+                    barMaxWidth: isMobile ? 18 : 28,
+                    data: netAdds.map(v => ({
+                        value: v,
+                        itemStyle: {
+                            color: v > 0 ? barActiveColor : barZeroColor,
+                            borderRadius: [4, 4, 0, 0]
+                        }
+                    })),
+                    label: {
+                        show: !isMobile,
+                        position: 'top',
+                        fontSize: 10,
+                        color: '#475569',
+                        formatter: (p) => (p.value > 0 ? `+${Math.round(p.value)}` : '0')
+                    }
+                },
+                {
+                    name: '累计总额 (亿美元)',
+                    type: 'line',
+                    yAxisIndex: 1,
+                    smooth: true,
+                    symbol: 'circle',
+                    symbolSize: 5,
+                    lineStyle: { color: lineColor, width: 2 },
+                    itemStyle: { color: lineColor },
+                    data: totals
+                }
+            ]
+        };
+
+        chart.setOption(option, true);
+        chart.resize();
+
+        if (!this._quotaResizeBound) {
+            this._quotaResizeBound = true;
+            window.addEventListener('resize', () => {
+                if (this._quotaChart && chartEl.offsetParent !== null) {
+                    this._quotaChart.resize();
+                }
+            });
         }
     }
 
