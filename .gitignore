@@ -28,9 +28,12 @@ Thumbs.db
 # Logs
 *.log
 
-# Local config
+# Local config & secrets
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
 
 # Database
 *.sqlite3
