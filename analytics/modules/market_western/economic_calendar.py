@@ -12,6 +12,7 @@
 import json
 import math
 import re
+import time
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
@@ -23,6 +24,18 @@ from ...core.utils import get_beijing_time
 BEIJING_TZ = ZoneInfo("Asia/Shanghai")
 BAIDU_CALENDAR_URL = "https://finance.pae.baidu.com/sapi/v1/financecalendar"
 FF_THISWEEK_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+
+_BAIDU_FAIL_STREAK = 0
+_BAIDU_COOLDOWN_UNTIL = 0.0
+_BAIDU_COOLDOWN_SECONDS = 1800
+_BAIDU_FAIL_THRESHOLD = 2
+
+
+def _reset_baidu_cooldown() -> None:
+    """重置百度日历冷却状态（供测试使用）"""
+    global _BAIDU_FAIL_STREAK, _BAIDU_COOLDOWN_UNTIL
+    _BAIDU_FAIL_STREAK = 0
+    _BAIDU_COOLDOWN_UNTIL = 0.0
 
 CURRENCY_REGION_MAP = {
     "USD": "美国",
@@ -406,11 +419,29 @@ class EconomicCalendar:
             sources_used.append("ForexFactory")
 
         # 2. 百度日历：正常情况下仅补充中国一线宏观指标；若 ForexFactory 无数据则作为重磅大事兜底
-        try:
-            baidu_by_date = _fetch_baidu_range(today_str, end_str)
-        except Exception as exc:
-            logger.warning(f"[Calendar] 百度日历区间拉取受限/跳过 ({today_str}~{end_str}): {exc}")
+        #    增加 2 次连续失败 -> 30 分钟冷却退避，避免海外节点反复 10s 超时刷屏
+        global _BAIDU_FAIL_STREAK, _BAIDU_COOLDOWN_UNTIL
+        now_ts = time.time()
+        if now_ts < _BAIDU_COOLDOWN_UNTIL:
+            remaining = int(_BAIDU_COOLDOWN_UNTIL - now_ts)
+            logger.debug(f"[Calendar] 百度日历处于冷却退避中（剩余 {remaining}s），跳过请求")
             baidu_by_date = {}
+        else:
+            try:
+                baidu_by_date = _fetch_baidu_range(today_str, end_str)
+                _BAIDU_FAIL_STREAK = 0
+                _BAIDU_COOLDOWN_UNTIL = 0.0
+            except Exception as exc:
+                _BAIDU_FAIL_STREAK += 1
+                if _BAIDU_FAIL_STREAK >= _BAIDU_FAIL_THRESHOLD:
+                    _BAIDU_COOLDOWN_UNTIL = now_ts + _BAIDU_COOLDOWN_SECONDS
+                    logger.warning(
+                        f"[Calendar] 百度日历连续失败 {_BAIDU_FAIL_STREAK} 次，进入 {_BAIDU_COOLDOWN_SECONDS // 60} 分钟冷却 "
+                        f"({today_str}~{end_str}): {exc}"
+                    )
+                else:
+                    logger.warning(f"[Calendar] 百度日历区间拉取受限/跳过 ({today_str}~{end_str}): {exc}")
+                baidu_by_date = {}
 
         baidu_used = False
         for d, day_items in baidu_by_date.items():

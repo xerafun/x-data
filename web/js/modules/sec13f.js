@@ -387,6 +387,7 @@ class Sec13FController {
     renderTable() {
         const container = document.getElementById('sec13f-container');
         if (!container || !this.overviewData) return;
+        container.removeAttribute('aria-busy');
 
         const managers = this.rawManagers;
         if (!managers.length) {

@@ -189,3 +189,43 @@ def test_fetch_forexfactory_week_preserves_title_en():
     assert items[0]["title_en"] == "Chicago PMI"
     assert items[1]["title_en"] == "Core CPI m/m"
     assert items[1]["title"] == "美国核心 CPI 月率"
+
+
+def test_baidu_calendar_cooldown_backoff():
+    import analytics.modules.market_western.economic_calendar as cal_mod
+
+    cal_mod._reset_baidu_cooldown()
+    fake_ff = [
+        {
+            "date": "2027-01-04",
+            "time": "23:00",
+            "region": "美国",
+            "title": "美国 ISM 制造业 PMI",
+            "title_en": "ISM Manufacturing PMI",
+            "actual": None,
+            "forecast": "48.0",
+            "previous": "48.4",
+            "source": "forexfactory",
+        }
+    ]
+    calls = {"count": 0}
+
+    def fail_baidu(*_args, **_kwargs):
+        calls["count"] += 1
+        raise TimeoutError("connect timeout")
+
+    try:
+        with patch.object(cal_mod, "_fetch_forexfactory_week", return_value=fake_ff), \
+             patch.object(cal_mod, "_fetch_baidu_range", side_effect=fail_baidu), \
+             patch("analytics.core.cache.RedisCache.get", return_value=None), \
+             patch("analytics.core.cache.RedisCache.set", return_value=True):
+            # 连续失败 2 次触发 30 分钟冷却
+            cal_mod.EconomicCalendar.get_calendar.__wrapped__()
+            cal_mod.EconomicCalendar.get_calendar.__wrapped__()
+            assert calls["count"] == 2
+            # 第 3 次应处于冷却期，跳过百度请求
+            cal_mod.EconomicCalendar.get_calendar.__wrapped__()
+            assert calls["count"] == 2
+    finally:
+        cal_mod._reset_baidu_cooldown()
+

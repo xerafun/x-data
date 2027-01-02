@@ -1372,12 +1372,21 @@ Reflects long-run inflation expectations and term premium for sovereign debt sup
         const mapUSAnalysisText = (text) => {
             if (!i18n.isEn() || !text) return text;
             const s = String(text);
-            if (s.includes('倒挂')) return 'Inverted curve: recession watch';
+            if (s.includes('深度倒挂')) return 'Deeply inverted: strong recession signal';
+            if (s.includes('倒挂')) return 'Inverted curve: elevated recession risk';
             if (s.includes('收窄')) return 'Narrow spread: softer growth outlook';
-            if (s.includes('正常') && s.includes('利差')) return 'Positive spread: normal slope';
-            if (s.includes('跟随政策利率')) return 'Tracks Fed policy expectations';
-            if (s.includes('利率高企') || s.includes('压制')) return 'Elevated: valuation headwind';
-            if (s.includes('脱锚') || s.includes('通胀预期')) return 'Long-term inflation & fiscal premium';
+            if (s.includes('形态正常') || (s.includes('正常') && s.includes('利差'))) return 'Normal curve: steady growth outlook';
+            if (s.includes('紧缩高压')) return 'Tightening pressure: rate-cut bets cooling';
+            if (s.includes('短端承压')) return 'Front-end pressured by tighter policy outlook';
+            if (s.includes('降息交易')) return 'Rate-cut trade: pricing policy pivot';
+            if (s.includes('跟随政策利率')) return 'Tracks Fed policy rate expectations';
+            if (s.includes('利率高企') || s.includes('压制')) return 'Elevated yields: valuation headwind';
+            if (s.includes('快速上行')) return 'Rising rapidly: renewed inflation concerns';
+            if (s.includes('舒适区')) return 'Comfort zone: supportive for growth stocks';
+            if (s.includes('定价之锚')) return 'Global asset pricing anchor';
+            if (s.includes('脱锚') || s.includes('通胀预期')) return 'Long-term inflation expectation risk';
+            if (s.includes('期限溢价')) return 'Widening term premium';
+            if (s.includes('长期经济增长')) return 'Reflecting long-term growth expectations';
             if (s.includes('温和') || s.includes('可控')) return 'Moderate yield level';
             if (s.includes('债务')) return 'Reflecting term premium & debt supply';
             if (s.includes('宽松')) return 'Lower rates: supportive for risk assets';

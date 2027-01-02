@@ -634,12 +634,14 @@ Disclaimer: For informational and research purposes only. Not investment advice.
             this._renderValuationSummary(indexCode, res);
 
             // 渲染折线图
+            container.removeAttribute('aria-busy');
             charts.createValuationChart('valuation-chart', res);
             return true;
 
         } catch (error) {
             this._valuationRetryCount = 0;
             console.error('加载指数估值失败:', error);
+            container.removeAttribute('aria-busy');
             container.innerHTML = `<div class="loading error">指数估值数据加载失败: ${error.message || error}</div>`;
             if (summaryContainer) summaryContainer.replaceChildren();
             return false;

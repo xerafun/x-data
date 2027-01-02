@@ -426,6 +426,7 @@ class Utils {
                 displayMessage = isEn ? 'Warming up, please refresh shortly' : '数据预热中，请稍后刷新';
                 icon = 'clock';
             }
+            container.removeAttribute('aria-busy');
             container.innerHTML = `<div class="loading error"><i data-lucide="${icon}" width="16"></i> ${displayMessage}</div>`;
             if (window.lucide) lucide.createIcons();
             // Clear any existing warming up timer
@@ -543,12 +544,20 @@ class Utils {
             const openedByKeyboard = dialog._openedByKeyboard;
             dialog._openerEl = null;
             dialog._openedByKeyboard = false;
-            if (!openedByKeyboard && opener && typeof opener.blur === 'function') {
+            if (!openedByKeyboard) {
                 const clearRing = () => {
-                    if (document.activeElement === opener) opener.blur();
+                    const active = document.activeElement;
+                    if (!active || active === document.body) return;
+                    const isAnchor = typeof active.matches === 'function' && active.matches('.anchor-section[tabindex="-1"]');
+                    if ((opener && active === opener) || isAnchor) {
+                        if (typeof active.blur === 'function') active.blur();
+                    }
                 };
                 clearRing();
                 queueMicrotask(clearRing);
+                if (typeof requestAnimationFrame === 'function') {
+                    requestAnimationFrame(clearRing);
+                }
             }
             const opts = dialog._appDialogOpts || {};
             if (typeof opts.onClose === 'function') {

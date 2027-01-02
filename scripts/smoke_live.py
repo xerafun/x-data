@@ -52,6 +52,7 @@ CORE_APIS: List[str] = [
     "/gold/sovereign-reserves",
     "/gold/gold/signals/overbought-oversold",
     "/qdii/funds",
+    "/qdii/quota",
 ]
 
 

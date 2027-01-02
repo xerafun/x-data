@@ -110,6 +110,7 @@ class Charts {
     createFearGreedGauge(containerId, data) {
         const container = document.getElementById(containerId);
         if (!container) return null;
+        container.removeAttribute('aria-busy');
 
         // 清理现有图表 (兼容原 ECharts 实例清理)
         if (this.charts.has(containerId)) {
@@ -271,6 +272,7 @@ class Charts {
     createValuationChart(containerId, data) {
         const container = document.getElementById(containerId);
         if (!container) return null;
+        container.removeAttribute('aria-busy');
 
         this.enableWheelPassthrough(container);
 
@@ -553,6 +555,7 @@ class Charts {
     createChinaReservesChart(containerId, history) {
         const container = document.getElementById(containerId);
         if (!container) return null;
+        container.removeAttribute('aria-busy');
 
         if (this.charts.has(containerId)) {
             this.charts.get(containerId).dispose();
@@ -636,6 +639,7 @@ class Charts {
     createSPDRHoldingsChart(containerId, history) {
         const container = document.getElementById(containerId);
         if (!container) return null;
+        container.removeAttribute('aria-busy');
 
         if (this.charts.has(containerId)) {
             this.charts.get(containerId).dispose();
@@ -732,6 +736,7 @@ class Charts {
     createMultiIndexComparisonChart(containerId, data, options = {}) {
         const container = document.getElementById(containerId);
         if (!container) return null;
+        container.removeAttribute('aria-busy');
 
         this.enableWheelPassthrough(container);
 
@@ -780,10 +785,11 @@ class Charts {
                 symbol: 'none',
                 label: {
                     show: true,
-                    position: 'end',
-                    formatter: ' 0.00% 基准线',
+                    position: 'insideEndTop',
+                    formatter: (window.i18n && window.i18n.isEn()) ? '0.00% Base' : '0.00% 基准线',
                     color: '#9ca3af',
-                    fontSize: 10
+                    fontSize: 10,
+                    distance: [0, 2]
                 },
                 lineStyle: {
                     color: '#9ca3af',
